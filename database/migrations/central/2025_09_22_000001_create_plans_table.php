@@ -16,7 +16,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('plans', function (Blueprint $table) {
-            $table->id();
+            $table->ulid('id')->primary();
             $table->string('name')->unique();
             $table->text('description')->nullable();
             $table->unsignedInteger('max_operational_databases')->default(0);

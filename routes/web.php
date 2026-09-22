@@ -17,9 +17,9 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::name('tenant.')->group(function (): void {
-    require __DIR__ . '/tenant.php';
+    require __DIR__.'/tenant.php';
 });
 
 Route::name('central.')->group(function (): void {
-    require __DIR__ . '/central.php';
+    require __DIR__.'/central.php';
 });

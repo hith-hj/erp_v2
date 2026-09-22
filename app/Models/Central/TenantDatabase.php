@@ -8,11 +8,13 @@ use App\Enums\DatabaseDriver;
 use App\Enums\DatabaseStatus;
 use App\Enums\DatabaseType;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 final class TenantDatabase extends Model
 {
+    use HasFactory;
     use HasUlids;
 
     /**
@@ -47,7 +49,7 @@ final class TenantDatabase extends Model
     ];
 
     protected $casts = [
-        'password' => 'encrypt',
+        'password' => 'encrypted',
         'type' => DatabaseType::class,
         'driver' => DatabaseDriver::class,
         'status' => DatabaseStatus::class,

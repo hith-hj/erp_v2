@@ -9,12 +9,14 @@ use App\Enums\DatabaseType;
 use App\Enums\TenantStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 final class Tenant extends Model
 {
+    use HasFactory;
     use HasUlids;
 
     protected $connection = 'central';
@@ -22,6 +24,7 @@ final class Tenant extends Model
     protected $fillable = [
         'name',
         'status',
+        'plan',
     ];
 
     protected $attributes = [

@@ -19,6 +19,7 @@ return new class extends Migration
             $table->ulid('id')->primary();
             $table->string('name');
             $table->string('status')->default('provisioning');
+            $table->foreignUlid('plan')->nullable()->constrained('plans')->nullOnDelete();
             $table->timestamps();
 
             $table->index('status');

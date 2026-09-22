@@ -17,7 +17,6 @@ return new class extends Migration
     {
         Schema::create('tenant_domains', function (Blueprint $table) {
             $table->ulid('id')->primary();
-            $table->ulid('tenant_id');
             $table->foreignUlid('tenant_id')->constrained('tenants')->cascadeOnDelete();
             $table->string('domain')->unique();
             $table->boolean('is_primary')->default(false);
