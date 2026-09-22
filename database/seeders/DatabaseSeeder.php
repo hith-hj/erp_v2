@@ -13,6 +13,17 @@ final class DatabaseSeeder extends Seeder
 
     /**
      * Seed the application's database.
+     *
+     * The default connection is `central` (see .env), so running
+     * `php artisan db:seed` seeds the central registry. Tenant primary and
+     * operational databases are seeded separately during provisioning
+     * (Phase 9).
      */
-    public function run(): void {}
+    public function run(): void
+    {
+        $this->call([
+            Central\SystemDefaultPlanSeeder::class,
+            Central\CentralDevUserSeeder::class,
+        ]);
+    }
 }
