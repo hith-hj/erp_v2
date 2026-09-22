@@ -116,6 +116,94 @@ return [
             // 'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'false'),
         ],
 
+        /*
+        |--------------------------------------------------------------------------
+        | Central Database Connection
+        |--------------------------------------------------------------------------
+        |
+        | The central registry database. Configured via CENTRAL_DB_* env vars.
+        | This connection holds tenant metadata (tenants, domains, databases,
+        | plans, central_users). It is the default connection for migrations.
+        |
+        */
+
+        'central' => [
+            'driver' => env('CENTRAL_DB_CONNECTION', 'sqlite'),
+            'url' => env('CENTRAL_DB_URL'),
+            'host' => env('CENTRAL_DB_HOST', '127.0.0.1'),
+            'port' => env('CENTRAL_DB_PORT', '3306'),
+            'database' => env('CENTRAL_DB_DATABASE', database_path('database.sqlite')),
+            'username' => env('CENTRAL_DB_USERNAME', 'root'),
+            'password' => env('CENTRAL_DB_PASSWORD', ''),
+            'unix_socket' => env('CENTRAL_DB_SOCKET', ''),
+            'charset' => env('CENTRAL_DB_CHARSET', 'utf8mb4'),
+            'collation' => env('CENTRAL_DB_COLLATION', 'utf8mb4_unicode_ci'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => env('CENTRAL_DB_STRICT', true),
+            'engine' => null,
+            'options' => extension_loaded('pdo_mysql') ? array_filter([
+                (PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('CENTRAL_DB_SSL_CA'),
+            ]) : [],
+        ],
+
+        /*
+        |--------------------------------------------------------------------------
+        | Primary Database Connection (per-tenant)
+        |--------------------------------------------------------------------------
+        |
+        | Placeholder/stub. Dynamically rewritten at runtime by
+        | PrimaryDatabaseManager for each authenticated tenant. This connection
+        | holds tenant-specific users, roles, permissions, settings, and
+        | user_database_access records.
+        |
+        */
+
+        'primary' => [
+            'driver' => 'mysql',
+            'url' => env('PRIMARY_DB_URL'),
+            'host' => env('PRIMARY_DB_HOST', '127.0.0.1'),
+            'port' => env('PRIMARY_DB_PORT', '3306'),
+            'database' => env('PRIMARY_DB_DATABASE', 'placeholder'),
+            'username' => env('PRIMARY_DB_USERNAME', ''),
+            'password' => env('PRIMARY_DB_PASSWORD', ''),
+            'unix_socket' => env('PRIMARY_DB_SOCKET', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+            'options' => extension_loaded('pdo_mysql') ? array_filter([
+                (PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('PRIMARY_DB_SSL_CA'),
+            ]) : [],
+        ],
+
+        /*
+        |--------------------------------------------------------------------------
+        | Operational Database Connection (per-tenant, per-datasource)
+        |--------------------------------------------------------------------------
+        |
+        | Placeholder/stub. Dynamically rewritten at runtime by
+        | OperationalDatabaseManager for each selected datasource. Supports
+        | both sqlite and mysql drivers.
+        |
+        */
+
+        'operational' => [
+            'driver' => 'sqlite',
+            'url' => env('OPERATIONAL_DB_URL'),
+            'database' => env('OPERATIONAL_DB_DATABASE', ''),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
+            'busy_timeout' => env('DB_BUSY_TIMEOUT', 5000),
+            'journal_mode' => env('DB_JOURNAL_MODE', 'WAL'),
+            'synchronous' => env('DB_SYNCHRONOUS', 'NORMAL'),
+            'transaction_mode' => 'DEFERRED',
+            'options' => [],
+        ],
+
     ],
 
     /*
