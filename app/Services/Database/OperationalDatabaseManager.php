@@ -133,6 +133,30 @@ final class OperationalDatabaseManager
         $db->update(['size_bytes' => $sizeBytes]);
     }
 
+    /************************************************************************
+     * Configuration without status check (provisioning / testing only).
+     ***********************************************************************/
+
+    /**
+     * Configure the "operational" connection from a TenantDatabase record
+     * without requiring the database to be active.
+     *
+     * Used during provisioning (when the database is still in PROVISIONING
+     * status) and in tests. The {@see initialize} method remains the correct
+     * way to configure an operational connection for a live request.
+     */
+    public function configureFrom(TenantDatabase $db): void
+    {
+        $config = $this->buildConfig($db);
+
+        $this->config->set('database.connections.operational', $config);
+
+        DB::purge('operational');
+        DB::reconnect('operational');
+
+        $this->applySqlitePragmas($db);
+    }
+
     /**
      * Resolve the tenant's current plan, failing closed when none is assigned.
      */

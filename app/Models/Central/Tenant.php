@@ -14,6 +14,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * Central tenant registry (Spec §5).
+ *
+ * `plan` is the ULID of the tenant's current plan (FK → plans.id). Because the
+ * column name shadows the `plan()` relation on attribute reads, always resolve
+ * the related Plan through the relation builder (`$tenant->plan()->first()`),
+ * never through `$tenant->plan` (which returns the raw ULID string).
+ */
 final class Tenant extends Model
 {
     use HasFactory;
@@ -107,6 +115,15 @@ final class Tenant extends Model
         return $this->databases()
             ->where('type', DatabaseType::PRIMARY)
             ->first();
+    }
+
+    /**
+     * The tenant's operational databases (type = 'operational').
+     */
+    public function operationalDatabases(): HasMany
+    {
+        return $this->databases()
+            ->where('type', DatabaseType::OPERATIONAL);
     }
 
     /**
