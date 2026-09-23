@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
 
 final class User extends Authenticatable
 {
@@ -52,6 +53,31 @@ final class User extends Authenticatable
         return $this->roles()->where('name', $roleName)->exists();
     }
 
+    /**
+     * Whether the user holds any of the given roles.
+     *
+     * @param  array<int, string>  $roleNames
+     */
+    public function hasAnyRole(array $roleNames): bool
+    {
+        return $this->roles()->whereIn('name', $roleNames)->exists();
+    }
+
+    /**
+     * Whether any of the user's roles grants the given ability.
+     *
+     * Permissions are seeded as wildcards (`users.*`, `databases.*`), so an
+     * ability such as `users.view` is granted by `users.*` as well as by an
+     * exact `users.view` permission. All lookups stay tenant-local: roles and
+     * permissions both live in the tenant's primary database.
+     */
+    public function hasPermission(string $ability): bool
+    {
+        return $this->roles()
+            ->whereHas('permissions', fn ($query) => $query->whereIn('name', $this->permissionNames($ability)))
+            ->exists();
+    }
+
     public function databases(): HasMany
     {
         return $this->hasMany(UserDatabaseAccess::class, 'user_id', 'id');
@@ -65,5 +91,25 @@ final class User extends Authenticatable
         return $this->databases()
             ->where('tenant_database_id', $db->id)
             ->exists();
+    }
+
+    /**
+     * All permission names that grant the given ability.
+     *
+     * @return array<int, string>
+     */
+    private function permissionNames(string $ability): array
+    {
+        $names = [$ability];
+
+        if (! str_ends_with($ability, '.*')) {
+            $prefix = str_contains($ability, '.')
+                ? Str::before($ability, '.')
+                : $ability;
+
+            $names[] = $prefix.'.*';
+        }
+
+        return array_values(array_unique($names));
     }
 }

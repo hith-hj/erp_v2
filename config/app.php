@@ -109,6 +109,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Central Host
+    |--------------------------------------------------------------------------
+    |
+    | The hostname that serves the central admin application. Tenant hosts are
+    | rejected on central routes, and the central host is rejected on tenant
+    | routes (see EnsureCentralHost / EnsureTenantHost middleware).
+    |
+    */
+
+    'central_host' => env('CENTRAL_HOST', 'admin.localhost'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Maintenance Mode Driver
     |--------------------------------------------------------------------------
     |

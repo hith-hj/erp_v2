@@ -21,7 +21,18 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
 
         $this->configureTenancyConnections();
+        $this->useTestingTenantStorage();
         $this->migrateTenancySchemas();
+    }
+
+    /**
+     * Keep every tenant file (SQLite primary/operational databases) inside the
+     * test storage directory so the developer's real storage/app/tenants tree
+     * is never touched.
+     */
+    private function useTestingTenantStorage(): void
+    {
+        config()->set('tenancy.storage_path', storage_path('framework/testing/tenants'));
     }
 
     /**

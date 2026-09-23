@@ -8,6 +8,7 @@ use App\Enums\DatabaseDriver;
 use App\Enums\DatabaseType;
 use App\Exceptions\PlanLimitExceededException;
 use App\Exceptions\TenantException;
+use App\Models\Central\Plan;
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
 use Illuminate\Config\Repository as Config;
@@ -58,13 +59,7 @@ final class OperationalDatabaseManager
         // `plan` is a real column (the current plan's ULID) whose value
         // shadows the same-named belongsTo relation on attribute reads, so
         // resolve the related Plan explicitly through the relation builder.
-        $plan = $tenant->plan()->first();
-
-        if ($plan === null) {
-            throw new TenantException(
-                'No plan assigned to tenant ['.$tenant->id.']'
-            );
-        }
+        $plan = $this->resolvePlan($tenant);
 
         // Count check
         $activeCount = $tenant->activeOperationalDatabases()->count();
@@ -77,10 +72,7 @@ final class OperationalDatabaseManager
         }
 
         // Size check
-        $totalBytes = $tenant->activeOperationalDatabases()
-            ->sum('size_bytes');
-
-        $totalMb = $totalBytes / 1_048_576;
+        $totalMb = $this->totalSizeMb($tenant);
 
         if ($projectedSizeMb !== null) {
             $totalMb += $projectedSizeMb;
@@ -90,6 +82,33 @@ final class OperationalDatabaseManager
             && $totalMb > $plan->max_total_database_size_mb) {
             throw new PlanLimitExceededException(
                 'Plan limit reached: total operational database size ('
+                .(round($totalMb, 2)).' MB) exceeds the maximum of '
+                .$plan->max_total_database_size_mb.' MB.'
+            );
+        }
+    }
+
+    /**
+     * Runtime plan-limit enforcement for *existing* operational databases
+     * (Spec §35 "Runtime enforcement", Step 7.5).
+     *
+     * Only the total size cap is re-checked. Re-applying the creation-time
+     * count cap here would reject a tenant that is already legitimately using
+     * a provisioned database once its count equals the plan cap.
+     */
+    public function assertUsageWithinPlanLimits(Tenant $tenant): void
+    {
+        $plan = $this->resolvePlan($tenant);
+
+        if ($plan->max_total_database_size_mb === null) {
+            return;
+        }
+
+        $totalMb = $this->totalSizeMb($tenant);
+
+        if ($totalMb > $plan->max_total_database_size_mb) {
+            throw new PlanLimitExceededException(
+                'Plan limit exceeded: total operational database size ('
                 .(round($totalMb, 2)).' MB) exceeds the maximum of '
                 .$plan->max_total_database_size_mb.' MB.'
             );
@@ -112,6 +131,30 @@ final class OperationalDatabaseManager
         }
 
         $db->update(['size_bytes' => $sizeBytes]);
+    }
+
+    /**
+     * Resolve the tenant's current plan, failing closed when none is assigned.
+     */
+    private function resolvePlan(Tenant $tenant): Plan
+    {
+        $plan = $tenant->plan()->first();
+
+        if ($plan === null) {
+            throw new TenantException(
+                'No plan assigned to tenant ['.$tenant->id.']'
+            );
+        }
+
+        return $plan;
+    }
+
+    /**
+     * Combined size (in MB) of the tenant's active operational databases.
+     */
+    private function totalSizeMb(Tenant $tenant): float
+    {
+        return $tenant->activeOperationalDatabases()->sum('size_bytes') / 1_048_576;
     }
 
     private function sqliteSizeBytes(TenantDatabase $db): int

@@ -75,7 +75,7 @@ return [
     |
     */
 
-    'connection' => env('SESSION_CONNECTION'),
+    'connection' => env('SESSION_CONNECTION', 'central'),
 
     /*
     |--------------------------------------------------------------------------
@@ -88,7 +88,31 @@ return [
     |
     */
 
-    'table' => env('SESSION_TABLE', 'sessions'),
+    'table' => env('SESSION_TABLE', env('SESSION_TABLE_CENTRAL', 'central_sessions')),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Session Table and Connection per Context
+    |--------------------------------------------------------------------------
+    |
+    | Sessions are physically separated per context (Step 8.2): central admins
+    | use `central_sessions`, tenant users use `tenant_sessions`, and the
+    | ConfigureSessionContext middleware selects the pair *before* the session
+    | middleware runs — so no request can read or write the other context's
+    | session rows. `session.table` / `session.connection` above remain the
+    | fallback used outside of an HTTP request (console, queue workers).
+    |
+    */
+
+    'tables' => [
+        'central' => env('SESSION_TABLE_CENTRAL', 'central_sessions'),
+        'tenant' => env('SESSION_TABLE_TENANT', 'tenant_sessions'),
+    ],
+
+    'connections' => [
+        'central' => env('SESSION_CONNECTION_CENTRAL', 'central'),
+        'tenant' => env('SESSION_CONNECTION_TENANT', 'central'),
+    ],
 
     /*
     |--------------------------------------------------------------------------
