@@ -99,7 +99,7 @@ final class TenantController extends Controller
             report($e);
 
             throw ValidationException::withMessages([
-                'provisioning' => 'Tenant provisioning failed: '.$e->getMessage(),
+                'provisioning' => 'Tenant provisioning failed. Please contact an administrator.',
             ]);
         }
 

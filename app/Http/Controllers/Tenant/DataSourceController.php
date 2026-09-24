@@ -6,15 +6,13 @@ namespace App\Http\Controllers\Tenant;
 
 use App\Enums\DatabaseStatus;
 use App\Enums\DatabaseType;
-use App\Exceptions\PlanLimitExceededException;
-use App\Exceptions\TenantException;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureDataSourceAccess;
 use App\Http\Middleware\IdentifyTenant;
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
 use App\Models\Primary\User as PrimaryUser;
-use App\Services\Database\OperationalDatabaseManager;
+use App\Services\Auth\TenantDataSourceAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -29,9 +27,7 @@ use Illuminate\View\View;
  */
 final class DataSourceController extends Controller
 {
-    public function __construct(
-        private OperationalDatabaseManager $manager,
-    ) {}
+    public function __construct(private TenantDataSourceAccess $access) {}
 
     /**
      * List the operational data sources this tenant user is allowed to select.
@@ -90,7 +86,7 @@ final class DataSourceController extends Controller
             abort(404);
         }
 
-        $this->assertWithinPlanLimits($tenant);
+        $this->access->assertWithinPlanLimits($tenant);
 
         if (! $user->canAccessDatabase($dataSource)) {
             abort(403, 'You do not have access to the selected data source.');
@@ -141,16 +137,5 @@ final class DataSourceController extends Controller
         $ulid = $request->session()->get(EnsureDataSourceAccess::SESSION_KEY);
 
         return is_string($ulid) && $ulid !== '' ? $ulid : null;
-    }
-
-    private function assertWithinPlanLimits(Tenant $tenant): void
-    {
-        try {
-            $this->manager->assertUsageWithinPlanLimits($tenant);
-        } catch (PlanLimitExceededException) {
-            abort(403, 'The tenant has exceeded its plan database limits.');
-        } catch (TenantException) {
-            abort(500, 'The tenant plan is not configured.');
-        }
     }
 }

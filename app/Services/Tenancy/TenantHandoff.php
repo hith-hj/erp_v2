@@ -67,19 +67,24 @@ final class TenantHandoff
      */
     public function redeem(Tenant $tenant, string $token): ?HandoffRecord
     {
-        $handoff = HandoffRecord::query()
+        // Atomically claim the token. The nullable consumed_at condition makes
+        // concurrent redemptions mutually exclusive: only one request can
+        // affect the row, even if two requests read the record simultaneously.
+        $claimed = HandoffRecord::query()
             ->where('tenant_id', $tenant->id)
             ->where('token_hash', hash('sha256', $token))
-            ->first();
+            ->whereNull('consumed_at')
+            ->where('expires_at', '>', now())
+            ->update(['consumed_at' => now()]);
 
-        if (! $handoff instanceof HandoffRecord || ! $handoff->isRedeemable()) {
+        if ($claimed !== 1) {
             return null;
         }
 
-        // Consume before returning: a token is redeemed exactly once.
-        $handoff->update(['consumed_at' => now()]);
-
-        return $handoff->refresh();
+        return HandoffRecord::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('token_hash', hash('sha256', $token))
+            ->first();
     }
 
     /**

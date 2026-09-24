@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Tenant;
 
 use App\Http\Controllers\Controller;
+use App\Services\Auth\SessionAuthenticator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -21,6 +20,8 @@ use Illuminate\View\View;
  */
 final class AuthController extends Controller
 {
+    public function __construct(private SessionAuthenticator $authenticator) {}
+
     public function showLoginForm(): View
     {
         return view('tenant.login');
@@ -28,28 +29,14 @@ final class AuthController extends Controller
 
     public function login(Request $request): RedirectResponse
     {
-        $credentials = $request->validate([
-            'email' => ['required', 'string', 'email'],
-            'password' => ['required', 'string'],
-        ]);
-
-        if (! Auth::guard('tenant')->attempt($credentials, $request->boolean('remember'))) {
-            throw ValidationException::withMessages([
-                'email' => __('auth.failed'),
-            ]);
-        }
-
-        $request->session()->regenerate();
+        $this->authenticator->login($request, 'tenant');
 
         return redirect()->intended(route('tenant.dashboard'));
     }
 
     public function logout(Request $request): RedirectResponse
     {
-        Auth::guard('tenant')->logout();
-
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        $this->authenticator->logout($request, 'tenant');
 
         return redirect()->route('tenant.login');
     }

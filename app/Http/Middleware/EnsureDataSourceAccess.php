@@ -6,12 +6,10 @@ namespace App\Http\Middleware;
 
 use App\Enums\DatabaseStatus;
 use App\Enums\DatabaseType;
-use App\Exceptions\PlanLimitExceededException;
-use App\Exceptions\TenantException;
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
 use App\Models\Primary\User;
-use App\Services\Database\OperationalDatabaseManager;
+use App\Services\Auth\TenantDataSourceAccess;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -44,9 +42,7 @@ final class EnsureDataSourceAccess
      */
     public const DATA_SOURCE_ATTRIBUTE = 'tenancy.data_source';
 
-    public function __construct(
-        private OperationalDatabaseManager $manager,
-    ) {}
+    public function __construct(private TenantDataSourceAccess $access) {}
 
     /**
      * Resolve the data-source for the given safe identifier.
@@ -102,7 +98,7 @@ final class EnsureDataSourceAccess
             abort(403, 'You do not have access to the selected data source.');
         }
 
-        $this->assertWithinPlanLimits($tenant);
+        $this->access->assertWithinPlanLimits($tenant);
 
         $request->attributes->set(self::DATA_SOURCE_ATTRIBUTE, $dataSource);
 
@@ -146,16 +142,5 @@ final class EnsureDataSourceAccess
         $user = $request->user('tenant');
 
         return $user instanceof User && $user->canAccessDatabase($dataSource);
-    }
-
-    private function assertWithinPlanLimits(Tenant $tenant): void
-    {
-        try {
-            $this->manager->assertUsageWithinPlanLimits($tenant);
-        } catch (PlanLimitExceededException) {
-            abort(403, 'The tenant has exceeded its plan database limits.');
-        } catch (TenantException) {
-            abort(500, 'The tenant plan is not configured.');
-        }
     }
 }

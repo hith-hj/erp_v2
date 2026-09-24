@@ -35,7 +35,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
     ->name(TenantRouteServiceProvider::NAME_PREFIX)
     ->group(function (): void {
-        Route::middleware('guest:tenant')->group(function (): void {
+        Route::middleware(['guest:tenant', 'throttle:10,1'])->group(function (): void {
             Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
             Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
         });
@@ -44,7 +44,9 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
         // `auth:tenant` group: the handoff *is* the authentication. It still
         // runs behind tenant-host / tenant-identify / tenant-primary-database,
         // so a token can only ever sign you into the host you are on.
-        Route::get('/handoff', [HandoffController::class, 'accept'])->name('handoff');
+        Route::get('/handoff', [HandoffController::class, 'accept'])
+            ->middleware('throttle:20,1')
+            ->name('handoff');
 
         Route::middleware('auth:tenant')->group(function (): void {
             Route::post('/logout', [AuthController::class, 'logout'])->name('logout');

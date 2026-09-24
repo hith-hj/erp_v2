@@ -7,6 +7,7 @@ namespace App\Actions\Databases;
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
 use App\Services\Database\OperationalDatabaseManager;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Add an operational database to an existing tenant (Step 11.3 / Step 13.4).
@@ -34,14 +35,21 @@ final class AddOperationalDatabase
         ?string $name = null,
         bool $isDefault = false,
     ): TenantDatabase {
-        $this->manager->checkPlanLimits($tenant);
+        return DB::connection('central')->transaction(function () use ($tenant, $driver, $name, $isDefault): TenantDatabase {
+            $lockedTenant = Tenant::query()
+                ->whereKey($tenant->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if ($isDefault) {
-            $tenant->activeOperationalDatabases()
-                ->where('is_default', true)
-                ->update(['is_default' => false]);
-        }
+            $this->manager->checkPlanLimits($lockedTenant);
 
-        return $this->provisioner->forDriver($tenant, $driver, $isDefault, $name);
+            if ($isDefault) {
+                $lockedTenant->activeOperationalDatabases()
+                    ->where('is_default', true)
+                    ->update(['is_default' => false]);
+            }
+
+            return $this->provisioner->forDriver($lockedTenant, $driver, $isDefault, $name);
+        });
     }
 }

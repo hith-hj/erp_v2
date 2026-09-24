@@ -11,15 +11,16 @@ use App\Enums\DatabaseType;
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
 use App\Services\Database\OperationalDatabaseManager;
+use App\Services\Database\TenantDatabaseFileManager;
 use Database\Seeders\Operational\MaterialSeeder;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
 final class ProvisionOperationalDatabase
 {
     public function __construct(
         private OperationalDatabaseManager $operationalManager,
+        private TenantDatabaseFileManager $files,
     ) {}
 
     /**
@@ -79,7 +80,7 @@ final class ProvisionOperationalDatabase
 
         // 2. Create the SQLite file (or leave placeholders for MySQL).
         if ($driver === DatabaseDriver::SQLITE) {
-            $this->ensureSqliteFile($db, $tenant->id);
+            $db->update(['path' => $this->files->ensureSqliteFile($db, $tenant->id)]);
         }
 
         // 3. Configure the operational connection.
@@ -111,17 +112,5 @@ final class ProvisionOperationalDatabase
     private function resolveDriver(string $driver): DatabaseDriver
     {
         return DatabaseDriver::tryFrom($driver) ?? DatabaseDriver::SQLITE;
-    }
-
-    private function ensureSqliteFile(TenantDatabase $db, string $tenantId): void
-    {
-        $root = config('tenancy.storage_path', storage_path('app/tenants'));
-        $directory = $root.DIRECTORY_SEPARATOR.$tenantId;
-        $path = $directory.DIRECTORY_SEPARATOR.$db->id.'.sqlite';
-
-        File::ensureDirectoryExists($directory);
-        File::put($path, '');
-
-        $db->update(['path' => $path]);
     }
 }

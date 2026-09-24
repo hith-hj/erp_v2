@@ -34,6 +34,16 @@ it('serves the tenant login form', function () {
         ->assertSee($this->acme->name);
 });
 
+it('uses the central connection for tenant sessions before tenant authentication', function () {
+    $response = $this->get('http://acme.localhost/login');
+
+    $response->assertOk();
+
+    expect(config('session.table'))->toBe('tenant_sessions')
+        ->and(config('session.connection'))->toBe('central')
+        ->and(config('database.connections.primary.driver'))->toBe('sqlite');
+});
+
 it('authenticates a tenant user through the login form', function () {
     $this->post('http://acme.localhost/login', [
         'email' => $this->user->email,

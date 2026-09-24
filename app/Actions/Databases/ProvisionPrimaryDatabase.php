@@ -11,15 +11,16 @@ use App\Enums\DatabaseType;
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
 use App\Services\Database\PrimaryDatabaseManager;
+use App\Services\Database\TenantDatabaseFileManager;
 use Database\Seeders\Primary\RbacSeeder;
 use Database\Seeders\Primary\TenantSettingsSeeder;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\File;
 
 final class ProvisionPrimaryDatabase
 {
     public function __construct(
         private PrimaryDatabaseManager $primaryManager,
+        private TenantDatabaseFileManager $files,
     ) {}
 
     /**
@@ -45,7 +46,7 @@ final class ProvisionPrimaryDatabase
 
         // 2. Create the SQLite file (or leave placeholders for MySQL).
         if ($driver === DatabaseDriver::SQLITE) {
-            $this->ensureSqliteFile($db, $tenant->id);
+            $db->update(['path' => $this->files->ensureSqliteFile($db, $tenant->id)]);
         }
 
         // 3. Configure the primary connection so migrations / seeds target
@@ -75,17 +76,5 @@ final class ProvisionPrimaryDatabase
         $db->update(['status' => DatabaseStatus::ACTIVE]);
 
         return $db->refresh();
-    }
-
-    private function ensureSqliteFile(TenantDatabase $db, string $tenantId): void
-    {
-        $root = config('tenancy.storage_path', storage_path('app/tenants'));
-        $directory = $root.DIRECTORY_SEPARATOR.$tenantId;
-        $path = $directory.DIRECTORY_SEPARATOR.$db->id.'.sqlite';
-
-        File::ensureDirectoryExists($directory);
-        File::put($path, '');
-
-        $db->update(['path' => $path]);
     }
 }

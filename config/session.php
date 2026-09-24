@@ -111,6 +111,8 @@ return [
 
     'connections' => [
         'central' => env('SESSION_CONNECTION_CENTRAL', 'central'),
+        // Tenant sessions are stored in the central registry. The dynamic
+        // primary connection is not configured until after session startup.
         'tenant' => env('SESSION_CONNECTION_TENANT', 'central'),
     ],
 

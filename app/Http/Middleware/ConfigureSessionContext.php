@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Exceptions\TenantException;
+use App\Models\Central\TenantDomain;
+use App\Services\Database\PrimaryDatabaseManager;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -17,14 +20,19 @@ use Symfony\Component\HttpFoundation\Response;
  * Selecting the store this early is what makes the two session contexts
  * physically separate — no request can read or write the other context's rows.
  *
- * Only the host is consulted; no tenant lookup is performed here, so this stays
- * cheap and cannot fail before tenant resolution.
+ * The tenant context must be resolved from the central registry before the
+ * session starts because Laravel may evaluate auth middleware before custom
+ * route middleware. The central database is already available at this point.
+ * Tenant sessions still use the central connection; only the primary model
+ * connection is initialized here.
  */
 final class ConfigureSessionContext
 {
     public const CONTEXT_CENTRAL = 'central';
 
     public const CONTEXT_TENANT = 'tenant';
+
+    public function __construct(private PrimaryDatabaseManager $primaryDatabases) {}
 
     /**
      * The session context for the given host.
@@ -43,6 +51,28 @@ final class ConfigureSessionContext
             'session.connection' => config('session.connections.'.$context),
         ]);
 
+        if ($context === self::CONTEXT_TENANT) {
+            $this->initializeTenantPrimaryConnection($request);
+        }
+
         return $next($request);
+    }
+
+    private function initializeTenantPrimaryConnection(Request $request): void
+    {
+        $tenant = TenantDomain::query()
+            ->where('domain', normalize_host($request->getHost()))
+            ->first()
+            ?->tenant;
+
+        if ($tenant === null || ! $tenant->canAuthenticate()) {
+            return;
+        }
+
+        try {
+            $this->primaryDatabases->initialize($tenant);
+        } catch (TenantException) {
+            abort(503, 'The tenant primary database is unavailable.');
+        }
     }
 }

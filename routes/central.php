@@ -39,7 +39,7 @@ Route::middleware(CentralRouteServiceProvider::MIDDLEWARE)
     ->group(function (): void {
         Route::get('/', fn () => redirect()->route('central.dashboard'))->name('home');
 
-        Route::middleware('guest:central')->group(function (): void {
+        Route::middleware(['guest:central', 'throttle:10,1'])->group(function (): void {
             Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
             Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
         });
