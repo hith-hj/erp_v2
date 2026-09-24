@@ -1,0 +1,10 @@
+{{--
+    Styles / scripts, loaded from the Vite build when one exists.
+
+    Mirrors the guard used by Laravel's welcome view: `@vite` throws when the
+    manifest is missing, so the directive is only emitted once a build (or a
+    running dev server) is present. Tests therefore render fine without a build.
+--}}
+@if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+@endif

@@ -35,13 +35,41 @@ final class ProvisionOperationalDatabase
         CreateTenantDTO $dto,
         bool $isDefault = false,
     ): TenantDatabase {
-        $driver = DatabaseDriver::tryFrom($dto->operationalDriver)
-            ?? DatabaseDriver::SQLITE;
+        return $this->provision(
+            $tenant,
+            $this->resolveDriver($dto->operationalDriver),
+            $isDefault,
+        );
+    }
 
+    /**
+     * Provision an operational database for an explicit driver value
+     * (Step 11.3 / Step 13.4).
+     *
+     * Convenience entry point for callers that are not provisioning a whole
+     * tenant and therefore have no {@see CreateTenantDTO} — central database
+     * management and `tenant:database:add`. Plan limits are the caller's
+     * responsibility here; {@see AddOperationalDatabase} owns them.
+     */
+    public function forDriver(
+        Tenant $tenant,
+        string $driver,
+        bool $isDefault = false,
+        ?string $name = null,
+    ): TenantDatabase {
+        return $this->provision($tenant, $this->resolveDriver($driver), $isDefault, $name);
+    }
+
+    private function provision(
+        Tenant $tenant,
+        DatabaseDriver $driver,
+        bool $isDefault,
+        ?string $name = null,
+    ): TenantDatabase {
         // 1. Create the registry row.
         $db = TenantDatabase::create([
             'tenant_id' => $tenant->id,
-            'name' => ($isDefault ? 'default' : 'operational-'.Str::ulid()),
+            'name' => $name ?? ($isDefault ? 'default' : 'operational-'.Str::ulid()),
             'type' => DatabaseType::OPERATIONAL,
             'driver' => $driver,
             'is_default' => $isDefault,
@@ -78,6 +106,11 @@ final class ProvisionOperationalDatabase
         $db->update(['status' => DatabaseStatus::ACTIVE]);
 
         return $db->refresh();
+    }
+
+    private function resolveDriver(string $driver): DatabaseDriver
+    {
+        return DatabaseDriver::tryFrom($driver) ?? DatabaseDriver::SQLITE;
     }
 
     private function ensureSqliteFile(TenantDatabase $db, string $tenantId): void

@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+|--------------------------------------------------------------------------
+| Phase 15 — Plan-limit enforcement (Step 15.10 / Spec §29, §35)
+|--------------------------------------------------------------------------
+|
+| "Free plan with max_operational_databases=2: 3rd DB → 403/422."
+| "SQLite > 250 MB → further writes rejected."
+| "Cross-tenant DB selection → rejected."
+|
+*/
+
+use App\Http\Middleware\EnsureDataSourceAccess;
+use App\Models\Central\Plan;
+use App\Models\Operational\Material;
+use App\Services\Database\OperationalDatabaseManager;
+
+it('rejects the third operational database on a plan capped at two', function () {
+    $plan = Plan::factory()->create([
+        'max_operational_databases' => 2,
+        'max_total_database_size_mb' => 250,
+    ]);
+
+    $tenant = create_tenant_with_domain('acme.localhost', ['plan' => $plan->id]);
+    create_tenant_primary_database($tenant);
+
+    $manager = app(App\Actions\Databases\AddOperationalDatabase::class);
+
+    $manager->handle($tenant, 'sqlite', 'germany');
+    $manager->handle($tenant, 'sqlite', 'france');
+
+    expect($tenant->activeOperationalDatabases()->count())->toBe(2);
+
+    // The third one is refused, and nothing is written for it.
+    expect(fn () => $manager->handle($tenant, 'sqlite', 'spain'))
+        ->toThrow(App\Exceptions\PlanLimitExceededException::class);
+
+    // primary + germany + france — and no 'spain' row.
+    expect($tenant->databases()->count())->toBe(3)
+        ->and($tenant->databases()->where('name', 'spain')->exists())->toBeFalse()
+        ->and($tenant->activeOperationalDatabases()->count())->toBe(2);
+});
+
+it('rejects further operational writes once the size cap is exceeded', function () {
+    $plan = Plan::factory()->create([
+        'max_operational_databases' => 5,
+        'max_total_database_size_mb' => 1,
+    ]);
+
+    $acme = create_tenant_with_domain('acme.localhost', ['plan' => $plan->id]);
+    create_tenant_primary_database($acme);
+
+    // Already over the 1 MB cap.
+    $dataSource = create_operational_data_source($acme, ['size_bytes' => 2 * 1_048_576]);
+
+    $user = create_tenant_user();
+    grant_data_source_access($user, $dataSource);
+
+    $this->actingAs($user, 'tenant')
+        ->withSession([EnsureDataSourceAccess::SESSION_KEY => $dataSource->id])
+        ->post('http://acme.localhost/materials', ['name' => 'Steel Plate'])
+        ->assertForbidden();
+
+    // Fail closed: the write never landed.
+    app(OperationalDatabaseManager::class)->initialize($dataSource);
+
+    expect(Material::query()->count())->toBe(0);
+});
+
+it('keeps ACME selecting its own data source while refusing Globex', function () {
+    // ACME's user and grant must be created while the `primary` connection
+    // points at ACME's own database — otherwise the grant would land in
+    // Globex's primary database (they are never cross-connected).
+    $acme = create_tenant_with_domain('acme.localhost');
+    create_tenant_primary_database($acme);
+    $acmeOwn = create_operational_data_source($acme, ['name' => 'acme-germany']);
+
+    $acmeUser = create_tenant_user('admin@acme.test');
+    grant_data_source_access($acmeUser, $acmeOwn);
+
+    $globex = create_tenant_with_domain('globex.localhost');
+    create_tenant_primary_database($globex);
+    $globexOwn = create_operational_data_source($globex, ['name' => 'globex-germany']);
+
+    // ACME can select its own data source…
+    $this->actingAs($acmeUser, 'tenant')
+        ->post('http://acme.localhost/databases/select', ['database' => $acmeOwn->id])
+        ->assertRedirect('http://acme.localhost/databases');
+
+    expect(session(EnsureDataSourceAccess::SESSION_KEY))->toBe($acmeOwn->id);
+
+    // …but never Globex's: the lookup is tenant-scoped, so that identifier
+    // simply does not resolve on this host.
+    $this->actingAs($acmeUser, 'tenant')
+        ->post('http://acme.localhost/databases/select', ['database' => $globexOwn->id])
+        ->assertNotFound();
+
+    expect(session(EnsureDataSourceAccess::SESSION_KEY))->toBe($acmeOwn->id);
+});

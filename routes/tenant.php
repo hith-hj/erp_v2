@@ -2,20 +2,79 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Tenant\AuthController;
+use App\Http\Controllers\Tenant\DashboardController;
+use App\Http\Controllers\Tenant\DataSourceController;
+use App\Http\Controllers\Tenant\HandoffController;
+use App\Http\Controllers\Tenant\MaterialController;
+use App\Providers\TenantRouteServiceProvider;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Tenant Routes
+| Tenant Routes (Spec §13, §24)
 |--------------------------------------------------------------------------
 |
-| Tenant routes are served from tenant subdomains (e.g. acme.localhost).
-| They are guarded by the `tenant` auth guard and use the `sessions` table
-| in the tenant's primary database. These routes are behind
-| EnsureTenantHost, IdentifyTenant, InitializePrimaryDatabase middleware.
+| Served from tenant subdomains only. Middleware ordering is load-bearing
+| (Spec §12):
+|
+|   tenant-host             reject the central host
+|   tenant-identify         host → central tenant_domains → Tenant
+|   tenant-primary-database configure `primary` for that tenant
+|   auth:tenant             authenticate against the tenant's own primary.users
+|
+| Tenant users use the `tenant_sessions` table, so a session minted on one
+| tenant host is never presented to another.
+|
+| Operational screens add `tenant-data-source` (re-validate the selected data
+| source: ownership, type, status, plan, user grant) and
+| `tenant-operational-database` (configure + publish the connection).
 |
 */
 
-Route::get('/dashboard', function () {
-    return 'Tenant dashboard placeholder';
-})->name('dashboard');
+Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
+    ->name(TenantRouteServiceProvider::NAME_PREFIX)
+    ->group(function (): void {
+        Route::middleware('guest:tenant')->group(function (): void {
+            Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
+            Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
+        });
+
+        // Phase 14 — central-to-tenant handoff. Deliberately outside the
+        // `auth:tenant` group: the handoff *is* the authentication. It still
+        // runs behind tenant-host / tenant-identify / tenant-primary-database,
+        // so a token can only ever sign you into the host you are on.
+        Route::get('/handoff', [HandoffController::class, 'accept'])->name('handoff');
+
+        Route::middleware('auth:tenant')->group(function (): void {
+            Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+            Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+            Route::get('/profile', [DashboardController::class, 'profile'])->name('profile');
+            Route::get('/settings', [DashboardController::class, 'settings'])->name('settings');
+
+            // Listing/selecting stays reachable even when the currently
+            // selected data source has become unavailable — that is exactly the
+            // screen a user needs in order to switch away from it (Spec §16).
+            Route::get('/databases', [DataSourceController::class, 'index'])->name('databases.index');
+            Route::post('/databases/select', [DataSourceController::class, 'select'])->name('databases.select');
+
+            // Re-scope all three managers once the data source is resolved, so
+            // cache keys, queue payloads and storage roots all include
+            // `ds:{dsUlid}` (Spec §36).
+            Route::middleware([
+                'tenant-data-source',
+                'tenant-operational-database',
+                'scoped-cache',
+                'scoped-queue',
+                'scoped-storage',
+            ])->group(function (): void {
+                Route::get('/materials', [MaterialController::class, 'index'])->name('materials.index');
+                Route::get('/materials/create', [MaterialController::class, 'create'])->name('materials.create');
+                Route::post('/materials', [MaterialController::class, 'store'])->name('materials.store');
+                Route::get('/materials/{material}', [MaterialController::class, 'show'])->name('materials.show');
+                Route::put('/materials/{material}', [MaterialController::class, 'update'])->name('materials.update');
+                Route::delete('/materials/{material}', [MaterialController::class, 'destroy'])->name('materials.destroy');
+            });
+        });
+    });

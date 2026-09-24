@@ -1,0 +1,156 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Central;
+
+use App\Actions\Tenants\ProvisionTenant;
+use App\DTO\CreateTenantDTO;
+use App\Enums\DatabaseDriver;
+use App\Enums\DatabaseStatus;
+use App\Enums\DatabaseType;
+use App\Exceptions\TenantException;
+use App\Http\Controllers\Controller;
+use App\Models\Central\Plan;
+use App\Models\Central\Tenant;
+use App\Services\Tenancy\TenantHandoff;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+use Throwable;
+
+/**
+ * Central tenant management (Step 11.3 / Spec §13, §24).
+ *
+ * Controllers stay thin: the provisioning pipeline lives in the Phase 9
+ * actions (`CreateTenant` + `DatabaseProvisioner`).
+ */
+final class TenantController extends Controller
+{
+    public function index(): View
+    {
+        return view('central.tenants.index', [
+            'tenants' => Tenant::query()
+                ->withCount('domains')
+                ->withCount('databases')
+                ->orderByDesc('created_at')
+                ->paginate(20),
+            'plans' => Plan::query()->orderBy('name')->get(),
+        ]);
+    }
+
+    public function show(string $tenant): View
+    {
+        $tenant = Tenant::query()->findOrFail($tenant);
+
+        $plan = $tenant->plan()->first();
+
+        $operationalDatabases = $tenant->databases()
+            ->where('type', DatabaseType::OPERATIONAL)
+            ->where('status', DatabaseStatus::ACTIVE)
+            ->get();
+
+        return view('central.tenants.show', [
+            'tenant' => $tenant,
+            'plan' => $plan,
+            'domains' => $tenant->domains()->orderByDesc('is_primary')->get(),
+            'databases' => $tenant->databases()->orderBy('type')->orderBy('name')->get(),
+            // Central visibility of plan usage (Spec §35).
+            'usedDatabaseCount' => $operationalDatabases->count(),
+            'usedSizeBytes' => (int) $operationalDatabases->sum('size_bytes'),
+        ]);
+    }
+
+    /**
+     * Provision a brand-new tenant (Spec §20, Step 11.3).
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'domain' => ['required', 'string', 'max:255'],
+            'admin_email' => ['required', 'string', 'email', 'max:255'],
+            'admin_password' => ['required', 'string', 'min:8', 'max:255'],
+            'plan' => ['nullable', 'string', 'max:64'],
+            'driver' => ['nullable', Rule::enum(DatabaseDriver::class)],
+        ]);
+
+        $plan = $this->resolvePlan($validated['plan'] ?? null);
+
+        $driver = $validated['driver'] ?? DatabaseDriver::SQLITE->value;
+
+        $dto = new CreateTenantDTO(
+            tenantName: $validated['name'],
+            // The host is normalized exactly like tenant identification will
+            // normalize it later, so the new domain matches immediately.
+            domain: normalize_host($validated['domain']),
+            adminEmail: $validated['admin_email'],
+            adminPassword: $validated['admin_password'],
+            planId: (string) $plan->id,
+            primaryDriver: $driver,
+            operationalDriver: $driver,
+        );
+
+        try {
+            $tenant = app(ProvisionTenant::class)->handle($dto);
+        } catch (Throwable $e) {
+            report($e);
+
+            throw ValidationException::withMessages([
+                'provisioning' => 'Tenant provisioning failed: '.$e->getMessage(),
+            ]);
+        }
+
+        return redirect()
+            ->route('central.tenants.show', $tenant)
+            ->with('status', 'Tenant "'.$tenant->name.'" provisioned.');
+    }
+
+    /**
+     * Mint a short-lived handoff into this tenant and redirect the browser to
+     * the tenant's own host (Step 14.1 / Spec §17).
+     *
+     * The central request never touches TenantContext — it only issues a
+     * single-use, auditable token and hands the browser across, where the
+     * ordinary tenant flow resolves the tenant again from the host.
+     */
+    public function handoff(Request $request, string $tenant): RedirectResponse
+    {
+        $tenant = Tenant::query()->findOrFail($tenant);
+
+        $redirect = redirect()->route('central.tenants.show', $tenant);
+
+        if (! $tenant->canAuthenticate()) {
+            return $redirect->with('error', 'Only active tenants can be entered.');
+        }
+
+        try {
+            $issued = app(TenantHandoff::class)->issue($tenant, $request->user('central'));
+        } catch (TenantException $e) {
+            return $redirect->with('error', $e->getMessage());
+        }
+
+        return redirect()->away($issued['url']);
+    }
+
+    /**
+     * Resolve the plan to assign: an explicit choice, else the seeded
+     * system-default plan.
+     */
+    private function resolvePlan(?string $planId): Plan
+    {
+        $plan = $planId === null
+            ? Plan::query()->systemDefault()->first()
+            : Plan::query()->find($planId);
+
+        if ($plan === null) {
+            throw ValidationException::withMessages([
+                'plan' => 'No plan is available to provision this tenant.',
+            ]);
+        }
+
+        return $plan;
+    }
+}

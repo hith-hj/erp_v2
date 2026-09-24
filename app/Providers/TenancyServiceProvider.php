@@ -4,17 +4,24 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Http\Middleware\ClearTenancyContext;
 use App\Http\Middleware\EnsureCentralHost;
 use App\Http\Middleware\EnsureDataSourceAccess;
 use App\Http\Middleware\EnsureTenantHost;
 use App\Http\Middleware\IdentifyTenant;
 use App\Http\Middleware\InitializeOperationalDatabase;
 use App\Http\Middleware\InitializePrimaryDatabase;
+use App\Http\Middleware\InitializeTenantScopedCache;
+use App\Http\Middleware\InitializeTenantScopedQueue;
+use App\Http\Middleware\InitializeTenantScopedStorage;
 use App\Models\Central\TenantDatabase;
 use App\Models\Primary\User as PrimaryUser;
 use App\Services\Database\OperationalDatabaseManager;
 use App\Services\Database\PrimaryDatabaseManager;
 use App\Services\Tenancy\DataSourceContext;
+use App\Services\Tenancy\TenantAwareCacheManager;
+use App\Services\Tenancy\TenantAwareQueue;
+use App\Services\Tenancy\TenantAwareStorageManager;
 use App\Services\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -24,16 +31,31 @@ final class TenancyServiceProvider extends ServiceProvider
     /**
      * Route middleware aliases registered for the central/tenant route groups.
      *
-     * Ordering is enforced by the route groups (Phase 11 / Step 14.7):
-     * central:  web, central-host, auth:central
-     * tenant:   web, tenant-host, tenant-identify, tenant-primary-database,
-     *           auth:tenant, tenant-data-source, tenant-operational-database
+     * Ordering is enforced by the route groups
+     * ({@see CentralRouteServiceProvider::MIDDLEWARE} /
+     * {@see TenantRouteServiceProvider::MIDDLEWARE}, Spec §12, §36):
+     *
+     * `clear-tenancy-context` is always **first**, so it unwinds last and the
+     * process is left tenant-free after every request (Spec §36 "context
+     * cleared", Step 15.14).
+     *
+     * central:  clear-tenancy-context, web, central-host, scoped-cache/queue/
+     *           storage, auth:central
+     * tenant:   clear-tenancy-context, web, tenant-host, tenant-identify,
+     *           tenant-primary-database, scoped-cache/queue/storage, auth:tenant,
+     *           tenant-data-source, tenant-operational-database, then the three
+     *           scoped middlewares again so they re-scope to include the data
+     *           source.
      */
     public const MIDDLEWARE_ALIASES = [
+        'clear-tenancy-context' => ClearTenancyContext::class,
         'central-host' => EnsureCentralHost::class,
         'tenant-host' => EnsureTenantHost::class,
         'tenant-identify' => IdentifyTenant::class,
         'tenant-primary-database' => InitializePrimaryDatabase::class,
+        'scoped-cache' => InitializeTenantScopedCache::class,
+        'scoped-queue' => InitializeTenantScopedQueue::class,
+        'scoped-storage' => InitializeTenantScopedStorage::class,
         'tenant-data-source' => EnsureDataSourceAccess::class,
         'tenant-operational-database' => InitializeOperationalDatabase::class,
     ];
@@ -50,6 +72,30 @@ final class TenancyServiceProvider extends ServiceProvider
         // Phase 4 — Database managers (request-scoped)
         $this->app->scoped(PrimaryDatabaseManager::class, fn ($app) => new PrimaryDatabaseManager($app['config'], $app['db']));
         $this->app->scoped(OperationalDatabaseManager::class, fn ($app) => new OperationalDatabaseManager($app['config'], $app['db']));
+
+        // Phase 12 — Tenant-aware cache / storage scope setters. Request-scoped
+        // (Step 12.7): the scope is derived from the request's contexts and the
+        // prefix/root is recomputed on every apply().
+        $this->app->scoped(TenantAwareCacheManager::class, fn ($app) => new TenantAwareCacheManager(
+            $app['config'],
+            $app['cache'],
+            $app->make(TenantContext::class),
+            $app->make(DataSourceContext::class),
+        ));
+
+        $this->app->scoped(TenantAwareStorageManager::class, fn ($app) => new TenantAwareStorageManager(
+            $app['config'],
+            $app['filesystem'],
+            $app->make(TenantContext::class),
+            $app->make(DataSourceContext::class),
+        ));
+
+        // Phase 12 — Tenant-aware queue (Step 12.7). Registered as an
+        // application *singleton*: the static payload hook and the queue event
+        // listeners must be installed exactly once per process. The service
+        // resolves the request-scoped contexts lazily on every access so a
+        // long-lived worker can never reuse a previous job's tenant.
+        $this->app->singleton(TenantAwareQueue::class, fn ($app) => new TenantAwareQueue($app, $app['queue']));
     }
 
     /**
@@ -57,15 +103,22 @@ final class TenancyServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Phase 7 — Tenant/central middleware aliases (Step 7.1–7.6).
+        // Phase 7 — Tenant/central middleware aliases (Steps 7.1–7.6).
         foreach (self::MIDDLEWARE_ALIASES as $alias => $middleware) {
             $this->app['router']->aliasMiddleware($alias, $middleware);
         }
 
         $this->registerAuthorization();
 
-        // Phase 11.6: Wire central/tenant route services.
-        // Phase 14: Register tenant-aware cache/queue/storage managers + middleware.
+        // Phase 12 (Step 12.3) — tenant identity travels with every queued job
+        // payload. Registered once per process so it is active for both web
+        // requests and queue workers (Spec §36 "Queue worker bootstrap").
+        $this->app->make(TenantAwareQueue::class)->register();
+
+        // Phase 11.6 / Phase 12.7 — the central/tenant route groups are defined
+        // by CentralRouteServiceProvider::MIDDLEWARE and
+        // TenantRouteServiceProvider::MIDDLEWARE, and loaded from
+        // routes/web.php. Phase 14 adds the central-to-tenant handoff.
     }
 
     /**

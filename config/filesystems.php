@@ -19,6 +19,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Canonical (Non-Tenant) Disk Roots
+    |--------------------------------------------------------------------------
+    |
+    | The untouched roots of the tenant-scoped disks. TenantAwareStorageManager
+    | rewrites `disks.local.root` / `disks.public.root` per request (Spec §36);
+    | these values are the originals it restores for the central context, so
+    | restoring never depends on the previous request's state (Octane-safe).
+    |
+    */
+
+    'canonical_roots' => [
+        'local' => storage_path('app/private'),
+        'public' => storage_path('app/public'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Filesystem Disks
     |--------------------------------------------------------------------------
     |
@@ -35,7 +52,13 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // `serve` is deliberately disabled. When it is enabled Laravel
+            // registers an unauthenticated `GET /storage/{path}` route that
+            // streams files straight from this disk, *outside* every tenancy
+            // middleware group — it is absent from the Spec §13 route tables
+            // and would bypass the per-tenant roots (Spec §27, §36). Public
+            // files are served through the `public` disk + `storage:link`.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

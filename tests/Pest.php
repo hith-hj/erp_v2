@@ -9,6 +9,7 @@ use App\Enums\TenantStatus;
 use App\Http\Middleware\EnsureDataSourceAccess;
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
+use App\Models\Central\User as CentralUser;
 use App\Models\Primary\User as PrimaryUser;
 use App\Models\Primary\UserDatabaseAccess;
 use App\Services\Database\OperationalDatabaseManager;
@@ -16,6 +17,7 @@ use App\Services\Database\PrimaryDatabaseManager;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -183,6 +185,22 @@ if (! function_exists('create_tenant_user')) {
             'name' => 'Tenant Admin',
             'email' => $email,
             'password' => 'password',
+        ], $overrides));
+    }
+}
+
+if (! function_exists('create_central_user')) {
+    /**
+     * Create a central admin user in the central registry.
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    function create_central_user(string $email = 'admin@admin.localhost', array $overrides = []): CentralUser
+    {
+        return CentralUser::create(array_merge([
+            'name' => 'Central Admin',
+            'email' => $email,
+            'password' => Hash::make('password'),
         ], $overrides));
     }
 }
