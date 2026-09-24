@@ -219,3 +219,54 @@ it('requires a tenant in tenant:database:add', function () {
         '--driver' => 'sqlite',
     ])->assertExitCode(1);
 });
+
+it('lists all databases without migrating in tenancy:migrate-all --dry-run', function () {
+    $tenant = create_tenant_with_domain('acme.localhost', ['plan' => $this->plan->id]);
+    create_tenant_sqlite_database($tenant, DatabaseType::PRIMARY);
+    create_tenant_sqlite_database($tenant, DatabaseType::OPERATIONAL, ['is_default' => true]);
+
+    $this->artisan('tenancy:migrate-all', [
+        '--tenant' => $tenant->id,
+        '--dry-run' => true,
+    ])
+        ->expectsOutputToContain('would run database/migrations/central')
+        ->expectsOutputToContain('would migrate primary')
+        ->expectsOutputToContain('would migrate operational')
+        ->assertExitCode(0);
+});
+
+it('migrates central and tenant databases with tenancy:migrate-all', function () {
+    $tenant = app(ProvisionTenant::class)->handle($this->dto);
+
+    $this->artisan('tenancy:migrate-all', ['--tenant' => $tenant->id])
+        ->expectsOutputToContain('migrated.')
+        ->assertExitCode(0);
+
+    expect(Schema::connection('primary')->hasTable('users'))->toBeTrue()
+        ->and(Schema::connection('operational')->hasTable('materials'))->toBeTrue();
+});
+
+it('requires confirmation before refreshing all databases', function () {
+    $this->artisan('tenancy:migrate-all', ['--fresh' => true])
+        ->expectsOutputToContain('--force is required')
+        ->assertExitCode(2);
+});
+
+it('rejects a tenant filter with a full refresh', function () {
+    $this->artisan('tenancy:migrate-all', [
+        '--fresh' => true,
+        '--force' => true,
+        '--tenant' => '01ARZ3NDEKTSV4RRFFQ69G5FAV',
+    ])->assertExitCode(2);
+});
+
+it('can skip the central registry snapshot during a full refresh', function () {
+    $this->artisan('tenancy:migrate-all', [
+        '--fresh' => true,
+        '--force' => true,
+        '--no-snapshot' => true,
+        '--dry-run' => true,
+    ])
+        ->expectsOutputToContain('snapshot disabled')
+        ->assertExitCode(0);
+});

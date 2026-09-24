@@ -52,4 +52,43 @@ final class MigrateTenantDatabase
             '--force' => true,
         ]);
     }
+
+    public function refresh(TenantDatabase $database): void
+    {
+        if ($database->driver->value === 'sqlite' && $database->path !== null) {
+            \Illuminate\Support\Facades\File::ensureDirectoryExists(dirname($database->path));
+
+            if (! file_exists($database->path)) {
+                \Illuminate\Support\Facades\File::put($database->path, '');
+            }
+        }
+
+        $this->configure($database);
+
+        Artisan::call('migrate:fresh', [
+            '--database' => $database->type->value,
+            '--path' => [$this->migrationPath($database)],
+            '--force' => true,
+        ]);
+    }
+
+    private function configure(TenantDatabase $database): void
+    {
+        if ($database->type->value === 'primary') {
+            $this->primaryManager->configureFrom($database);
+        } else {
+            $this->operationalManager->configureFrom($database);
+        }
+    }
+
+    private function migrationPath(TenantDatabase $database): string
+    {
+        return match ($database->type->value) {
+            'primary' => (string) config('tenancy.migration_paths.primary'),
+            'operational' => (string) config('tenancy.migration_paths.operational'),
+            default => throw new TenantException(
+                'Unknown database type ['.$database->type->value.'].'
+            ),
+        };
+    }
 }

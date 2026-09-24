@@ -49,16 +49,16 @@ final class CreateTenant
             $dto->primaryDriver === DatabaseDriver::SQLITE->value ||
             $dto->operationalDriver === DatabaseDriver::SQLITE->value
         ) {
-            $this->ensureTenantStorage($tenant->id);
+            $this->ensureTenantStorage($tenant->id, $tenant->name);
         }
 
         return $tenant;
     }
 
-    private function ensureTenantStorage(string $tenantId): void
+    private function ensureTenantStorage(string $tenantId, string $tenantName): void
     {
         $root = config('tenancy.storage_path', storage_path('app/tenants'));
-        $directory = $root.DIRECTORY_SEPARATOR.$tenantId;
+        $directory = $root.DIRECTORY_SEPARATOR.$tenantName.$tenantId;
 
         if (! File::isDirectory($directory)) {
             File::ensureDirectoryExists($directory);
