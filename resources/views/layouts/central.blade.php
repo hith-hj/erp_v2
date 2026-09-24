@@ -6,6 +6,20 @@
         <title>@yield('title', 'Central Admin')</title>
 
         @include('partials.assets')
+        {{-- tailwind --}}
+        <script src="https://cdn.tailwindcss.com"></script>
+        <script>
+            tailwind.config = {
+                darkMode: 'class',
+                plugins: [
+                    function({ addVariant }) {
+                        addVariant('dark', '&:where(.dark, .dark *)');
+                    }
+                ]
+            }
+        </script>
+        <!-- bootstrap icons -->
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
     </head>
     <body class="min-h-screen bg-slate-100 font-sans text-slate-900 antialiased">
         <header class="bg-slate-900 text-slate-100">
