@@ -12,9 +12,7 @@ use App\Models\Central\TenantDatabase;
 use App\Models\Central\User as CentralUser;
 use App\Models\Primary\User as PrimaryUser;
 use App\Models\Primary\UserDatabaseAccess;
-use App\Services\Database\OperationalDatabaseManager;
-use App\Services\Database\PrimaryDatabaseManager;
-use Illuminate\Support\Facades\Artisan;
+use App\Services\Database\DatabaseMigrator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
@@ -131,13 +129,7 @@ if (! function_exists('create_tenant_primary_database')) {
     {
         $db = create_tenant_sqlite_database($tenant, DatabaseType::PRIMARY, $overrides);
 
-        app(PrimaryDatabaseManager::class)->configureFrom($db);
-
-        Artisan::call('migrate', [
-            '--database' => 'primary',
-            '--path' => [config('tenancy.migration_paths.primary')],
-            '--force' => true,
-        ]);
+        app(DatabaseMigrator::class)->migrate($db);
 
         return $db->refresh();
     }
@@ -155,18 +147,10 @@ if (! function_exists('create_operational_data_source')) {
             'is_default' => true,
         ], $overrides));
 
-        // Route the connection through the production manager so the cached
-        // connection is purged and rebound to this data-source's file. A
-        // non-active data-source cannot be initialised — and must not be
+        // A non-active data source cannot be initialised — and must not be
         // migrated, exactly like in production.
         if ($db->status === DatabaseStatus::ACTIVE) {
-            app(OperationalDatabaseManager::class)->initialize($db);
-
-            Artisan::call('migrate', [
-                '--database' => 'operational',
-                '--path' => [config('tenancy.migration_paths.operational')],
-                '--force' => true,
-            ]);
+            app(DatabaseMigrator::class)->migrate($db);
         }
 
         return $db->refresh();

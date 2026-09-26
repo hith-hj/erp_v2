@@ -4,35 +4,33 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
-use App\Exceptions\TenantException;
-use App\Models\Central\TenantDomain;
-use App\Services\Database\PrimaryDatabaseManager;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Pin the session store to the current context (Step 8.2).
+ * Pin the session store to the current context, before the session starts.
  *
- * Registered as *global* middleware (bootstrap/app.php) so it always runs
- * before the session middleware of the `web` group: at that point the central
- * host serves `central_sessions` and any tenant host serves `tenant_sessions`.
- * Selecting the store this early is what makes the two session contexts
- * physically separate — no request can read or write the other context's rows.
+ * Central admins and tenant users use **different session tables**
+ * (`central_sessions` / `tenant_sessions`), so the store must be selected before
+ * the `web` group's session middleware runs — otherwise the framework would read
+ * and write the wrong table and no user session could be fetched. This middleware
+ * is therefore registered as *global* middleware in bootstrap/app.php, ahead of
+ * `web`.
  *
- * The tenant context must be resolved from the central registry before the
- * session starts because Laravel may evaluate auth middleware before custom
- * route middleware. The central database is already available at this point.
- * Tenant sessions still use the central connection; only the primary model
- * connection is initialized here.
+ * Which table applies is decided **purely by the request host** — central host
+ * versus any tenant host. It deliberately does not resolve the tenant or touch
+ * the dynamic `primary` connection: that is `tenant-identify` +
+ * `tenant-primary-database`'s job in the route group, and doing it here as well
+ * meant resolving the same tenant twice and binding the same connection twice on
+ * every tenant request. Both session tables also live on the `central`
+ * connection (see config/session.php), so this decision needs no database at all.
  */
 final class ConfigureSessionContext
 {
     public const CONTEXT_CENTRAL = 'central';
 
     public const CONTEXT_TENANT = 'tenant';
-
-    public function __construct(private PrimaryDatabaseManager $primaryDatabases) {}
 
     /**
      * The session context for the given host.
@@ -51,28 +49,6 @@ final class ConfigureSessionContext
             'session.connection' => config('session.connections.'.$context),
         ]);
 
-        if ($context === self::CONTEXT_TENANT) {
-            $this->initializeTenantPrimaryConnection($request);
-        }
-
         return $next($request);
-    }
-
-    private function initializeTenantPrimaryConnection(Request $request): void
-    {
-        $tenant = TenantDomain::query()
-            ->where('domain', normalize_host($request->getHost()))
-            ->first()
-            ?->tenant;
-
-        if ($tenant === null || ! $tenant->canAuthenticate()) {
-            return;
-        }
-
-        try {
-            $this->primaryDatabases->initialize($tenant);
-        } catch (TenantException) {
-            abort(503, 'The tenant primary database is unavailable.');
-        }
     }
 }

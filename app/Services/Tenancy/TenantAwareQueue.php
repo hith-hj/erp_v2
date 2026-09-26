@@ -7,8 +7,7 @@ namespace App\Services\Tenancy;
 use App\Enums\DatabaseStatus;
 use App\Enums\DatabaseType;
 use App\Models\Central\Tenant;
-use App\Services\Database\OperationalDatabaseManager;
-use App\Services\Database\PrimaryDatabaseManager;
+use App\Services\Database\TenantConnectionManager;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Queue;
@@ -125,7 +124,7 @@ final class TenantAwareQueue
 
         // Fail loudly when the tenant's primary database is gone: a job must
         // never silently run against another tenant's data (Spec §27).
-        $this->primaryManager()->initialize($tenant);
+        $this->connections()->initializeTenant($tenant);
 
         $dataSourceUlid = $payload[self::DATA_SOURCE_PAYLOAD_KEY] ?? null;
 
@@ -142,7 +141,7 @@ final class TenantAwareQueue
             ->first();
 
         if ($dataSource !== null) {
-            $this->operationalManager()->initialize($dataSource);
+            $this->connections()->initialize($dataSource);
             $this->dataSourceContext()->setDataSource($dataSource);
         }
 
@@ -159,13 +158,8 @@ final class TenantAwareQueue
         return $this->app->make(DataSourceContext::class);
     }
 
-    private function primaryManager(): PrimaryDatabaseManager
+    private function connections(): TenantConnectionManager
     {
-        return $this->app->make(PrimaryDatabaseManager::class);
-    }
-
-    private function operationalManager(): OperationalDatabaseManager
-    {
-        return $this->app->make(OperationalDatabaseManager::class);
+        return $this->app->make(TenantConnectionManager::class);
     }
 }

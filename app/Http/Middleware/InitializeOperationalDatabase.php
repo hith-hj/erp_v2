@@ -6,7 +6,7 @@ namespace App\Http\Middleware;
 
 use App\Exceptions\TenantException;
 use App\Models\Central\TenantDatabase;
-use App\Services\Database\OperationalDatabaseManager;
+use App\Services\Database\TenantConnectionManager;
 use App\Services\Tenancy\DataSourceContext;
 use Closure;
 use Illuminate\Http\Request;
@@ -22,7 +22,7 @@ use Symfony\Component\HttpFoundation\Response;
 final class InitializeOperationalDatabase
 {
     public function __construct(
-        private OperationalDatabaseManager $manager,
+        private TenantConnectionManager $connections,
     ) {}
 
     public function handle(Request $request, Closure $next): Response
@@ -38,7 +38,7 @@ final class InitializeOperationalDatabase
         }
 
         try {
-            $this->manager->initialize($dataSource);
+            $this->connections->initialize($dataSource);
         } catch (TenantException) {
             abort(503, 'The selected data source is unavailable.');
         }

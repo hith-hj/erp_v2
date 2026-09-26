@@ -13,7 +13,7 @@ use App\Http\Middleware\EnsureDataSourceAccess;
 use App\Http\Middleware\IdentifyTenant;
 use App\Http\Middleware\InitializeOperationalDatabase;
 use App\Models\Operational\Material;
-use App\Services\Database\OperationalDatabaseManager;
+use App\Services\Database\TenantConnectionManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -91,7 +91,7 @@ it('keeps operational data isolated between tenants', function () {
     grant_data_source_access($globexUser, $globexDataSource);
 
     // Write a row into ACME's operational database only.
-    app(OperationalDatabaseManager::class)->initialize($acmeDataSource);
+    app(TenantConnectionManager::class)->initialize($acmeDataSource);
     Material::create(['name' => 'ACME Steel Plate']);
 
     Route::middleware([

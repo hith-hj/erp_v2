@@ -32,6 +32,19 @@ beforeEach(function () {
         primaryDriver: 'sqlite',
         operationalDriver: 'sqlite',
     );
+
+    // `tenant:create` resolves the system-default plan for a null planId, but
+    // ProvisionTenant is handed the DTO verbatim and fails closed without one.
+    // Tests that call ProvisionTenant directly therefore name the plan.
+    $this->plannedDto = new CreateTenantDTO(
+        tenantName: 'ACME GmbH',
+        domain: 'acme.localhost',
+        adminEmail: 'admin@acme.test',
+        adminPassword: 'super-secret-password',
+        planId: (string) $this->plan->id,
+        primaryDriver: 'sqlite',
+        operationalDriver: 'sqlite',
+    );
 });
 
 it('provisions a tenant with tenant:create', function () {
@@ -236,7 +249,7 @@ it('lists all databases without migrating in tenancy:migrate-all --dry-run', fun
 });
 
 it('migrates central and tenant databases with tenancy:migrate-all', function () {
-    $tenant = app(ProvisionTenant::class)->handle($this->dto);
+    $tenant = app(ProvisionTenant::class)->handle($this->plannedDto);
 
     $this->artisan('tenancy:migrate-all', ['--tenant' => $tenant->id])
         ->expectsOutputToContain('migrated.')

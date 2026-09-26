@@ -13,10 +13,13 @@ declare(strict_types=1);
 |
 */
 
+use App\Actions\Databases\AddOperationalDatabase;
+use App\Enums\DatabaseDriver;
+use App\Exceptions\PlanLimitExceededException;
 use App\Http\Middleware\EnsureDataSourceAccess;
 use App\Models\Central\Plan;
 use App\Models\Operational\Material;
-use App\Services\Database\OperationalDatabaseManager;
+use App\Services\Database\TenantConnectionManager;
 
 it('rejects the third operational database on a plan capped at two', function () {
     $plan = Plan::factory()->create([
@@ -27,16 +30,16 @@ it('rejects the third operational database on a plan capped at two', function ()
     $tenant = create_tenant_with_domain('acme.localhost', ['plan' => $plan->id]);
     create_tenant_primary_database($tenant);
 
-    $manager = app(App\Actions\Databases\AddOperationalDatabase::class);
+    $addDatabase = app(AddOperationalDatabase::class);
 
-    $manager->handle($tenant, 'sqlite', 'germany');
-    $manager->handle($tenant, 'sqlite', 'france');
+    $addDatabase->handle($tenant, DatabaseDriver::SQLITE, 'germany');
+    $addDatabase->handle($tenant, DatabaseDriver::SQLITE, 'france');
 
     expect($tenant->activeOperationalDatabases()->count())->toBe(2);
 
     // The third one is refused, and nothing is written for it.
-    expect(fn () => $manager->handle($tenant, 'sqlite', 'spain'))
-        ->toThrow(App\Exceptions\PlanLimitExceededException::class);
+    expect(fn () => $addDatabase->handle($tenant, DatabaseDriver::SQLITE, 'spain'))
+        ->toThrow(PlanLimitExceededException::class);
 
     // primary + germany + france — and no 'spain' row.
     expect($tenant->databases()->count())->toBe(3)
@@ -65,7 +68,7 @@ it('rejects further operational writes once the size cap is exceeded', function 
         ->assertForbidden();
 
     // Fail closed: the write never landed.
-    app(OperationalDatabaseManager::class)->initialize($dataSource);
+    app(TenantConnectionManager::class)->initialize($dataSource);
 
     expect(Material::query()->count())->toBe(0);
 });

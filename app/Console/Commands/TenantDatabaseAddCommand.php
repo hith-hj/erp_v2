@@ -12,11 +12,11 @@ use App\Models\Central\Tenant;
 use Illuminate\Console\Command;
 
 /**
- * Add an operational data source to a tenant from the command line
- * (Step 13.4 / Spec §21).
+ * Add an operational data source to a tenant from the command line.
  *
- * Uses the same plan-limit gate as the central UI: the cap is checked *before*
- * anything is created, so a tenant already at its limit is left untouched.
+ * Delegates to the same {@see AddOperationalDatabase} the central UI uses, so
+ * both paths share one plan-limit gate: the cap is checked *before* anything
+ * is created and a tenant already at its limit is left untouched.
  */
 final class TenantDatabaseAddCommand extends Command
 {
@@ -38,12 +38,10 @@ final class TenantDatabaseAddCommand extends Command
      */
     protected $description = 'Create an operational database for an existing tenant and migrate it';
 
-    public function handle(AddOperationalDatabase $add): int
+    public function handle(AddOperationalDatabase $addDatabase): int
     {
         $tenantId = (string) $this->option('tenant');
-        $driver = (string) $this->option('driver');
         $name = $this->option('name');
-        $isDefault = (bool) $this->option('default');
 
         if ($tenantId === '') {
             $this->error('--tenant is required.');
@@ -59,24 +57,22 @@ final class TenantDatabaseAddCommand extends Command
             return self::FAILURE;
         }
 
-        if (DatabaseDriver::tryFrom($driver) === null) {
-            $this->error('Unsupported driver ['.$driver.']. Use sqlite or mysql.');
+        $driver = DatabaseDriver::tryFrom((string) $this->option('driver'));
+
+        if ($driver === null) {
+            $this->error('Unsupported driver ['.$this->option('driver').']. Use sqlite or mysql.');
 
             return self::INVALID;
         }
 
         try {
-            $database = $add->handle(
+            $database = $addDatabase->handle(
                 $tenant,
                 $driver,
                 is_string($name) && $name !== '' ? $name : null,
-                $isDefault,
+                (bool) $this->option('default'),
             );
-        } catch (PlanLimitExceededException $e) {
-            $this->error($e->getMessage());
-
-            return self::FAILURE;
-        } catch (TenantException $e) {
+        } catch (PlanLimitExceededException|TenantException $e) {
             $this->error($e->getMessage());
 
             return self::FAILURE;

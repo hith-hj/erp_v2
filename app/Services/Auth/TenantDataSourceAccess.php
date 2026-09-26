@@ -7,16 +7,23 @@ namespace App\Services\Auth;
 use App\Exceptions\PlanLimitExceededException;
 use App\Exceptions\TenantException;
 use App\Models\Central\Tenant;
-use App\Services\Database\OperationalDatabaseManager;
+use App\Services\Database\PlanLimitGuard;
 
+/**
+ * Request-path adapter turning plan-limit violations into HTTP responses.
+ *
+ * Kept as a thin seam so controllers and middleware never translate domain
+ * exceptions themselves, and so the same domain rules yield the same status
+ * code everywhere.
+ */
 final class TenantDataSourceAccess
 {
-    public function __construct(private OperationalDatabaseManager $manager) {}
+    public function __construct(private PlanLimitGuard $limits) {}
 
     public function assertWithinPlanLimits(Tenant $tenant): void
     {
         try {
-            $this->manager->assertUsageWithinPlanLimits($tenant);
+            $this->limits->assertUsageWithinLimits($tenant);
         } catch (PlanLimitExceededException) {
             abort(403, 'The tenant has exceeded its plan database limits.');
         } catch (TenantException) {

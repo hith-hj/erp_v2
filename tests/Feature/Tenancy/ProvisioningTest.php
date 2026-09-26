@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 /*
 |--------------------------------------------------------------------------
-| Phase 9 — Provisioning (Steps 9.1–9.4)
+| Tenant provisioning
 |--------------------------------------------------------------------------
+|
+| Covers the end-to-end pipeline (ProvisionTenant → CreateTenant +
+| TenantProvisioner) and the failure modes that must never leave a
+| half-built tenant looking usable.
+|
 */
 
-use App\Actions\Databases\CreateTenantDatabase;
-use App\Actions\Databases\MigrateTenantDatabase;
-use App\Actions\Databases\ProvisionDataSource;
+use App\Actions\Databases\AddOperationalDatabase;
+use App\Actions\Databases\ProvisionTenantDatabase;
 use App\Actions\Tenants\CreateTenant;
 use App\Actions\Tenants\DeleteTenant;
 use App\Actions\Tenants\ProvisionTenant;
@@ -28,9 +32,9 @@ use App\Models\Operational\Material;
 use App\Models\Primary\Role;
 use App\Models\Primary\TenantSetting;
 use App\Models\Primary\User as PrimaryUser;
-use App\Services\Database\DatabaseProvisioner;
-use App\Services\Database\OperationalDatabaseManager;
-use App\Services\Database\PrimaryDatabaseManager;
+use App\Services\Database\TenantConnectionManager;
+use App\Services\Database\TenantProvisioner;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function () {
@@ -54,10 +58,33 @@ function provisioning_dto(array $overrides = []): CreateTenantDTO
     ], $overrides));
 }
 
-it('CreateTenant creates a provisioning tenant with its primary domain', function () {
-    $dto = provisioning_dto(['planId' => $this->plan->id]);
+/**
+ * Re-bind the `operational` connection to the tenant's default data source.
+ *
+ * Provisioning leaves the connection pointing at the most recently provisioned
+ * database, which is *not* necessarily the default one once more data sources
+ * have been added.
+ */
+function bind_default_operational(Tenant $tenant): TenantDatabase
+{
+    $default = $tenant->databases()
+        ->where('type', DatabaseType::OPERATIONAL)
+        ->where('is_default', true)
+        ->firstOrFail();
 
-    $tenant = app(CreateTenant::class)->handle($dto);
+    app(TenantConnectionManager::class)->initialize($default);
+
+    return $default;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Step 1 — the central record
+// ─────────────────────────────────────────────────────────────────────────────
+
+it('CreateTenant creates a provisioning tenant with its primary domain', function () {
+    $tenant = app(CreateTenant::class)->handle(
+        provisioning_dto(['planId' => $this->plan->id])
+    );
 
     expect($tenant->status)->toBe(TenantStatus::PROVISIONING)
         ->and($tenant->plan()->first()->id)->toBe($this->plan->id)
@@ -74,33 +101,29 @@ it('CreateTenant rejects invalid input without writing anything', function () {
     expect(Tenant::count())->toBe(0);
 });
 
+// ─────────────────────────────────────────────────────────────────────────────
+//  Step 2 — the full pipeline
+// ─────────────────────────────────────────────────────────────────────────────
+
 it('ProvisionTenant runs the full pipeline and leaves the tenant active', function () {
-    $dto = provisioning_dto(['planId' => $this->plan->id]);
+    $tenant = app(ProvisionTenant::class)
+        ->handle(provisioning_dto(['planId' => $this->plan->id]))
+        ->refresh();
 
-    $tenant = app(ProvisionTenant::class)->handle($dto)->refresh();
-
-    // Refresh the operational connection so Operational models query the
-    // tenant's own default database (provisioning leaves it on the extra DS).
-    $defaultProbe = $tenant->databases()
-        ->where('type', DatabaseType::OPERATIONAL)
-        ->where('is_default', true)
-        ->firstOrFail();
-    app(OperationalDatabaseManager::class)->configureFrom($defaultProbe);
+    $default = bind_default_operational($tenant);
 
     expect($tenant->status)->toBe(TenantStatus::ACTIVE);
 
     $primary = $tenant->databases()->where('type', DatabaseType::PRIMARY)->firstOrFail();
     expect($primary->status)->toBe(DatabaseStatus::ACTIVE);
 
+    // The primary schema was migrated and seeded.
     expect(Role::query()->orderBy('name')->pluck('name')->all())
         ->toBe(['admin', 'manager', 'user']);
 
     expect(TenantSetting::where('key', 'locale')->value('value'))->toBe('en');
 
-    $default = $tenant->databases()
-        ->where('type', DatabaseType::OPERATIONAL)
-        ->where('is_default', true)
-        ->firstOrFail();
+    // The default operational data source was migrated, seeded and measured.
     expect($default->status)->toBe(DatabaseStatus::ACTIVE)
         ->and($default->path)->not->toBeNull()
         ->and(file_exists($default->path))->toBeTrue()
@@ -108,6 +131,7 @@ it('ProvisionTenant runs the full pipeline and leaves the tenant active', functi
 
     expect(Material::query()->count())->toBe(3);
 
+    // The admin exists, holds the admin role, and can reach the default source.
     $admin = PrimaryUser::where('email', 'admin@acme.test')->firstOrFail();
     expect($admin->hasRole('admin'))->toBeTrue()
         ->and($admin->canAccessDatabase($default))->toBeTrue();
@@ -118,13 +142,13 @@ it('ProvisionTenant marks the tenant failed instead of active on failure', funct
 
     $badDto = provisioning_dto(['planId' => $this->plan->id, 'adminPassword' => 'short']);
 
-    expect(fn () => app(DatabaseProvisioner::class)->provision($tenant, $badDto))
+    expect(fn () => app(TenantProvisioner::class)->provision($tenant, $badDto))
         ->toThrow(TenantException::class, 'Invalid tenant admin credentials');
 
     expect($tenant->refresh()->status)->toBe(TenantStatus::FAILED);
 });
 
-it('provisioning rejects a tenant whose plan permits no operational database', function () {
+it('rejects provisioning when the plan permits no operational database', function () {
     $emptyPlan = Plan::factory()->create([
         'max_operational_databases' => 0,
         'max_database_size_mb' => 100,
@@ -133,7 +157,7 @@ it('provisioning rejects a tenant whose plan permits no operational database', f
 
     $tenant = app(CreateTenant::class)->handle(provisioning_dto(['planId' => $emptyPlan->id]));
 
-    expect(fn () => app(DatabaseProvisioner::class)->provision(
+    expect(fn () => app(TenantProvisioner::class)->provision(
         $tenant,
         provisioning_dto(['planId' => $emptyPlan->id])
     ))->toThrow(PlanLimitExceededException::class);
@@ -141,68 +165,68 @@ it('provisioning rejects a tenant whose plan permits no operational database', f
     expect($tenant->refresh()->status)->toBe(TenantStatus::FAILED);
 });
 
-it('CreateTenantDatabase enforces the plan count cap before writing', function () {
-    $capped = Plan::factory()->create([
-        'max_operational_databases' => 1,
-        'max_database_size_mb' => 100,
-        'max_total_database_size_mb' => 500,
-    ]);
+it('fails closed when the tenant has no plan at all', function () {
+    $tenant = Tenant::factory()->create(['plan' => null, 'status' => TenantStatus::PROVISIONING]);
 
-    $tenant = Tenant::factory()->create(['status' => TenantStatus::ACTIVE, 'plan' => $capped->id]);
+    expect(fn () => app(TenantProvisioner::class)->provision($tenant, provisioning_dto()))
+        ->toThrow(TenantException::class, 'No plan assigned');
 
-    TenantDatabase::factory()->create([
-        'tenant_id' => $tenant->id,
-        'type' => DatabaseType::OPERATIONAL,
-        'driver' => DatabaseDriver::SQLITE,
-        'status' => DatabaseStatus::ACTIVE,
-    ]);
+    expect($tenant->refresh()->status)->toBe(TenantStatus::FAILED);
 
-    $before = TenantDatabase::where('tenant_id', $tenant->id)->count();
-
-    expect(fn () => app(CreateTenantDatabase::class)->handle($tenant))
-        ->toThrow(PlanLimitExceededException::class);
-
-    expect(TenantDatabase::where('tenant_id', $tenant->id)->count())->toBe($before);
+    // Nothing was provisioned before the guard rejected the tenant.
+    expect($tenant->databases()->count())->toBe(0);
 });
 
-it('CreateTenantDatabase creates a provisioning registry row within limits', function () {
-    $tenant = Tenant::factory()->create(['status' => TenantStatus::ACTIVE, 'plan' => $this->plan->id]);
+// ─────────────────────────────────────────────────────────────────────────────
+//  The shared provisioning primitive
+// ─────────────────────────────────────────────────────────────────────────────
 
-    $db = app(CreateTenantDatabase::class)->handle($tenant, ['name' => 'germany']);
-
-    expect($db->name)->toBe('germany')
-        ->and($db->type)->toBe(DatabaseType::OPERATIONAL)
-        ->and($db->status)->toBe(DatabaseStatus::PROVISIONING)
-        ->and($db->is_default)->toBeFalse();
-});
-
-it('MigrateTenantDatabase migrates a provisioning primary database', function () {
-    $tenant = Tenant::factory()->create(['status' => TenantStatus::ACTIVE, 'plan' => $this->plan->id]);
-    $db = create_tenant_sqlite_database($tenant, DatabaseType::PRIMARY, [
-        'status' => DatabaseStatus::PROVISIONING,
+it('ProvisionTenantDatabase provisions either type through one code path', function () {
+    $tenant = Tenant::factory()->create([
+        'status' => TenantStatus::ACTIVE,
+        'plan' => $this->plan->id,
     ]);
 
-    app(MigrateTenantDatabase::class)->handle($db);
+    $primary = app(ProvisionTenantDatabase::class)->handle($tenant, DatabaseType::PRIMARY);
+    $operational = app(ProvisionTenantDatabase::class)->handle($tenant, DatabaseType::OPERATIONAL);
 
-    expect(Schema::connection('primary')->hasTable('users'))->toBeTrue()
-        ->and(Schema::connection('primary')->hasTable('roles'))->toBeTrue();
-});
+    expect($primary->name)->toBe('primary')
+        ->and($primary->status)->toBe(DatabaseStatus::ACTIVE)
+        ->and(file_exists($primary->path))->toBeTrue();
 
-it('MigrateTenantDatabase migrates a provisioning operational database', function () {
-    $tenant = Tenant::factory()->create(['status' => TenantStatus::ACTIVE, 'plan' => $this->plan->id]);
-    $db = create_tenant_sqlite_database($tenant, DatabaseType::OPERATIONAL, [
-        'status' => DatabaseStatus::PROVISIONING,
-    ]);
+    expect($operational->name)->toStartWith('operational-')
+        ->and($operational->status)->toBe(DatabaseStatus::ACTIVE)
+        ->and($operational->is_default)->toBeFalse()
+        ->and(file_exists($operational->path))->toBeTrue();
 
-    app(MigrateTenantDatabase::class)->handle($db);
-
+    // Each type got its own schema and its own seeders.
+    expect(Schema::connection('primary')->hasTable('roles'))->toBeTrue();
     expect(Schema::connection('operational')->hasTable('materials'))->toBeTrue();
 });
 
-it('ProvisionDataSource provisions, migrates, seeds and grants access', function () {
+it('ProvisionTenantDatabase names the tenant default data source "default"', function () {
+    $tenant = Tenant::factory()->create(['status' => TenantStatus::ACTIVE, 'plan' => $this->plan->id]);
+
+    $default = app(ProvisionTenantDatabase::class)->handle(
+        $tenant,
+        DatabaseType::OPERATIONAL,
+        isDefault: true,
+    );
+
+    expect($default->name)->toBe('default')
+        ->and($default->is_default)->toBeTrue();
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Adding a data source to an existing tenant
+// ─────────────────────────────────────────────────────────────────────────────
+
+it('AddOperationalDatabase provisions, migrates, seeds and grants access', function () {
     $tenant = app(ProvisionTenant::class)->handle(provisioning_dto(['planId' => $this->plan->id]));
 
-    app(PrimaryDatabaseManager::class)->configureFrom(
+    // The grant must be written while `primary` points at this tenant's own
+    // database, otherwise it lands in the wrong tenant.
+    app(TenantConnectionManager::class)->configure(
         $tenant->databases()->where('type', DatabaseType::PRIMARY)->firstOrFail()
     );
 
@@ -212,10 +236,10 @@ it('ProvisionDataSource provisions, migrates, seeds and grants access', function
         'password' => 'manager-secret-password',
     ]);
 
-    $extra = app(ProvisionDataSource::class)->handle(
+    $extra = app(AddOperationalDatabase::class)->handle(
         $tenant,
-        provisioning_dto(['planId' => $this->plan->id]),
-        $manager
+        DatabaseDriver::SQLITE,
+        grantAccessTo: $manager,
     );
 
     expect($extra->status)->toBe(DatabaseStatus::ACTIVE)
@@ -224,35 +248,90 @@ it('ProvisionDataSource provisions, migrates, seeds and grants access', function
         ->and($manager->refresh()->canAccessDatabase($extra))->toBeTrue();
 });
 
-it('ProvisionDataSource enforces plan limits before creating anything', function () {
+it('AddOperationalDatabase enforces the plan cap before creating anything', function () {
     $capped = Plan::factory()->create([
         'max_operational_databases' => 1,
-        'max_database_size_mb' => 100,
         'max_total_database_size_mb' => 500,
     ]);
 
     $tenant = app(ProvisionTenant::class)->handle(provisioning_dto(['planId' => $capped->id]));
 
-    app(PrimaryDatabaseManager::class)->configureFrom(
-        $tenant->databases()->where('type', DatabaseType::PRIMARY)->firstOrFail()
+    $before = $tenant->databases()->count();
+
+    expect(fn () => app(AddOperationalDatabase::class)->handle($tenant, DatabaseDriver::SQLITE))
+        ->toThrow(PlanLimitExceededException::class);
+
+    expect($tenant->databases()->count())->toBe($before);
+});
+
+it('AddOperationalDatabase demotes the previous default when promoting a new one', function () {
+    $tenant = app(ProvisionTenant::class)->handle(provisioning_dto(['planId' => $this->plan->id]));
+
+    $original = $tenant->databases()
+        ->where('type', DatabaseType::OPERATIONAL)
+        ->where('is_default', true)
+        ->firstOrFail();
+
+    $promoted = app(AddOperationalDatabase::class)->handle(
+        $tenant,
+        DatabaseDriver::SQLITE,
+        'germany',
+        isDefault: true,
     );
 
-    $manager = PrimaryUser::create([
-        'name' => 'Ops Manager',
-        'email' => 'manager@acme.test',
-        'password' => 'manager-secret-password',
+    // Exactly one default per tenant — the invariant the data-source
+    // auto-selection depends on.
+    expect($tenant->activeOperationalDatabases()->where('is_default', true)->count())->toBe(1)
+        ->and($original->refresh()->is_default)->toBeFalse()
+        ->and($promoted->is_default)->toBeTrue();
+});
+
+it('AddOperationalDatabase refuses to grant access to a user of another tenant', function () {
+    $acme = app(ProvisionTenant::class)->handle(provisioning_dto(['planId' => $this->plan->id]));
+    app(TenantConnectionManager::class)->configure(
+        $acme->databases()->where('type', DatabaseType::PRIMARY)->firstOrFail()
+    );
+
+    // `primary` still points at ACME, so ACME's *own* user — not the one the
+    // Globex provisioning just created — is the foreign user for Globex. A
+    // distinct address is required: ACME's admin already exists.
+    $acmeUser = PrimaryUser::create([
+        'name' => 'ACME Owner',
+        'email' => 'owner@acme.test',
+        'password' => 'acme-secret-password',
     ]);
 
-    $before = TenantDatabase::where('tenant_id', $tenant->id)->count();
+    $globex = app(ProvisionTenant::class)->handle(provisioning_dto([
+        'planId' => $this->plan->id,
+        'tenantName' => 'Globex',
+        'domain' => 'globex.localhost',
+        'adminEmail' => 'admin@globex.test',
+    ]));
 
-    expect(fn () => app(ProvisionDataSource::class)->handle(
-        $tenant,
-        provisioning_dto(['planId' => $capped->id]),
-        $manager
-    ))->toThrow(PlanLimitExceededException::class);
+    // `primary` still points at ACME, so ACME's user is a foreign user here.
+    expect(fn () => app(AddOperationalDatabase::class)->handle(
+        $globex,
+        DatabaseDriver::SQLITE,
+        grantAccessTo: $acmeUser,
+    ))->toThrow(RuntimeException::class, 'does not belong to tenant');
 
-    expect(TenantDatabase::where('tenant_id', $tenant->id)->count())->toBe($before);
+    // Fail closed: only the default data source provisioning created.
+    expect($globex->databases()->where('type', DatabaseType::OPERATIONAL)->count())->toBe(1);
 });
+
+it('AddOperationalDatabase refuses to grant access without an active primary database', function () {
+    $tenant = Tenant::factory()->create(['status' => TenantStatus::ACTIVE, 'plan' => $this->plan->id]);
+
+    expect(fn () => app(AddOperationalDatabase::class)->handle(
+        $tenant,
+        DatabaseDriver::SQLITE,
+        grantAccessTo: new PrimaryUser(),
+    ))->toThrow(TenantException::class, 'no active primary database');
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Teardown
+// ─────────────────────────────────────────────────────────────────────────────
 
 it('DeleteTenant tears the tenant down to deleted', function () {
     $tenant = app(ProvisionTenant::class)->handle(provisioning_dto(['planId' => $this->plan->id]));
@@ -273,4 +352,53 @@ it('DeleteTenant tears the tenant down to deleted', function () {
         clearstatcache(true, $path.'-shm');
         expect(file_exists($path))->toBeFalse();
     }
+});
+
+it('DeleteTenant removes the tenant directory it owns', function () {
+    $tenant = app(ProvisionTenant::class)->handle(provisioning_dto(['planId' => $this->plan->id]));
+
+    $directory = config('tenancy.storage_path').DIRECTORY_SEPARATOR.$tenant->id;
+    expect(File::isDirectory($directory))->toBeTrue();
+
+    app(DeleteTenant::class)->handle($tenant);
+
+    expect(File::isDirectory($directory))->toBeFalse();
+});
+
+it('AddOperationalDatabase leaves the default untouched when not promoting', function () {
+    $tenant = app(ProvisionTenant::class)->handle(provisioning_dto(['planId' => $this->plan->id]));
+
+    $original = $tenant->databases()
+        ->where('type', DatabaseType::OPERATIONAL)
+        ->where('is_default', true)
+        ->firstOrFail();
+
+    app(AddOperationalDatabase::class)->handle($tenant, DatabaseDriver::SQLITE, 'france');
+
+    expect($original->refresh()->is_default)->toBeTrue();
+});
+it('ProvisionTenantDatabase performs no plan-limit check of its own', function () {
+    // The primitive is the low-level step; the cap belongs to the use case that
+    // knows *why* the database is being created. A tenant at its cap can still
+    // be handed to the primitive directly.
+    $capped = Plan::factory()->create([
+        'max_operational_databases' => 0,
+        'max_total_database_size_mb' => 1,
+    ]);
+
+    $tenant = Tenant::factory()->create(['status' => TenantStatus::ACTIVE, 'plan' => $capped->id]);
+
+    $database = app(ProvisionTenantDatabase::class)->handle($tenant, DatabaseType::OPERATIONAL);
+
+    expect($database->status)->toBe(DatabaseStatus::ACTIVE);
+});
+
+it('CreateTenant does not create a tenant directory that nothing owns', function () {
+    app(CreateTenant::class)->handle(provisioning_dto(['planId' => $this->plan->id]));
+
+    $root = config('tenancy.storage_path');
+
+    // The per-tenant directory is derived from the tenant ULID and created by
+    // the file manager on first use — CreateTenant must not invent its own.
+    expect(File::isDirectory($root.DIRECTORY_SEPARATOR.'ACME GmbH'))->toBeFalse();
 });

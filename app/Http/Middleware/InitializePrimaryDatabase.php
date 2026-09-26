@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Exceptions\TenantException;
-use App\Services\Database\PrimaryDatabaseManager;
+use App\Services\Database\TenantConnectionManager;
 use App\Services\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
@@ -21,7 +21,7 @@ use Symfony\Component\HttpFoundation\Response;
 final class InitializePrimaryDatabase
 {
     public function __construct(
-        private PrimaryDatabaseManager $PDBmanager,
+        private TenantConnectionManager $connections,
     ) {}
 
     public function handle(Request $request, Closure $next): Response
@@ -33,7 +33,7 @@ final class InitializePrimaryDatabase
         }
 
         try {
-            $this->PDBmanager->initialize($tenant);
+            $this->connections->initializeTenant($tenant);
         } catch (TenantException) {
             abort(503, 'The tenant primary database is unavailable.');
         }

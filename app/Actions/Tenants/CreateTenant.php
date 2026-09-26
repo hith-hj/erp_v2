@@ -5,30 +5,33 @@ declare(strict_types=1);
 namespace App\Actions\Tenants;
 
 use App\DTO\CreateTenantDTO;
-use App\Enums\DatabaseDriver;
 use App\Enums\TenantStatus;
 use App\Models\Central\Tenant;
-use App\Models\Central\TenantDatabase;
-use App\Services\Database\OperationalDatabaseManager;
-use App\Services\Database\PrimaryDatabaseManager;
-use Illuminate\Support\Facades\File;
+use App\Services\Database\TenantDatabaseFileManager;
 use RuntimeException;
 
+/**
+ * Persist a new tenant's central record and its primary domain.
+ *
+ * Step 1 of provisioning, and nothing more: no databases are created here.
+ * {@see ProvisionTenant} composes this with {@see TenantProvisioner}.
+ *
+ * No per-tenant directory is created at this point. The directory is derived
+ * from the tenant ULID and created by {@see TenantDatabaseFileManager} when the
+ * first database file is written, so there is exactly one owner of that path.
+ */
 final class CreateTenant
 {
-    public function __construct(
-        private PrimaryDatabaseManager $primaryManager,
-        private OperationalDatabaseManager $operationalManager,
-    ) {}
-
     /**
-     * Create a new tenant central record in the PROVISIONING state, with its
-     * primary domain and (for sqlite) empty database files.
+     * @throws RuntimeException when the input fails validation, before any row
+     *                          is written
      */
     public function handle(CreateTenantDTO $dto): Tenant
     {
-        if ($dto->isValid() === false) {
-            throw new RuntimeException('Invalid tenant input: '.implode(', ', $dto->errors()));
+        $errors = $dto->errors();
+
+        if ($errors !== []) {
+            throw new RuntimeException('Invalid tenant input: '.implode(', ', $errors));
         }
 
         $tenant = Tenant::create([
@@ -42,26 +45,6 @@ final class CreateTenant
             'is_primary' => true,
         ]);
 
-        // Eagerly create SQLite files so they exist even if provisioning
-        // later fails — a missing file is easier to clean up than a ghost
-        // TenantDatabase row pointing at a non-existent path.
-        if (
-            $dto->primaryDriver === DatabaseDriver::SQLITE->value ||
-            $dto->operationalDriver === DatabaseDriver::SQLITE->value
-        ) {
-            $this->ensureTenantStorage($tenant->id, $tenant->name);
-        }
-
         return $tenant;
-    }
-
-    private function ensureTenantStorage(string $tenantId, string $tenantName): void
-    {
-        $root = config('tenancy.storage_path', storage_path('app/tenants'));
-        $directory = $root.DIRECTORY_SEPARATOR.$tenantName.$tenantId;
-
-        if (! File::isDirectory($directory)) {
-            File::ensureDirectoryExists($directory);
-        }
     }
 }

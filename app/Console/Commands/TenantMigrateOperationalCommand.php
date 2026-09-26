@@ -4,21 +4,23 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Actions\Databases\MigrateTenantDatabase;
+use App\Console\Commands\Concerns\ResolvesTenants;
 use App\Enums\DatabaseStatus;
-use App\Models\Central\Tenant;
+use App\Enums\DatabaseType;
+use App\Services\Database\DatabaseMigrator;
 use Illuminate\Console\Command;
 use Throwable;
 
 /**
- * Run the operational migrations against a tenant's data sources
- * (Step 13.3 / Spec §21).
+ * Run the operational migrations against a tenant's data sources.
  *
  * By default every *active* operational database of every tenant is migrated —
  * each data source is an independent schema, so each one needs its own run.
  */
 final class TenantMigrateOperationalCommand extends Command
 {
+    use ResolvesTenants;
+
     /**
      * The name and signature of the console command.
      *
@@ -35,9 +37,9 @@ final class TenantMigrateOperationalCommand extends Command
      */
     protected $description = 'Run database/migrations/operational against the tenant operational data sources';
 
-    public function handle(MigrateTenantDatabase $migrate): int
+    public function handle(DatabaseMigrator $migrator): int
     {
-        $tenants = $this->tenants();
+        $tenants = $this->resolveTenants();
 
         if ($tenants === null) {
             return self::FAILURE;
@@ -49,7 +51,7 @@ final class TenantMigrateOperationalCommand extends Command
 
         foreach ($tenants as $tenant) {
             $databases = $tenant->databases()
-                ->where('type', 'operational')
+                ->where('type', DatabaseType::OPERATIONAL)
                 ->where('status', DatabaseStatus::ACTIVE)
                 ->when(
                     is_string($databaseFilter) && $databaseFilter !== '',
@@ -57,15 +59,11 @@ final class TenantMigrateOperationalCommand extends Command
                 )
                 ->get();
 
-            if ($databases->isEmpty() && is_string($databaseFilter) && $databaseFilter !== '') {
-                continue;
-            }
-
             foreach ($databases as $database) {
                 $total++;
 
                 try {
-                    $migrate->handle($database);
+                    $migrator->migrate($database);
                 } catch (Throwable $e) {
                     $this->error('Tenant ['.$tenant->id.'] data-source ['.$database->id.']: '.$e->getMessage());
 
@@ -79,6 +77,8 @@ final class TenantMigrateOperationalCommand extends Command
 
         $this->line($migrated.' operational database(s) migrated.');
 
+        // A --database filter that matched nothing is a user error, not a
+        // silent no-op: otherwise the command "succeeds" while doing nothing.
         if (is_string($databaseFilter) && $databaseFilter !== '' && $total === 0) {
             $this->error('Data source ['.$databaseFilter.'] not found among the active operational databases.');
 
@@ -86,27 +86,5 @@ final class TenantMigrateOperationalCommand extends Command
         }
 
         return self::SUCCESS;
-    }
-
-    /**
-     * @return array<int, Tenant>|null
-     */
-    private function tenants(): ?array
-    {
-        $tenantId = $this->option('tenant');
-
-        if (! is_string($tenantId) || $tenantId === '') {
-            return Tenant::query()->orderBy('id')->get()->all();
-        }
-
-        $tenant = Tenant::query()->find($tenantId);
-
-        if (! $tenant instanceof Tenant) {
-            $this->error('Tenant ['.$tenantId.'] does not exist.');
-
-            return null;
-        }
-
-        return [$tenant];
     }
 }

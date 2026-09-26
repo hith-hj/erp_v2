@@ -12,6 +12,7 @@ use App\Models\Central\Plan;
 use App\Models\Central\Tenant;
 use App\Models\Operational\Material;
 use App\Services\Database\OperationalDatabaseManager;
+use App\Services\Database\TenantConnectionManager;
 use Database\Seeders\Central\SystemDefaultPlanSeeder;
 use Illuminate\Database\Seeder;
 
@@ -36,7 +37,7 @@ final class VisualTestSeeder extends Seeder
         $this->removeStaleVisualFixtures();
 
         $tenant = Tenant::query()
-            ->whereHas('domains', fn ($query) => $query->where('domain', self::DOMAIN))
+            ->whereHas('domains', fn($query) => $query->where('domain', self::DOMAIN))
             ->first();
 
         if ($tenant === null) {
@@ -58,7 +59,7 @@ final class VisualTestSeeder extends Seeder
             ->where('is_default', true)
             ->firstOrFail();
 
-        app(OperationalDatabaseManager::class)->configureFrom($operational);
+        app(TenantConnectionManager::class)->initialize($operational);
 
         Material::query()->delete();
         Material::query()->create([
@@ -67,14 +68,14 @@ final class VisualTestSeeder extends Seeder
             'created_by_user_id' => null,
         ]);
 
-        $this->command?->info('Visual test tenant is ready at http://'.self::DOMAIN);
-        $this->command?->info('Login: '.self::ADMIN_EMAIL.' / '.self::ADMIN_PASSWORD);
+        $this->command?->info('Visual test tenant is ready at http://' . self::DOMAIN);
+        $this->command?->info('Login: ' . self::ADMIN_EMAIL . ' / ' . self::ADMIN_PASSWORD);
     }
 
     private function removeStaleVisualFixtures(): void
     {
         $staleTenant = Tenant::query()
-            ->whereHas('domains', fn ($query) => $query->where('domain', 'visual-test.localhost'))
+            ->whereHas('domains', fn($query) => $query->where('domain', 'visual-test.localhost'))
             ->first();
 
         if ($staleTenant !== null) {

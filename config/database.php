@@ -153,7 +153,7 @@ return [
         |--------------------------------------------------------------------------
         |
         | Placeholder/stub. Dynamically rewritten at runtime by
-        | PrimaryDatabaseManager for each authenticated tenant. This connection
+        | TenantConnectionManager for each authenticated tenant. This connection
         | holds tenant-specific users, roles, permissions, settings, and
         | user_database_access records.
         |
@@ -185,7 +185,7 @@ return [
         |--------------------------------------------------------------------------
         |
         | Placeholder/stub. Dynamically rewritten at runtime by
-        | OperationalDatabaseManager for each selected datasource. Supports
+        | TenantConnectionManager for each selected datasource. Supports
         | both sqlite and mysql drivers.
         |
         */

@@ -84,6 +84,12 @@
         "checkp":[
             "./vendor/bin/pint",
             "composer run testp"
+        ],
+        "fresh":[
+            "@php artisan migrate:fresh --database=central --path=Database\\migrations\\central --force",
+            "@php artisan db:seed --class=Database\\Seeders\\DatabaseSeeder",
+            "@php artisan tenancy:migrate-all --force --fresh --no-snapshot",
+            "@php artisan db:seed --class=Database\\Seeders\\VisualTestSeeder"
         ]
     },
     "extra": {

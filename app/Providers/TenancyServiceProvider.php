@@ -16,8 +16,8 @@ use App\Http\Middleware\InitializeTenantScopedQueue;
 use App\Http\Middleware\InitializeTenantScopedStorage;
 use App\Models\Central\TenantDatabase;
 use App\Models\Primary\User as PrimaryUser;
-use App\Services\Database\OperationalDatabaseManager;
-use App\Services\Database\PrimaryDatabaseManager;
+use App\Services\Database\TenantConnectionFactory;
+use App\Services\Database\TenantConnectionManager;
 use App\Services\Tenancy\DataSourceContext;
 use App\Services\Tenancy\TenantAwareCacheManager;
 use App\Services\Tenancy\TenantAwareQueue;
@@ -69,9 +69,14 @@ final class TenancyServiceProvider extends ServiceProvider
         $this->app->scoped(TenantContext::class, fn () => new TenantContext());
         $this->app->scoped(DataSourceContext::class, fn () => new DataSourceContext());
 
-        // Phase 4 — Database managers (request-scoped)
-        $this->app->scoped(PrimaryDatabaseManager::class, fn ($app) => new PrimaryDatabaseManager($app['config'], $app['db']));
-        $this->app->scoped(OperationalDatabaseManager::class, fn ($app) => new OperationalDatabaseManager($app['config'], $app['db']));
+        // Dynamic tenancy connections (request-scoped). The factory is stateless
+        // and shared; the manager holds the request's connection bindings.
+        $this->app->singleton(TenantConnectionFactory::class);
+        $this->app->scoped(TenantConnectionManager::class, fn ($app) => new TenantConnectionManager(
+            $app['config'],
+            $app['db'],
+            $app->make(TenantConnectionFactory::class),
+        ));
 
         // Phase 12 — Tenant-aware cache / storage scope setters. Request-scoped
         // (Step 12.7): the scope is derived from the request's contexts and the

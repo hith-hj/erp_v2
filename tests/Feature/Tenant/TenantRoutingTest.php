@@ -10,7 +10,7 @@ declare(strict_types=1);
 
 use App\Http\Middleware\EnsureDataSourceAccess;
 use App\Models\Operational\Material;
-use App\Services\Database\OperationalDatabaseManager;
+use App\Services\Database\TenantConnectionManager;
 
 beforeEach(function () {
     $this->acme = create_tenant_with_domain('acme.localhost');
@@ -114,7 +114,7 @@ it('shows the profile and settings screens', function () {
 });
 
 it('lists the materials of the selected data source', function () {
-    app(OperationalDatabaseManager::class)->initialize($this->germany);
+    app(TenantConnectionManager::class)->initialize($this->germany);
     Material::create(['name' => 'Steel Plate', 'description' => '5 mm']);
 
     $this->actingAs($this->user, 'tenant')
@@ -126,7 +126,7 @@ it('lists the materials of the selected data source', function () {
 });
 
 it('only reads materials from the selected data source', function () {
-    app(OperationalDatabaseManager::class)->initialize($this->france);
+    app(TenantConnectionManager::class)->initialize($this->france);
     Material::create(['name' => 'French Copper']);
 
     // The session selects Germany, which holds nothing.
@@ -167,7 +167,7 @@ it('validates material input', function () {
 });
 
 it('shows, updates and deletes a material', function () {
-    app(OperationalDatabaseManager::class)->initialize($this->germany);
+    app(TenantConnectionManager::class)->initialize($this->germany);
     $material = Material::create(['name' => 'Steel Plate']);
 
     $this->actingAs($this->user, 'tenant')

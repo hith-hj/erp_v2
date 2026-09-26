@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Actions\Databases\MigrateTenantDatabase;
-use App\Models\Central\Tenant;
+use App\Console\Commands\Concerns\ResolvesTenants;
+use App\Enums\DatabaseStatus;
+use App\Services\Database\DatabaseMigrator;
 use Illuminate\Console\Command;
 use Throwable;
 
 /**
- * Run the tenant primary migrations (Step 13.2 / Spec §21).
+ * Run the tenant primary migrations.
  *
  * With `--tenant=` only that tenant is migrated; without it every tenant that
  * has an *active* primary database is migrated. Tenants whose primary
@@ -19,6 +20,8 @@ use Throwable;
  */
 final class TenantMigratePrimaryCommand extends Command
 {
+    use ResolvesTenants;
+
     /**
      * The name and signature of the console command.
      *
@@ -34,9 +37,9 @@ final class TenantMigratePrimaryCommand extends Command
      */
     protected $description = 'Run database/migrations/primary against the tenant primary databases';
 
-    public function handle(MigrateTenantDatabase $migrate): int
+    public function handle(DatabaseMigrator $migrator): int
     {
-        $tenants = $this->tenants();
+        $tenants = $this->resolveTenants();
 
         if ($tenants === null) {
             return self::FAILURE;
@@ -53,14 +56,14 @@ final class TenantMigratePrimaryCommand extends Command
                 continue;
             }
 
-            if ($primary->status->value !== 'active') {
+            if ($primary->status !== DatabaseStatus::ACTIVE) {
                 $this->warn('Tenant ['.$tenant->id.'] '.$tenant->name.': primary database is ['.$primary->status->value.'] — skipped.');
 
                 continue;
             }
 
             try {
-                $migrate->handle($primary);
+                $migrator->migrate($primary);
             } catch (Throwable $e) {
                 $this->error('Tenant ['.$tenant->id.'] '.$tenant->name.': '.$e->getMessage());
 
@@ -74,27 +77,5 @@ final class TenantMigratePrimaryCommand extends Command
         $this->line($migrated.' of '.count($tenants).' tenant(s) migrated.');
 
         return self::SUCCESS;
-    }
-
-    /**
-     * @return array<int, Tenant>|null
-     */
-    private function tenants(): ?array
-    {
-        $tenantId = $this->option('tenant');
-
-        if (! is_string($tenantId) || $tenantId === '') {
-            return Tenant::query()->orderBy('id')->get()->all();
-        }
-
-        $tenant = Tenant::query()->find($tenantId);
-
-        if (! $tenant instanceof Tenant) {
-            $this->error('Tenant ['.$tenantId.'] does not exist.');
-
-            return null;
-        }
-
-        return [$tenant];
     }
 }

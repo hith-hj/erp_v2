@@ -4,17 +4,28 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Actions\Databases\MigrateTenantDatabase;
+use App\Console\Commands\Concerns\ResolvesTenants;
 use App\Enums\DatabaseType;
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
+use App\Services\Database\DatabaseMigrator;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
+/**
+ * Migrate the central registry and every tenant primary and operational
+ * database in one pass.
+ *
+ * `--fresh` is a full rebuild, so the central registry is snapshotted before
+ * the wipe and restored afterwards — otherwise tenant discovery would find
+ * nothing to migrate.
+ */
 final class MigrateAllDatabasesCommand extends Command
 {
+    use ResolvesTenants;
+
     protected $signature = 'tenancy:migrate-all
         {--tenant= : Refresh only this tenant ULID}
         {--fresh : Drop and recreate all database schemas}
@@ -24,7 +35,7 @@ final class MigrateAllDatabasesCommand extends Command
 
     protected $description = 'Migrate the central database and every tenant primary and operational database';
 
-    public function handle(MigrateTenantDatabase $migrate): int
+    public function handle(DatabaseMigrator $migrator): int
     {
         $fresh = (bool) $this->option('fresh');
         $snapshotEnabled = ! (bool) $this->option('no-snapshot');
@@ -42,10 +53,14 @@ final class MigrateAllDatabasesCommand extends Command
         }
 
         $snapshot = $fresh && $snapshotEnabled ? $this->snapshotCentralRegistry() : null;
+
         if ($fresh && ! $snapshotEnabled) {
             $this->warn('Central registry snapshot disabled; tenant discovery cannot continue after central refresh.');
         }
-        $tenants = $this->tenants();
+
+        // Tenants are resolved *before* the central refresh, so a rebuilt
+        // registry does not silently turn this into a no-op.
+        $tenants = $this->resolveTenants();
 
         if ($tenants === null) {
             return self::FAILURE;
@@ -58,36 +73,13 @@ final class MigrateAllDatabasesCommand extends Command
         $this->line('Central database:');
         $this->migrateCentral($fresh, $dryRun, $failures, $migrated);
 
-        if ($fresh && $snapshot !== null) {
+        if ($snapshot !== null) {
             $this->restoreCentralRegistry($snapshot);
         }
 
         foreach ($tenants as $tenant) {
             $this->line('Tenant ['.$tenant->id.'] '.$tenant->name.':');
-
-            $primary = $tenant->databases()
-                ->where('type', DatabaseType::PRIMARY)
-                ->orderBy('created_at')
-                ->first();
-
-            if (! $primary instanceof TenantDatabase) {
-                $this->warn('primary: not registered — skipped.');
-            } else {
-                $this->migrateDatabase($tenant, $primary, $migrate, $fresh, $dryRun, $failures, $migrated);
-            }
-
-            $operational = $tenant->databases()
-                ->where('type', DatabaseType::OPERATIONAL)
-                ->orderBy('created_at')
-                ->get();
-
-            if ($operational->isEmpty()) {
-                $this->warn('  operational: none registered — skipped.');
-            }
-
-            foreach ($operational as $database) {
-                $this->migrateDatabase($tenant, $database, $migrate, $fresh, $dryRun, $failures, $migrated);
-            }
+            $this->migrateTenant($tenant, $migrator, $fresh, $dryRun, $failures, $migrated);
         }
 
         $this->newLine();
@@ -102,10 +94,43 @@ final class MigrateAllDatabasesCommand extends Command
         return self::SUCCESS;
     }
 
+    private function migrateTenant(
+        Tenant $tenant,
+        DatabaseMigrator $migrator,
+        bool $fresh,
+        bool $dryRun,
+        int &$failures,
+        int &$migrated,
+    ): void {
+        $primary = $tenant->databases()
+            ->where('type', DatabaseType::PRIMARY)
+            ->orderBy('created_at')
+            ->first();
+
+        if (! $primary instanceof TenantDatabase) {
+            $this->warn('primary: not registered — skipped.');
+        } else {
+            $this->migrateDatabase($migrator, $primary, $fresh, $dryRun, $failures, $migrated);
+        }
+
+        $operational = $tenant->databases()
+            ->where('type', DatabaseType::OPERATIONAL)
+            ->orderBy('created_at')
+            ->get();
+
+        if ($operational->isEmpty()) {
+            $this->warn('  operational: none registered — skipped.');
+        }
+
+        foreach ($operational as $database) {
+            $this->migrateDatabase($migrator, $database, $fresh, $dryRun, $failures, $migrated);
+        }
+    }
+
     private function migrateCentral(bool $fresh, bool $dryRun, int &$failures, int &$migrated): void
     {
         if ($dryRun) {
-            $this->line('  would run '.($fresh ? 'migrate:fresh' : 'migrate').' on connection central.');
+            $this->line('  would run database/migrations/central with '.($fresh ? 'migrate:fresh' : 'migrate').' on connection central.');
 
             return;
         }
@@ -126,9 +151,8 @@ final class MigrateAllDatabasesCommand extends Command
     }
 
     private function migrateDatabase(
-        Tenant $tenant,
+        DatabaseMigrator $migrator,
         TenantDatabase $database,
-        MigrateTenantDatabase $migrate,
         bool $fresh,
         bool $dryRun,
         int &$failures,
@@ -143,7 +167,7 @@ final class MigrateAllDatabasesCommand extends Command
         }
 
         try {
-            $fresh ? $migrate->refresh($database) : $migrate->handle($database);
+            $fresh ? $migrator->refresh($database) : $migrator->migrate($database);
             $this->info('  '.($fresh ? 'refreshed ' : 'migrated ').$label.'.');
             $migrated++;
         } catch (Throwable $e) {
@@ -179,27 +203,5 @@ final class MigrateAllDatabasesCommand extends Command
                 $connection->table($table)->insert($chunk);
             }
         }
-    }
-
-    /**
-     * @return array<int, Tenant>|null
-     */
-    private function tenants(): ?array
-    {
-        $tenantId = $this->option('tenant');
-
-        if (! is_string($tenantId) || $tenantId === '') {
-            return Tenant::query()->orderBy('id')->get()->all();
-        }
-
-        $tenant = Tenant::query()->find($tenantId);
-
-        if (! $tenant instanceof Tenant) {
-            $this->error('Tenant ['.$tenantId.'] does not exist.');
-
-            return null;
-        }
-
-        return [$tenant];
     }
 }

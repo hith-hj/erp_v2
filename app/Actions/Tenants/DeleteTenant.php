@@ -6,20 +6,18 @@ namespace App\Actions\Tenants;
 
 use App\Enums\DatabaseDriver;
 use App\Enums\DatabaseStatus;
-use App\Enums\DatabaseType;
 use App\Enums\TenantStatus;
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
+use App\Services\Database\TenantConnectionManager;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Throwable;
 
 /**
- * Tear down a tenant (Step 9.2).
- *
- * Flow: status = deleting → drop MySQL primary/operational schemas (SQLite
- * files are removed instead) → remove tenant SQLite files/directory →
- * delete the central `tenant_databases` rows → status = deleted.
+ * Tear a tenant down: status = deleting → close connections and drop MySQL
+ * schemas → delete SQLite files → delete the central registry rows → status =
+ * deleted.
  *
  * SQLite provisioning files are derived from ULIDs only
  * ({storage}/{tenantUlid}/{databaseUlid}.sqlite), never from request input
@@ -27,6 +25,8 @@ use Throwable;
  */
 final class DeleteTenant
 {
+    public function __construct(private TenantConnectionManager $connections) {}
+
     /**
      * @return Tenant the tenant in its final `deleted` state
      */
@@ -35,9 +35,7 @@ final class DeleteTenant
         $tenant->update(['status' => TenantStatus::DELETING]);
         $tenantId = (string) $tenant->id;
 
-        // Capture file paths before the registry rows disappear: destroyDatabase
-        // only flips status (the rows are deleted afterwards), so collect the
-        // paths up-front for the final directory sweep.
+        // Capture file paths before the registry rows disappear.
         $paths = $tenant->databases()->whereNotNull('path')->pluck('path')->all();
 
         foreach ($tenant->databases()->get() as $database) {
@@ -45,13 +43,10 @@ final class DeleteTenant
         }
 
         foreach ($paths as $path) {
-            File::delete($path);
-            File::delete($path.'-wal');
-            File::delete($path.'-shm');
-            File::delete($path.'-journal');
+            $this->deleteSqliteFile($path);
         }
 
-        $this->removeTenantFiles($tenantId);
+        $this->removeTenantDirectory($tenantId);
 
         $tenant->databases()->delete();
 
@@ -62,31 +57,26 @@ final class DeleteTenant
 
     private function destroyDatabase(TenantDatabase $database): void
     {
-        // Tear down the matching dynamic connection *before* touching the
-        // file: an open SQLite handle (WAL sidecars included) blocks deletion
-        // on Windows. `disconnect()` closes the PDO handle; `purge()` drops
-        // the resolved instance so the next request reconnects cleanly.
-        if ($database->type === DatabaseType::PRIMARY) {
-            try {
-                DB::connection('primary')->disconnect();
-            } catch (Throwable) {
-                // The connection may never have been opened — tearing down an
-                // unopened connection is a no-op.
-            }
-            DB::purge('primary');
-        } else {
-            try {
-                DB::connection('operational')->disconnect();
-            } catch (Throwable) {
-                // See above.
-            }
-            DB::purge('operational');
-        }
+        // The connection must be closed *before* the file is touched: an open
+        // SQLite handle (WAL sidecars included) blocks deletion on Windows.
+        $this->connections->forget($database->type);
 
         $database->update(['status' => DatabaseStatus::DELETING]);
 
         if ($database->driver === DatabaseDriver::MYSQL && $database->database !== null) {
             $this->dropMysqlSchema($database->database);
+        }
+    }
+
+    private function deleteSqliteFile(string $path): void
+    {
+        foreach ([$path, $path.'-wal', $path.'-shm', $path.'-journal'] as $file) {
+            try {
+                File::delete($file);
+            } catch (Throwable) {
+                // A locked sidecar must not abort the teardown; the directory
+                // sweep below is the final backstop.
+            }
         }
     }
 
@@ -96,7 +86,7 @@ final class DeleteTenant
             ->statement('DROP DATABASE IF EXISTS `'.str_replace('`', '``', $schema).'`');
     }
 
-    private function removeTenantFiles(string $tenantId): void
+    private function removeTenantDirectory(string $tenantId): void
     {
         $root = (string) config('tenancy.storage_path', storage_path('app/tenants'));
 

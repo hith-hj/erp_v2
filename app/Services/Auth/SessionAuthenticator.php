@@ -5,14 +5,23 @@ declare(strict_types=1);
 namespace App\Services\Auth;
 
 use App\Http\Middleware\IdentifyTenant;
-use App\Services\Database\PrimaryDatabaseManager;
+use App\Models\Primary\User as PrimaryUser;
+use App\Services\Database\TenantConnectionManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Shared login/logout mechanics for the central and tenant guards.
+ *
+ * Both contexts differ only in *which* guard and *which* database it resolves
+ * against, so the sequence — bind the connection, attempt, regenerate — is
+ * defined once here. {@see \App\Http\Controllers\Tenant\HandoffController} reuses
+ * {@see loginAs()} so a handoff signs a user in exactly the way a form post does.
+ */
 final class SessionAuthenticator
 {
-    public function __construct(private PrimaryDatabaseManager $primaryDatabases) {}
+    public function __construct(private TenantConnectionManager $connections) {}
 
     public function login(Request $request, string $guard): void
     {
@@ -28,6 +37,19 @@ final class SessionAuthenticator
                 'email' => __('auth.failed'),
             ]);
         }
+
+        $request->session()->regenerate();
+    }
+
+    /**
+     * Sign an already-resolved user in, bypassing credential checking.
+     *
+     * The connection is *not* re-bound here: callers that resolved the user
+     * (the handoff) are already running on the correct tenant connection.
+     */
+    public function loginAs(PrimaryUser $user, Request $request, string $guard): void
+    {
+        Auth::guard($guard)->login($user, remember: false);
 
         $request->session()->regenerate();
     }
@@ -52,6 +74,6 @@ final class SessionAuthenticator
             abort(503, 'Tenant context has not been resolved.');
         }
 
-        $this->primaryDatabases->initialize($tenant);
+        $this->connections->initializeTenant($tenant);
     }
 }
