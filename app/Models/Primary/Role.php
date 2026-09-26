@@ -16,8 +16,6 @@ final class Role extends Model
 
     protected $connection = 'primary';
 
-    protected $table = 'roles';
-
     protected $fillable = [
         'name',
     ];

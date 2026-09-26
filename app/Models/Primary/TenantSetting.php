@@ -15,8 +15,6 @@ final class TenantSetting extends Model
 
     protected $connection = 'primary';
 
-    protected $table = 'tenant_settings';
-
     protected $fillable = [
         'key',
         'value',

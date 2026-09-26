@@ -13,14 +13,6 @@ final class User extends Authenticatable
     use HasUlids;
     use Notifiable;
 
-    public $incrementing = false;
-
-    protected $keyType = 'ulid';
-
-    /**
-     * Central users live in the central registry database, never in a
-     * tenant primary database.
-     */
     protected $connection = 'central';
 
     protected $table = 'central_users';

@@ -21,8 +21,6 @@ final class User extends Authenticatable
 
     protected $connection = 'primary';
 
-    protected $table = 'users';
-
     protected $fillable = [
         'name',
         'email',

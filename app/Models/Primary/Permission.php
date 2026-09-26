@@ -14,8 +14,6 @@ final class Permission extends Model
 
     protected $connection = 'primary';
 
-    protected $table = 'permissions';
-
     protected $fillable = [
         'name',
     ];

@@ -20,8 +20,6 @@ final class Material extends Model
 
     protected $connection = 'operational';
 
-    protected $table = 'materials';
-
     protected $fillable = [
         'name',
         'description',
