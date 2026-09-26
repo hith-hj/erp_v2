@@ -13,6 +13,7 @@ use App\Models\Central\TenantDomain;
 
 it('resolves the tenant from the request host', function () {
     $acme = create_tenant_with_domain('acme.localhost', ['name' => 'ACME GmbH']);
+    $Pdb = create_tenant_primary_database($acme);
     $uri = tenancy_probe_route(['tenant-host', 'tenant-identify']);
 
     $this->get('http://acme.localhost'.$uri)
@@ -24,6 +25,7 @@ it('resolves the tenant from the request host', function () {
 
 it('resolves tenant hosts without regard to case, port or trailing dot', function () {
     $acme = create_tenant_with_domain('acme.localhost');
+    $Pdb = create_tenant_primary_database($acme);
     $uri = tenancy_probe_route(['tenant-host', 'tenant-identify']);
 
     $this->get('http://ACME.LocalHost:8080'.$uri)->assertJsonPath('tenant', $acme->id);
@@ -32,6 +34,7 @@ it('resolves tenant hosts without regard to case, port or trailing dot', functio
 
 it('resolves any registered domain of the tenant', function () {
     $acme = create_tenant_with_domain('acme.localhost');
+    $Pdb = create_tenant_primary_database($acme);
 
     TenantDomain::create([
         'tenant_id' => $acme->id,
@@ -57,7 +60,9 @@ it('returns 404 when no domain is registered at all', function () {
 });
 
 it('returns 403 for tenants that cannot authenticate', function (TenantStatus $status) {
-    create_tenant_with_domain('acme.localhost', ['status' => $status]);
+    $acme = create_tenant_with_domain('acme.localhost', ['status' => $status]);
+    $Pdb = create_tenant_primary_database($acme);
+
     tenancy_probe_route(['tenant-host', 'tenant-identify']);
 
     $this->get('http://acme.localhost/_tenancy-probe')->assertForbidden();
@@ -71,7 +76,10 @@ it('returns 403 for tenants that cannot authenticate', function (TenantStatus $s
 
 it('never accepts tenant identity from request input', function () {
     $acme = create_tenant_with_domain('acme.localhost');
+    $Pdb = create_tenant_primary_database($acme);
+
     $globex = create_tenant_with_domain('globex.localhost');
+    $Pdb = create_tenant_primary_database($globex);
 
     $uri = tenancy_probe_route(['tenant-host', 'tenant-identify']);
 
@@ -89,7 +97,9 @@ it('never accepts tenant identity from request input', function () {
 
 it('keeps two tenants on separate hosts strictly apart', function () {
     $acme = create_tenant_with_domain('acme.localhost', ['name' => 'ACME GmbH']);
+    $Pdb = create_tenant_primary_database($acme);
     $globex = create_tenant_with_domain('globex.localhost', ['name' => 'Globex Inc']);
+    $Pdb = create_tenant_primary_database($globex);
 
     $uri = tenancy_probe_route(['tenant-host', 'tenant-identify']);
 
