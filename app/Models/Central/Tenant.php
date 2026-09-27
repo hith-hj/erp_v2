@@ -7,6 +7,7 @@ namespace App\Models\Central;
 use App\Enums\DatabaseStatus;
 use App\Enums\DatabaseType;
 use App\Enums\TenantStatus;
+use App\Exceptions\TenantException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -134,5 +135,55 @@ final class Tenant extends Model
         return $this->databases()
             ->where('type', DatabaseType::OPERATIONAL)
             ->where('status', DatabaseStatus::ACTIVE);
+    }
+
+    /**
+     * The operational database used when the session has no explicit selection.
+     *
+     * Scoped to *active* databases on purpose: a suspended or deleting database
+     * must never be auto-selected, even if it is still flagged as the default.
+     * The data-source selector resolves through here so the fallback is defined
+     * in exactly one place.
+     */
+    public function defaultOperationalDatabase(): ?TenantDatabase
+    {
+        return $this->operationalDatabases()
+            ->where('status', DatabaseStatus::ACTIVE)
+            ->where('is_default', true)
+            ->orderBy('created_at')
+            ->first();
+    }
+
+    /**
+     * Make one operational database the tenant's default.
+     *
+     * The single owner of the "at most one default per tenant" rule: every
+     * path that changes which database is the default goes through here, so no
+     * future caller can leave the tenant with two defaults or none.
+     *
+     * Callers are responsible for having already serialised concurrent writers
+     * (AddOperationalDatabase holds a row lock on this tenant); the method
+     * itself only expresses the rule.
+     */
+    public function promoteDefaultOperationalDatabase(TenantDatabase $database): void
+    {
+        if ($database->tenant_id !== $this->id) {
+            throw new TenantException(
+                'Database ['.$database->id.'] does not belong to tenant ['.$this->id.'].'
+            );
+        }
+
+        if ($database->type !== DatabaseType::OPERATIONAL) {
+            throw new TenantException(
+                'Only an operational database can be a tenant default; ['.$database->id.'] is ['.$database->type->value.'].'
+            );
+        }
+
+        $this->operationalDatabases()
+            ->where('is_default', true)
+            ->whereKeyNot($database->getKey())
+            ->update(['is_default' => false]);
+
+        $database->forceFill(['is_default' => true])->save();
     }
 }

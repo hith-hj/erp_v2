@@ -329,6 +329,56 @@ it('AddOperationalDatabase refuses to grant access without an active primary dat
     ))->toThrow(TenantException::class, 'no active primary database');
 });
 
+it('keeps exactly one default operational database however often it is promoted', function () {
+    $tenant = app(ProvisionTenant::class)->handle(provisioning_dto(['planId' => $this->plan->id]));
+
+    $add = app(AddOperationalDatabase::class);
+
+    $germany = $add->handle($tenant, DatabaseDriver::SQLITE, 'germany', isDefault: true);
+    $france = $add->handle($tenant, DatabaseDriver::SQLITE, 'france', isDefault: true);
+    $italy = $add->handle($tenant, DatabaseDriver::SQLITE, 'italy');
+
+    // The invariant is owned by the aggregate, so it holds no matter which
+    // database was promoted last or how many times promotion happened.
+    expect($tenant->operationalDatabases()->where('is_default', true)->count())->toBe(1)
+        ->and($france->refresh()->is_default)->toBeTrue()
+        ->and($germany->refresh()->is_default)->toBeFalse()
+        ->and($italy->refresh()->is_default)->toBeFalse()
+        ->and($tenant->defaultOperationalDatabase()?->id)->toBe($france->id);
+});
+
+it('never auto-selects a suspended default', function () {
+    $tenant = app(ProvisionTenant::class)->handle(provisioning_dto(['planId' => $this->plan->id]));
+
+    $default = $tenant->defaultOperationalDatabase();
+    expect($default)->not->toBeNull();
+
+    $default->update(['status' => DatabaseStatus::SUSPENDED]);
+
+    // A suspended database must not be handed out as the implicit default,
+    // even though it is still flagged as the tenant default.
+    expect($tenant->defaultOperationalDatabase())->toBeNull();
+});
+
+it('refuses to promote a database that belongs to another tenant', function () {
+    $acme = Tenant::factory()->create(['status' => TenantStatus::ACTIVE, 'plan' => $this->plan->id]);
+    $globex = Tenant::factory()->create(['status' => TenantStatus::ACTIVE, 'plan' => $this->plan->id]);
+
+    $foreign = create_tenant_sqlite_database($globex, DatabaseType::OPERATIONAL, ['is_default' => true]);
+
+    expect(fn () => $acme->promoteDefaultOperationalDatabase($foreign))
+        ->toThrow(TenantException::class, 'does not belong to tenant');
+});
+
+it('refuses to promote a primary database to default', function () {
+    $tenant = Tenant::factory()->create(['status' => TenantStatus::ACTIVE, 'plan' => $this->plan->id]);
+
+    $primary = create_tenant_sqlite_database($tenant, DatabaseType::PRIMARY);
+
+    expect(fn () => $tenant->promoteDefaultOperationalDatabase($primary))
+        ->toThrow(TenantException::class, 'Only an operational database');
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 //  Teardown
 // ─────────────────────────────────────────────────────────────────────────────

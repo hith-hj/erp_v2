@@ -53,17 +53,17 @@ final class EnsureDataSourceAccess
      */
     public static function resolveFor(Tenant $tenant, ?string $ulid): ?TenantDatabase
     {
-        $query = $tenant->databases()
-            ->where('type', DatabaseType::OPERATIONAL)
-            ->where('status', DatabaseStatus::ACTIVE);
-
-        if ($ulid !== null) {
-            $query->whereKey($ulid);
-        } else {
-            $query->where('is_default', true)->orderBy('created_at');
+        // No explicit selection: fall back to the tenant's own definition of
+        // its default operational database.
+        if ($ulid === null) {
+            return $tenant->defaultOperationalDatabase();
         }
 
-        return $query->first();
+        return $tenant->databases()
+            ->where('type', DatabaseType::OPERATIONAL)
+            ->where('status', DatabaseStatus::ACTIVE)
+            ->whereKey($ulid)
+            ->first();
     }
 
     public function handle(Request $request, Closure $next): Response

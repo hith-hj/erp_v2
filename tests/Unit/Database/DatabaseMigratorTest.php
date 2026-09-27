@@ -16,14 +16,9 @@ use App\Models\Central\TenantDatabase;
 use App\Models\Operational\Material;
 use App\Services\Database\DatabaseMigrator;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 
 uses(Tests\TestCase::class);
-
-afterEach(function () {
-    File::deleteDirectory(storage_path('framework/testing/tenants'));
-});
 
 it('migrates the primary schema and seeds it on request', function () {
     $tenant = Tenant::factory()->create();

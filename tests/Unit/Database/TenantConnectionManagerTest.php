@@ -24,10 +24,6 @@ use Illuminate\Support\Str;
 
 uses(Tests\TestCase::class);
 
-afterEach(function () {
-    File::deleteDirectory(storage_path('framework/testing/tenants'));
-});
-
 /**
  * Create an active operational SQLite data source backed by a real file.
  *

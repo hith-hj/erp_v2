@@ -7,11 +7,11 @@ namespace App\Http\Controllers\Tenant;
 use App\Http\Controllers\Controller;
 use App\Models\Central\Tenant;
 use App\Models\Primary\User as PrimaryUser;
+use App\Services\Auth\SessionAuthenticator;
 use App\Services\Tenancy\TenantHandoff;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\Log;
 final class HandoffController extends Controller
 {
     public function __construct(
+        private SessionAuthenticator $authenticator,
         private TenantHandoff $handoff,
     ) {}
 
@@ -62,8 +63,7 @@ final class HandoffController extends Controller
 
         // Phase 14 never mutates TenantContext from the central request; the
         // tenant is resolved again here by the normal host-based flow.
-        Auth::guard('tenant')->login($user, remember: false);
-        $request->session()->regenerate();
+        $this->authenticator->loginAs($user, $request, 'tenant');
 
         Log::info('Accepted tenant handoff', [
             'tenant' => (string) $tenant->id,

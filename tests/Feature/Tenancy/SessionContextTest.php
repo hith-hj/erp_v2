@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 /*
 |--------------------------------------------------------------------------
-| Phase 8 — Per-context session stores (Step 8.2)
+| Phase 8 — Per-context session stores (Step 8.2) + tenant attribution
 |--------------------------------------------------------------------------
 */
 
 use App\Http\Middleware\ConfigureSessionContext;
+use App\Models\Central\Tenant;
+use App\Services\Tenancy\TenantContext;
+use App\Services\Tenancy\TenantSessionHandler;
+use App\Services\Tenancy\TenantSessionManager;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 it('uses the central session table on the central host', function () {
@@ -50,4 +55,99 @@ it('never uses a wildcard session domain', function () {
     // Host-only cookies: a tenant session must not be sent to another tenant
     // subdomain (Spec §27, Step 15.7).
     expect(config('session.domain'))->toBeNull();
+});
+
+/**
+ * Point the session store at the tenant table and return a handler for it.
+ *
+ * Exercising the handler directly is deliberate: going through a full HTTP
+ * request to observe a *persisted* row couples this assertion to session
+ * lifecycle details (id regeneration, terminate ordering) that are not what is
+ * being verified here. The behaviour under test is "a write records the tenant
+ * that owns it".
+ */
+function tenant_session_handler(): TenantSessionHandler
+{
+    config([
+        'session.driver' => 'database',
+        'session.table' => (string) config('session.tables.tenant'),
+        'session.connection' => (string) config('session.connections.tenant'),
+    ]);
+
+    return new TenantSessionHandler(
+        DB::connection((string) config('session.connections.tenant')),
+        (string) config('session.tables.tenant'),
+        (int) config('session.lifetime'),
+        app(),
+    );
+}
+
+it('records the owning tenant on every session it writes', function () {
+    $tenant = Tenant::factory()->create();
+
+    app(TenantContext::class)->setTenant($tenant);
+
+    $handler = tenant_session_handler();
+    $handler->write('01ARZ3NDEKTSV4RRFFQ69G5FAV', 'payload-one');
+
+    $table = (string) config('session.tables.tenant');
+
+    expect(DB::connection('central')->table($table)
+        ->where('id', '01ARZ3NDEKTSV4RRFFQ69G5FAV')
+        ->value('tenant_id'))->toBe($tenant->id);
+});
+
+it('records no tenant for a session written before the tenant was identified', function () {
+    // The column is nullable by design: a row written outside a tenant request
+    // must not fail, it simply carries no attribution.
+    $handler = tenant_session_handler();
+    $handler->write('01ARZ3NDEKTSV4RRFFQ69G5FAB', 'payload-two');
+
+    $table = (string) config('session.tables.tenant');
+
+    expect(DB::connection('central')->table($table)
+        ->where('id', '01ARZ3NDEKTSV4RRFFQ69G5FAB')
+        ->value('tenant_id'))->toBeNull();
+});
+
+it('revokes every session of one tenant without touching another', function () {
+    $acme = Tenant::factory()->create();
+    $globex = Tenant::factory()->create();
+
+    foreach ([['acme-1', $acme], ['acme-2', $acme], ['globex-1', $globex]] as [$id, $tenant]) {
+        app(TenantContext::class)->setTenant($tenant);
+
+        // A fresh handler per write: the parent class only ever sets its
+        // `exists` flag to true and never back to false, so one reused instance
+        // would take the UPDATE branch for every later id and insert nothing.
+        tenant_session_handler()->write($id, 'payload');
+    }
+
+    $manager = app(TenantSessionManager::class);
+    $table = (string) config('session.tables.tenant');
+
+    expect($manager->countFor($acme))->toBe(2)
+        ->and($manager->countFor($globex))->toBe(1);
+
+    // Revoking ACME must leave Globex's session intact.
+    expect($manager->revokeFor($acme))->toBe(2);
+
+    expect($manager->countFor($acme))->toBe(0)
+        ->and($manager->countFor($globex))->toBe(1)
+        ->and(DB::connection('central')->table($table)->where('id', 'globex-1')->exists())->toBeTrue();
+});
+
+it('prunes sessions that predate tenant attribution', function () {
+    $tenant = Tenant::factory()->create();
+    $table = (string) config('session.tables.tenant');
+
+    tenant_session_handler()->write('01ARZ3NDEKTSV4RRFFQ69G5FAC', 'orphan');
+
+    app(TenantContext::class)->setTenant($tenant);
+    tenant_session_handler()->write('01ARZ3NDEKTSV4RRFFQ69G5FAD', 'attributed');
+
+    $manager = app(TenantSessionManager::class);
+
+    expect($manager->pruneUnattributed())->toBe(1)
+        ->and($manager->countFor($tenant))->toBe(1);
 });

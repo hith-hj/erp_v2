@@ -29,11 +29,16 @@ return new class extends Migration
     {
         Schema::create('tenant_sessions', function (Blueprint $table) {
             $table->string('id')->primary();
+            $table->ulid('tenant_id')->nullable()->index();
             $table->ulid('user_id')->nullable()->index();
             $table->string('ip_address', 45)->nullable();
             $table->text('user_agent')->nullable();
             $table->longText('payload');
             $table->integer('last_activity')->index();
+
+            // The revocation path filters on the tenant alone; the audit path
+            // filters on tenant + user.
+            $table->index(['tenant_id', 'user_id'], 'tenant_sessions_tenant_user_index');
         });
     }
 

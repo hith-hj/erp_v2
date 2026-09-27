@@ -8,8 +8,6 @@ use App\Enums\DatabaseStatus;
 use App\Enums\DatabaseType;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureDataSourceAccess;
-use App\Http\Middleware\IdentifyTenant;
-use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
 use App\Models\Primary\User as PrimaryUser;
 use App\Services\Auth\TenantDataSourceAccess;
@@ -38,7 +36,7 @@ final class DataSourceController extends Controller
      */
     public function index(Request $request): View
     {
-        $tenant = $this->tenant($request);
+        $tenant = tenant();
         $user = $this->user($request);
 
         $granted = $user->databases()->pluck('tenant_database_id')->all();
@@ -75,7 +73,7 @@ final class DataSourceController extends Controller
             'database' => ['required', 'string', 'max:64'],
         ]);
 
-        $tenant = $this->tenant($request);
+        $tenant = tenant();
         $user = $this->user($request);
 
         $dataSource = EnsureDataSourceAccess::resolveFor($tenant, $validated['database']);
@@ -101,21 +99,10 @@ final class DataSourceController extends Controller
     }
 
     /**
-     * The tenant resolved for this request by IdentifyTenant.
-     */
-    private function tenant(Request $request): Tenant
-    {
-        $tenant = IdentifyTenant::tenantFrom($request);
-
-        if (! $tenant instanceof Tenant) {
-            abort(503, 'Tenant context has not been resolved.');
-        }
-
-        return $tenant;
-    }
-
-    /**
-     * The authenticated tenant user (the route is behind `auth:tenant`).
+     * The authenticated tenant user.
+     *
+     * The route is behind `auth:tenant`, so the guard has always resolved by
+     * the time a controller runs; the null check is therefore defensive only.
      */
     private function user(Request $request): PrimaryUser
     {

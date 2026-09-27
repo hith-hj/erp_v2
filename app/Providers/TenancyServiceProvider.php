@@ -23,6 +23,7 @@ use App\Services\Tenancy\TenantAwareCacheManager;
 use App\Services\Tenancy\TenantAwareQueue;
 use App\Services\Tenancy\TenantAwareStorageManager;
 use App\Services\Tenancy\TenantContext;
+use App\Services\Tenancy\TenantSessionHandler;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -113,6 +114,8 @@ final class TenancyServiceProvider extends ServiceProvider
             $this->app['router']->aliasMiddleware($alias, $middleware);
         }
 
+        $this->registerTenantAwareSessions();
+
         $this->registerAuthorization();
 
         // Phase 12 (Step 12.3) — tenant identity travels with every queued job
@@ -124,6 +127,29 @@ final class TenancyServiceProvider extends ServiceProvider
         // by CentralRouteServiceProvider::MIDDLEWARE and
         // TenantRouteServiceProvider::MIDDLEWARE, and loaded from
         // routes/web.php. Phase 14 adds the central-to-tenant handoff.
+    }
+
+    /**
+     * Swap the session handler for one that records the owning tenant.
+     *
+     * `db.session` is the container binding the database session driver
+     * resolves; extending it keeps the driver, connection and table resolution
+     * entirely in Laravel's hands and only changes what gets written.
+     * Registered unconditionally: the binding is only ever *resolved* when the
+     * database session driver is selected, so a deployment using `array` or
+     * `redis` never instantiates this — and a test that switches the driver at
+     * runtime still gets tenant attribution.
+     */
+    private function registerTenantAwareSessions(): void
+    {
+        $this->app->extend('db.session', function ($handler, $app) {
+            return new TenantSessionHandler(
+                $app['db']->connection((string) config('session.connection')),
+                (string) config('session.table'),
+                (int) config('session.lifetime'),
+                $app,
+            );
+        });
     }
 
     /**

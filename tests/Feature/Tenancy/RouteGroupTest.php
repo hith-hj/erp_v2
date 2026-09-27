@@ -8,8 +8,12 @@ declare(strict_types=1);
 |--------------------------------------------------------------------------
 */
 
+use App\Http\Middleware\EnsureCentralHost;
+use App\Http\Middleware\IdentifyTenant;
+use App\Http\Middleware\InitializePrimaryDatabase;
 use App\Providers\CentralRouteServiceProvider;
 use App\Providers\TenantRouteServiceProvider;
+use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Support\Facades\Route;
 
 it('defines the canonical central middleware chain', function () {
@@ -45,6 +49,85 @@ it('runs the tenancy context cleanup outermost in both contexts', function () {
     ] as $middleware) {
         expect($middleware[0])->toBe('clear-tenancy-context');
     }
+});
+
+/**
+ * The order middleware actually *executes* in, which is not the declared order.
+ *
+ * Laravel sorts each route's middleware by Kernel::$middlewarePriority.
+ * `web` contributes SubstituteBindings at a higher index than the index `auth`
+ * resolves to (via its AuthenticatesRequests interface), so the sorter hoists
+ * `auth:tenant` to sit directly after SubstituteBindings — which places it
+ * ahead of the tenancy chain unless the chain is itself prioritised.
+ *
+ * This is the assertion that would have caught the regression where
+ * `auth:tenant` resolved Primary\User against an unbound `primary` connection
+ * and queried the placeholder (mysql/127.0.0.1/placeholder) instead of the
+ * tenant's own database. Asserting the declared chain (as above) does NOT
+ * catch it, and the unit suite cannot either because the test harness pins
+ * `primary` to an in-memory SQLite database.
+ */
+it('binds the tenant connection before it authenticates the tenant user', function () {
+    $route = Route::getRoutes()->getByName('tenant.dashboard');
+
+    expect($route)->not->toBeNull();
+
+    // gatherRouteMiddleware() is what the kernel actually runs: it resolves
+    // aliases and applies the priority sort. gatherMiddleware() would only
+    // return the declared list, which is not the execution order.
+    $resolved = app('router')->gatherRouteMiddleware($route);
+
+    $position = static function (array $candidates) use ($resolved): ?int {
+        foreach ($resolved as $index => $middleware) {
+            foreach ($candidates as $candidate) {
+                if ($middleware === $candidate || str_starts_with($middleware, $candidate.':')) {
+                    return $index;
+                }
+            }
+        }
+
+        return null;
+    };
+
+    $identify = $position([IdentifyTenant::class]);
+    $bind = $position([InitializePrimaryDatabase::class]);
+    $auth = $position([Authenticate::class, 'auth']);
+
+    expect($identify)->not->toBeNull()
+        ->and($bind)->not->toBeNull()
+        ->and($auth)->not->toBeNull();
+
+    // The tenant must be identified, and its connection bound, *before* the
+    // authenticator tries to load a user from that connection.
+    expect($identify)->toBeLessThan($auth)
+        ->and($bind)->toBeLessThan($auth);
+});
+
+it('authenticates a central user only after the host is verified', function () {
+    $route = Route::getRoutes()->getByName('central.dashboard');
+
+    expect($route)->not->toBeNull();
+
+    $resolved = app('router')->gatherRouteMiddleware($route);
+
+    $position = static function (array $candidates) use ($resolved): ?int {
+        foreach ($resolved as $index => $middleware) {
+            foreach ($candidates as $candidate) {
+                if ($middleware === $candidate || str_starts_with($middleware, $candidate.':')) {
+                    return $index;
+                }
+            }
+        }
+
+        return null;
+    };
+
+    $hostCheck = $position([EnsureCentralHost::class]);
+    $auth = $position([Authenticate::class, 'auth']);
+
+    expect($hostCheck)->not->toBeNull()
+        ->and($auth)->not->toBeNull()
+        ->and($hostCheck)->toBeLessThan($auth);
 });
 
 it('registers every named route of both contexts', function () {

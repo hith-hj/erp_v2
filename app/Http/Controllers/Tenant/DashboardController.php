@@ -8,6 +8,8 @@ use App\Enums\DatabaseStatus;
 use App\Enums\DatabaseType;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureDataSourceAccess;
+use App\Models\Central\Tenant;
+use App\Models\Central\TenantDatabase;
 use App\Models\Primary\TenantSetting;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -28,27 +30,34 @@ final class DashboardController extends Controller
         $tenant = tenant();
         $user = $request->user('tenant');
 
-        $grantedIds = $user?->databases()->pluck('tenant_database_id')->all() ?? [];
-
+        // The accessible count and the selected data source are both derived
+        // from the tenant's own databases, so they are loaded in one go rather
+        // than with a separate count query and a second lookup.
         $selectedId = $request->hasSession()
             ? $request->session()->get(EnsureDataSourceAccess::SESSION_KEY)
             : null;
 
-        $selected = null;
+        if ($tenant !== null) {
+            $grantedIds = $user?->databases()->pluck('tenant_database_id')->all() ?? [];
 
-        if (is_string($selectedId) && $tenant !== null) {
-            $selected = EnsureDataSourceAccess::resolveFor($tenant, $selectedId);
+            // Grants only ever reference operational databases, but the type and
+            // status filters are kept explicit so a suspended or deleted
+            // database can never appear as selectable.
+            $tenant->setRelation('databases', $tenant->databases()
+                ->where('type', DatabaseType::OPERATIONAL)
+                ->where('status', DatabaseStatus::ACTIVE)
+                ->whereIn('id', $grantedIds)
+                ->orderByDesc('is_default')
+                ->get());
+
+            $tenant->setRelation('primaryDatabase', $tenant->primaryDatabase());
         }
 
         return view('tenant.dashboard', [
             'tenant' => $tenant,
-            'primaryDatabase' => $tenant?->primaryDatabase(),
-            'accessibleDataSourceCount' => $tenant === null ? 0 : $tenant->databases()
-                ->where('type', DatabaseType::OPERATIONAL)
-                ->where('status', DatabaseStatus::ACTIVE)
-                ->whereIn('id', $grantedIds)
-                ->count(),
-            'selectedDataSource' => $selected,
+            'primaryDatabase' => $tenant?->getRelation('primaryDatabase'),
+            'accessibleDataSourceCount' => $tenant === null ? 0 : $tenant->getRelation('databases')->count(),
+            'selectedDataSource' => $this->selectedDataSource($tenant, $selectedId),
         ]);
     }
 
@@ -66,5 +75,19 @@ final class DashboardController extends Controller
             'tenant' => tenant(),
             'settings' => TenantSetting::query()->orderBy('key')->get(),
         ]);
+    }
+
+    /**
+     * The data source currently selected, resolved against the tenant's own
+     * databases only.
+     */
+    private function selectedDataSource(?Tenant $tenant, ?string $ulid): ?TenantDatabase
+    {
+        if ($tenant === null || $ulid === null || $ulid === '') {
+            return null;
+        }
+
+        return $tenant->getRelation('databases')
+            ->firstWhere('id', $ulid);
     }
 }

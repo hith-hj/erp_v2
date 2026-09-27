@@ -72,17 +72,20 @@ final class AddOperationalDatabase
 
             $this->limits->assertCanProvision($lockedTenant);
 
-            if ($isDefault) {
-                $this->demoteCurrentDefault($lockedTenant);
-            }
-
+            // Provisioned without the default flag, then promoted through the
+            // aggregate: the "one default per tenant" rule lives in exactly one
+            // place instead of being re-implemented here.
             $database = $this->provisioner->handle(
                 $lockedTenant,
                 DatabaseType::OPERATIONAL,
                 $driver,
-                $isDefault,
-                $name,
+                isDefault: false,
+                name: $name,
             );
+
+            if ($isDefault) {
+                $lockedTenant->promoteDefaultOperationalDatabase($database);
+            }
 
             if ($grantAccessTo !== null) {
                 $this->grantAccess($grantAccessTo, $database);
@@ -90,16 +93,6 @@ final class AddOperationalDatabase
 
             return $database;
         });
-    }
-
-    /**
-     * Demote the current default so a new default can take its place.
-     */
-    private function demoteCurrentDefault(Tenant $tenant): void
-    {
-        $tenant->activeOperationalDatabases()
-            ->where('is_default', true)
-            ->update(['is_default' => false]);
     }
 
     private function grantAccess(PrimaryUser $user, TenantDatabase $database): void

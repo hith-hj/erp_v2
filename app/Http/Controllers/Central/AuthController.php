@@ -4,39 +4,38 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Central;
 
-use App\Http\Controllers\Controller;
-use App\Services\Auth\SessionAuthenticator;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\View\View;
+use App\Http\Controllers\SessionAuthController;
 
 /**
- * Central admin authentication (Step 11.3 / Spec §14).
+ * Central admin authentication.
  *
- * Central users live in the central registry (`central_users`) and are
- * authenticated with the `central` guard. A tenant user can never satisfy this
- * guard, and a central user can never satisfy the `tenant` guard.
+ * Central users live in the central registry (`central_users`) and authenticate
+ * with the `central` guard. A tenant user can never satisfy this guard, and a
+ * central user can never satisfy the `tenant` guard — the two resolve entirely
+ * different providers and databases.
+ *
+ * The flow itself lives in {@see SessionAuthController}; this class only
+ * declares which guard, view and routes this context uses.
  */
-final class AuthController extends Controller
+final class AuthController extends SessionAuthController
 {
-    public function __construct(private SessionAuthenticator $authenticator) {}
-
-    public function showLoginForm(): View
+    protected function guard(): string
     {
-        return view('central.login');
+        return 'central';
     }
 
-    public function login(Request $request): RedirectResponse
+    protected function loginView(): string
     {
-        $this->authenticator->login($request, 'central');
-
-        return redirect()->intended(route('central.dashboard'));
+        return 'central.login';
     }
 
-    public function logout(Request $request): RedirectResponse
+    protected function loginRoute(): string
     {
-        $this->authenticator->logout($request, 'central');
+        return 'central.login';
+    }
 
-        return redirect()->route('central.login');
+    protected function dashboardRoute(): string
+    {
+        return 'central.dashboard';
     }
 }

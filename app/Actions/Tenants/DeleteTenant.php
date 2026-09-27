@@ -10,6 +10,7 @@ use App\Enums\TenantStatus;
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
 use App\Services\Database\TenantConnectionManager;
+use App\Services\Tenancy\TenantSessionManager;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Throwable;
@@ -25,7 +26,10 @@ use Throwable;
  */
 final class DeleteTenant
 {
-    public function __construct(private TenantConnectionManager $connections) {}
+    public function __construct(
+        private TenantConnectionManager $connections,
+        private TenantSessionManager $sessions,
+    ) {}
 
     /**
      * @return Tenant the tenant in its final `deleted` state
@@ -34,6 +38,11 @@ final class DeleteTenant
     {
         $tenant->update(['status' => TenantStatus::DELETING]);
         $tenantId = (string) $tenant->id;
+
+        // Revoke first: once the tenant's databases are gone, an outstanding
+        // session could no longer be resolved, so the only point at which
+        // central can sign its users out is *before* the teardown.
+        $this->sessions->revokeFor($tenant);
 
         // Capture file paths before the registry rows disappear.
         $paths = $tenant->databases()->whereNotNull('path')->pluck('path')->all();

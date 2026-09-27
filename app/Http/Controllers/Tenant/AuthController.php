@@ -4,40 +4,37 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Tenant;
 
-use App\Http\Controllers\Controller;
-use App\Services\Auth\SessionAuthenticator;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\View\View;
+use App\Http\Controllers\SessionAuthController;
 
 /**
- * Tenant user authentication (Step 11.4 / Spec §14).
+ * Tenant user authentication.
  *
  * Credentials are validated against the tenant's **own** primary database: the
  * `tenant` guard's provider resolves `Primary\User`, which declares the
  * dynamically configured `primary` connection. An ACME user therefore cannot
  * authenticate on Globex — their row simply is not in Globex's database.
+ *
+ * The flow itself lives in {@see SessionAuthController}.
  */
-final class AuthController extends Controller
+final class AuthController extends SessionAuthController
 {
-    public function __construct(private SessionAuthenticator $authenticator) {}
-
-    public function showLoginForm(): View
+    protected function guard(): string
     {
-        return view('tenant.login');
+        return 'tenant';
     }
 
-    public function login(Request $request): RedirectResponse
+    protected function loginView(): string
     {
-        $this->authenticator->login($request, 'tenant');
-
-        return redirect()->intended(route('tenant.dashboard'));
+        return 'tenant.login';
     }
 
-    public function logout(Request $request): RedirectResponse
+    protected function loginRoute(): string
     {
-        $this->authenticator->logout($request, 'tenant');
+        return 'tenant.login';
+    }
 
-        return redirect()->route('tenant.login');
+    protected function dashboardRoute(): string
+    {
+        return 'tenant.dashboard';
     }
 }
