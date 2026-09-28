@@ -14,6 +14,7 @@ use App\Models\Primary\User as PrimaryUser;
 use App\Models\Primary\UserDatabaseAccess;
 use App\Services\Database\DatabaseMigrator;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
@@ -186,6 +187,31 @@ if (! function_exists('create_central_user')) {
             'email' => $email,
             'password' => Hash::make('password'),
         ], $overrides));
+    }
+}
+
+if (! function_exists('create_tenant_session')) {
+    /**
+     * Record a live tenant session row for the given tenant.
+     *
+     * Written straight into the *tenant* session table rather than through the
+     * session handler, so a test can build the rows it needs without depending
+     * on the session context the current request (or the lack of one) happens
+     * to have selected.
+     */
+    function create_tenant_session(string $id, Tenant $tenant): void
+    {
+        DB::connection((string) config('session.connections.tenant'))
+            ->table((string) config('session.tables.tenant'))
+            ->insert([
+                'id' => $id,
+                'tenant_id' => $tenant->id,
+                'user_id' => null,
+                'ip_address' => '127.0.0.1',
+                'user_agent' => 'test',
+                'payload' => 'payload',
+                'last_activity' => now()->getTimestamp(),
+            ]);
     }
 }
 

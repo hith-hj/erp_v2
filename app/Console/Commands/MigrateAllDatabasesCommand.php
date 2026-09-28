@@ -141,8 +141,14 @@ final class MigrateAllDatabasesCommand extends Command
                 '--path' => [config('tenancy.migration_paths.central')],
                 '--force' => true,
             ]);
-
             $this->info('  migrated.');
+
+            Artisan::call('db:seed', [
+                '--database' => 'central',
+                '--class' => 'Database\\Seeders\\DatabaseSeeder',
+            ]);
+            $this->info('  Seeded');
+
             $migrated++;
         } catch (Throwable $e) {
             $this->error('failed: '.$e->getMessage());

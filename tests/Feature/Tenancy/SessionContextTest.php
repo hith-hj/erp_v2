@@ -139,7 +139,6 @@ it('revokes every session of one tenant without touching another', function () {
 
 it('prunes sessions that predate tenant attribution', function () {
     $tenant = Tenant::factory()->create();
-    $table = (string) config('session.tables.tenant');
 
     tenant_session_handler()->write('01ARZ3NDEKTSV4RRFFQ69G5FAC', 'orphan');
 
@@ -150,4 +149,65 @@ it('prunes sessions that predate tenant attribution', function () {
 
     expect($manager->pruneUnattributed())->toBe(1)
         ->and($manager->countFor($tenant))->toBe(1);
+});
+
+/**
+ * Revocation is a *central admin* operation: "delete this tenant" is pressed on
+ * the central host, where the request's own session context — and therefore the
+ * mutable `session.table` / `session.connection` config — points at
+ * `central_sessions`. A manager that resolves that mutable config goes looking
+ * for the tenant's rows in the central table, where they are not: on SQLite the
+ * `tenant_id` filter simply matches nothing and every session of a deleted
+ * tenant survives silently, while on MySQL the query aborts the teardown
+ * outright. The store this class manages is the *tenant* one, whatever the
+ * current request happens to be.
+ */
+it('revokes tenant sessions even when the current request is a central one', function () {
+    config([
+        'session.table' => (string) config('session.tables.central'),
+        'session.connection' => (string) config('session.connections.central'),
+    ]);
+
+    $acme = Tenant::factory()->create();
+    $globex = Tenant::factory()->create();
+
+    create_tenant_session('acme-session-1', $acme);
+    create_tenant_session('acme-session-2', $acme);
+    create_tenant_session('globex-session-1', $globex);
+
+    $manager = app(TenantSessionManager::class);
+
+    expect($manager->countFor($acme))->toBe(2)
+        ->and($manager->revokeFor($acme))->toBe(2)
+        ->and($manager->countFor($acme))->toBe(0)
+        ->and($manager->countFor($globex))->toBe(1);
+});
+
+it('never revokes central operator sessions when revoking a tenant', function () {
+    config([
+        'session.table' => (string) config('session.tables.central'),
+        'session.connection' => (string) config('session.connections.central'),
+    ]);
+
+    $tenant = Tenant::factory()->create();
+
+    create_tenant_session('tenant-session-1', $tenant);
+
+    // A central operator session, which must survive: revoking a tenant is not
+    // a way of signing administrators out of the central registry.
+    DB::connection((string) config('session.connections.central'))
+        ->table((string) config('session.tables.central'))
+        ->insert([
+            'id' => 'central-session-1',
+            'user_id' => null,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'test',
+            'payload' => 'payload',
+            'last_activity' => now()->getTimestamp(),
+        ]);
+
+    app(TenantSessionManager::class)->revokeFor($tenant);
+
+    expect(DB::connection('central')->table('central_sessions')
+        ->where('id', 'central-session-1')->exists())->toBeTrue();
 });

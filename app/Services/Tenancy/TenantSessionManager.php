@@ -55,13 +55,28 @@ final class TenantSessionManager
         return $this->connection()->table($this->table())->whereNull('tenant_id')->delete();
     }
 
+    /**
+     * The store this manager operates on is *always* the tenant session store.
+     *
+     * `session.table` / `session.connection` are deliberately request-mutable:
+     * `ConfigureSessionContext` rewrites them per request so that the running
+     * request reads and writes its own sessions. Resolving them here would make
+     * a central administration action target `central_sessions` instead: the
+     * `tenant_id` filter would match none of the tenant's rows (silently on
+     * SQLite, where the tenant's sessions all survive; as a hard query error on
+     * MySQL, which aborts the teardown), and pruning would target the central
+     * operator sessions rather than the unattributed tenant ones. The tenant
+     * store lives on the central connection regardless of who is asking, so it
+     * is resolved from the immutable `session.tables` / `session.connections`
+     * map instead.
+     */
     private function connection(): \Illuminate\Database\Connection
     {
-        return $this->db->connection((string) config('session.connection'));
+        return $this->db->connection((string) config('session.connections.tenant'));
     }
 
     private function table(): string
     {
-        return (string) config('session.table');
+        return (string) config('session.tables.tenant');
     }
 }

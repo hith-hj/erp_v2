@@ -34,6 +34,7 @@ use App\Models\Primary\TenantSetting;
 use App\Models\Primary\User as PrimaryUser;
 use App\Services\Database\TenantConnectionManager;
 use App\Services\Database\TenantProvisioner;
+use App\Services\Tenancy\TenantSessionManager;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 
@@ -413,6 +414,30 @@ it('DeleteTenant removes the tenant directory it owns', function () {
     app(DeleteTenant::class)->handle($tenant);
 
     expect(File::isDirectory($directory))->toBeFalse();
+});
+
+it('DeleteTenant revokes the tenant sessions so none outlive the tenant', function () {
+    $tenant = app(ProvisionTenant::class)->handle(provisioning_dto(['planId' => $this->plan->id]));
+    $other = Tenant::factory()->create();
+
+    create_tenant_session('doomed-session-1', $tenant);
+    create_tenant_session('doomed-session-2', $tenant);
+    create_tenant_session('survivor-session-1', $other);
+
+    // Deleting a tenant is driven from the *central* host, whose own session
+    // context points at the central table. The revocation must still find the
+    // tenant's rows.
+    config([
+        'session.table' => (string) config('session.tables.central'),
+        'session.connection' => (string) config('session.connections.central'),
+    ]);
+
+    app(DeleteTenant::class)->handle($tenant);
+
+    $sessions = app(TenantSessionManager::class);
+
+    expect($sessions->countFor($tenant))->toBe(0)
+        ->and($sessions->countFor($other))->toBe(1);
 });
 
 it('AddOperationalDatabase leaves the default untouched when not promoting', function () {
