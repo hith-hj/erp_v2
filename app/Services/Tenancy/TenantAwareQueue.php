@@ -18,7 +18,7 @@ use Illuminate\Queue\QueueManager;
  * worker (Step 12.3 / Spec §36).
  *
  * Dispatch side — a `Queue::createPayloadUsing` hook appends `tenant_ulid`
- * (and, when a data source is selected, `ds_ulid`) to every payload created
+ * (and, when a operational database is selected, `operational_database_ulid`) to every payload created
  * while a tenant is resolved. Central jobs get no tenant identity at all.
  *
  * Worker side — `JobProcessing` re-resolves the tenant from the central
@@ -40,9 +40,9 @@ final class TenantAwareQueue
     public const TENANT_PAYLOAD_KEY = 'tenant_ulid';
 
     /**
-     * Payload key carrying the selected operational data-source ULID.
+     * Payload key carrying the selected operational database ULID.
      */
-    public const DATA_SOURCE_PAYLOAD_KEY = 'ds_ulid';
+    public const OPERATIONAL_DATABASE_PAYLOAD_KEY = 'operational_database_ulid';
 
     private bool $registered = false;
 
@@ -74,10 +74,10 @@ final class TenantAwareQueue
 
             $payload = [self::TENANT_PAYLOAD_KEY => (string) $tenant->id];
 
-            $dataSource = $this->dataSourceContext()->dataSource();
+            $operationalDatabase = $this->operationalDatabaseContext()->operationalDatabase();
 
-            if ($dataSource !== null) {
-                $payload[self::DATA_SOURCE_PAYLOAD_KEY] = (string) $dataSource->id;
+            if ($operationalDatabase !== null) {
+                $payload[self::OPERATIONAL_DATABASE_PAYLOAD_KEY] = (string) $operationalDatabase->id;
             }
 
             return $payload;
@@ -91,7 +91,7 @@ final class TenantAwareQueue
 
         $clear = function (): void {
             $this->tenantContext()->clear();
-            $this->dataSourceContext()->clear();
+            $this->operationalDatabaseContext()->clear();
         };
 
         $this->queue->after($clear);
@@ -126,23 +126,23 @@ final class TenantAwareQueue
         // never silently run against another tenant's data (Spec §27).
         $this->connections()->initializeTenant($tenant);
 
-        $dataSourceUlid = $payload[self::DATA_SOURCE_PAYLOAD_KEY] ?? null;
+        $operationalDatabaseUlid = $payload[self::OPERATIONAL_DATABASE_PAYLOAD_KEY] ?? null;
 
-        if (! is_string($dataSourceUlid) || $dataSourceUlid === '') {
+        if (! is_string($operationalDatabaseUlid) || $operationalDatabaseUlid === '') {
             return true;
         }
 
         // Re-resolved and re-validated on the worker: the payload is data from
         // outside, so it only ever selects among this tenant's own databases.
-        $dataSource = $tenant->databases()
+        $operationalDatabase = $tenant->databases()
             ->where('type', DatabaseType::OPERATIONAL)
             ->where('status', DatabaseStatus::ACTIVE)
-            ->whereKey($dataSourceUlid)
+            ->whereKey($operationalDatabaseUlid)
             ->first();
 
-        if ($dataSource !== null) {
-            $this->connections()->initialize($dataSource);
-            $this->dataSourceContext()->setDataSource($dataSource);
+        if ($operationalDatabase !== null) {
+            $this->connections()->initialize($operationalDatabase);
+            $this->operationalDatabaseContext()->setOperationalDatabase($operationalDatabase);
         }
 
         return true;
@@ -153,9 +153,9 @@ final class TenantAwareQueue
         return $this->app->make(TenantContext::class);
     }
 
-    private function dataSourceContext(): DataSourceContext
+    private function operationalDatabaseContext(): OperationalDatabaseContext
     {
-        return $this->app->make(DataSourceContext::class);
+        return $this->app->make(OperationalDatabaseContext::class);
     }
 
     private function connections(): TenantConnectionManager

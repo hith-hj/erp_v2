@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Add an operational data source to a tenant that already exists.
+ * Add an operational database to a tenant that already exists.
  *
  * This is the one supported way to grow a tenant: it backs both the central UI
  * and `tenant:database:add`, and it also absorbs the grant-a-user-access
@@ -28,9 +28,9 @@ use RuntimeException;
  *  2. enforce the plan count/size cap — *before* anything is created, so a
  *     tenant at its limit is left completely untouched (fail closed),
  *  3. demote the previous default, preserving the "at most one default per
- *     tenant" invariant that EnsureDataSourceAccess relies on,
+ *     tenant" invariant that RequireOperationalDatabase relies on,
  *  4. provision through the shared primitive,
- *  5. optionally grant a tenant user access to the new data source.
+ *  5. optionally grant a tenant user access to the new operational database.
  *
  * A failure at any point rolls the central registry back. External side
  * effects (files, schemas) are addressed by the tenant-level teardown in
@@ -44,12 +44,12 @@ final class AddOperationalDatabase
     ) {}
 
     /**
-     * @param  DatabaseDriver  $driver  driver for the new data source.
+     * @param  DatabaseDriver  $driver  driver for the new operational database.
      * @param  string|null  $name  optional display name.
      * @param  bool  $isDefault  make this the tenant default,
      *                           demoting the previous default.
      * @param  PrimaryUser|null  $grantAccessTo  grant this tenant user access
-     *                                           to the new data source.
+     *                                           to the new operational database.
      */
     public function handle(
         Tenant $tenant,

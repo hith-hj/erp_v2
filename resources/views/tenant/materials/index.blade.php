@@ -7,7 +7,7 @@
         <div>
             <h1 class="text-xl font-semibold">Materials</h1>
             <p class="text-sm text-slate-500">
-                Data source: <span class="font-mono">{{ $dataSource?->name ?? 'none' }}</span>
+                Data source: <span class="font-mono">{{ $operationalDatabase?->name ?? 'none' }}</span>
             </p>
         </div>
 

@@ -7,7 +7,7 @@ declare(strict_types=1);
 | Phase 15 — Context cleanup (Step 15.14 / Spec §22, §29, §36)
 |--------------------------------------------------------------------------
 |
-| "After request: TenantContext, DataSourceContext, cache prefix, queue scope,
+| "After request: TenantContext, OperationalDatabaseContext, cache prefix, queue scope,
 |  storage root all reset. Next request (different tenant) starts clean."
 |
 | Verified through `clear-tenancy-context`, which is outermost in both route
@@ -15,7 +15,7 @@ declare(strict_types=1);
 |
 */
 
-use App\Services\Tenancy\DataSourceContext;
+use App\Services\Tenancy\OperationalDatabaseContext;
 use App\Services\Tenancy\TenantAwareCacheManager;
 use App\Services\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Artisan;
@@ -47,31 +47,31 @@ it('clears both contexts once the response has been produced', function () {
 
     // …and afterwards nothing tenant-scoped is left in the process.
     expect(tenant())->toBeNull()
-        ->and(dataSource())->toBeNull()
+        ->and(operationalDatabase())->toBeNull()
         ->and(app(TenantContext::class)->hasTenant())->toBeFalse()
-        ->and(app(DataSourceContext::class)->hasDataSource())->toBeFalse();
+        ->and(app(OperationalDatabaseContext::class)->hasOperationalDatabase())->toBeFalse();
 });
 
-it('clears the data source context too', function () {
+it('clears the operational database context too', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($acme);
-    $dataSource = create_operational_data_source($acme);
+    $operationalDatabase = create_operational_database($acme);
 
     $user = create_tenant_user();
-    grant_data_source_access($user, $dataSource);
+    grant_operational_database_access($user, $operationalDatabase);
 
     $uri = tenancy_probe_route([
         ...TENANT_PROBE_MIDDLEWARE,
-        'tenant-data-source',
-        'tenant-operational-database',
+        'require-operational-database',
+        'open-operational-database',
     ], '/_ds-probe');
 
     $this->actingAs($user, 'tenant')
         ->get('http://acme.localhost'.$uri)
         ->assertOk()
-        ->assertJsonPath('data_source', $dataSource->id);
+        ->assertJsonPath('resolved_operational_database', $operationalDatabase->id);
 
-    expect(dataSource())->toBeNull();
+    expect(operationalDatabase())->toBeNull();
 });
 
 it('never carries one tenant into the next request', function () {
@@ -102,17 +102,17 @@ it('never carries one tenant into the next request', function () {
 it('resets the cache prefix and storage roots back to the central scope', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($acme);
-    $dataSource = create_operational_data_source($acme);
+    $operationalDatabase = create_operational_database($acme);
 
     $user = create_tenant_user();
-    grant_data_source_access($user, $dataSource);
+    grant_operational_database_access($user, $operationalDatabase);
 
-    $uri = tenancy_probe_route([...TENANT_PROBE_MIDDLEWARE, 'tenant-data-source', 'tenant-operational-database'], '/_scope-probe');
+    $uri = tenancy_probe_route([...TENANT_PROBE_MIDDLEWARE, 'require-operational-database', 'open-operational-database'], '/_scope-probe');
 
     $this->actingAs($user, 'tenant')
         ->get('http://acme.localhost'.$uri)
         ->assertOk()
-        ->assertJsonPath('data_source', $dataSource->id);
+        ->assertJsonPath('resolved_operational_database', $operationalDatabase->id);
 
     expect(config('cache.stores.'.config('cache.default').'.prefix'))->toBe('central:')
         ->and(config('filesystems.disks.local.root'))->toBe(storage_path('app/private'))
@@ -152,7 +152,7 @@ it('leaves the queue scope on a central job after a tenant request', function ()
     $payload = json_decode(DB::connection('central')->table('jobs')->value('payload'), true);
 
     expect($payload)->not->toHaveKey('tenant_ulid')
-        ->and($payload)->not->toHaveKey('ds_ulid');
+        ->and($payload)->not->toHaveKey('operational_database_ulid');
 });
 
 it('clears the scope even when the request fails', function () {
@@ -168,5 +168,5 @@ it('clears the scope even when the request fails', function () {
     $this->get('http://suspended.localhost'.$uri)->assertForbidden();
 
     expect(tenant())->toBeNull()
-        ->and(dataSource())->toBeNull();
+        ->and(operationalDatabase())->toBeNull();
 });

@@ -9,7 +9,7 @@ use Illuminate\Config\Repository as Config;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Tenant/data-source aware cache key prefixing (Step 12.1 / Spec §36).
+ * Tenant/operational database aware cache key prefixing (Step 12.1 / Spec §36).
  *
  * Every cache key is prefixed with the tenancy scope it belongs to, so a
  * tenant can never read another tenant's (or the central app's) cache entry:
@@ -36,7 +36,7 @@ final class TenantAwareCacheManager
         private Config $config,
         private CacheManager $cache,
         private TenantContext $tenantContext,
-        private DataSourceContext $dataSourceContext,
+        private OperationalDatabaseContext $operationalDatabaseContext,
     ) {}
 
     /**
@@ -52,10 +52,10 @@ final class TenantAwareCacheManager
 
         $prefix = 'tenant:'.$tenant->id.':';
 
-        $dataSource = $this->dataSourceContext->dataSource();
+        $operationalDatabase = $this->operationalDatabaseContext->operationalDatabase();
 
-        if ($dataSource !== null) {
-            $prefix .= 'ds:'.$dataSource->id.':';
+        if ($operationalDatabase !== null) {
+            $prefix .= 'ds:'.$operationalDatabase->id.':';
         }
 
         return $prefix;
@@ -65,7 +65,7 @@ final class TenantAwareCacheManager
      * Apply the scope prefix to a cache store and drop the memoised store
      * instance so the next resolution picks the new prefix up.
      *
-     * Idempotent: calling it again after the data source changed re-scopes the
+     * Idempotent: calling it again after the operational database changed re-scopes the
      * very same store to `tenant:{ulid}:ds:{dsUlid}:` (Steps 12.2, 12.7).
      *
      * @return string the applied prefix

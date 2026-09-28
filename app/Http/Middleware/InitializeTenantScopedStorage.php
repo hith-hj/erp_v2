@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
  * (Step 12.6).
  *
  * Runs after IdentifyTenant and before tenant auth. Registered a second time
- * *after* InitializeOperationalDatabase on operational routes, where it
+ * *after* ConnectOperationalDatabase on operational routes, where it
  * re-roots the same disks under `databases/{dsUlid}/` (Spec §36).
  */
 final class InitializeTenantScopedStorage

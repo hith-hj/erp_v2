@@ -143,7 +143,7 @@ it('fails when the tenant does not exist in tenant:migrate-primary', function ()
         ->assertExitCode(1);
 });
 
-it('migrates operational data sources with tenant:migrate-operational', function () {
+it('migrates operational databases with tenant:migrate-operational', function () {
     $tenant = create_tenant_with_domain('acme.localhost', ['plan' => $this->plan->id]);
 
     // Active but deliberately *not* migrated yet.
@@ -155,7 +155,7 @@ it('migrates operational data sources with tenant:migrate-operational', function
     expect(Schema::connection('operational')->hasTable('materials'))->toBeTrue();
 });
 
-it('fails when the requested data source does not exist', function () {
+it('fails when the requested operational database does not exist', function () {
     $tenant = create_tenant_with_domain('acme.localhost', ['plan' => $this->plan->id]);
 
     $this->artisan('tenant:migrate-operational', [
@@ -164,7 +164,7 @@ it('fails when the requested data source does not exist', function () {
     ])->assertExitCode(1);
 });
 
-it('adds an operational data source with tenant:database:add', function () {
+it('adds an operational database with tenant:database:add', function () {
     $tenant = app(ProvisionTenant::class)->handle(
         new CreateTenantDTO(
             tenantName: 'ACME GmbH',

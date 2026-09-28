@@ -5,20 +5,20 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Http\Middleware\ClearTenancyContext;
+use App\Http\Middleware\ConnectOperationalDatabase;
 use App\Http\Middleware\EnsureCentralHost;
-use App\Http\Middleware\EnsureDataSourceAccess;
 use App\Http\Middleware\EnsureTenantHost;
 use App\Http\Middleware\IdentifyTenant;
-use App\Http\Middleware\InitializeOperationalDatabase;
 use App\Http\Middleware\InitializePrimaryDatabase;
 use App\Http\Middleware\InitializeTenantScopedCache;
 use App\Http\Middleware\InitializeTenantScopedQueue;
 use App\Http\Middleware\InitializeTenantScopedStorage;
+use App\Http\Middleware\RequireOperationalDatabase;
 use App\Models\Central\TenantDatabase;
 use App\Models\Primary\User as PrimaryUser;
 use App\Services\Database\TenantConnectionFactory;
 use App\Services\Database\TenantConnectionManager;
-use App\Services\Tenancy\DataSourceContext;
+use App\Services\Tenancy\OperationalDatabaseContext;
 use App\Services\Tenancy\TenantAwareCacheManager;
 use App\Services\Tenancy\TenantAwareQueue;
 use App\Services\Tenancy\TenantAwareStorageManager;
@@ -44,7 +44,7 @@ final class TenancyServiceProvider extends ServiceProvider
      *           storage, auth:central
      * tenant:   clear-tenancy-context, web, tenant-host, tenant-identify,
      *           tenant-primary-database, scoped-cache/queue/storage, auth:tenant,
-     *           tenant-data-source, tenant-operational-database, then the three
+     *           require-operational-database, open-operational-database, then the three
      *           scoped middlewares again so they re-scope to include the data
      *           source.
      */
@@ -57,8 +57,8 @@ final class TenancyServiceProvider extends ServiceProvider
         'scoped-cache' => InitializeTenantScopedCache::class,
         'scoped-queue' => InitializeTenantScopedQueue::class,
         'scoped-storage' => InitializeTenantScopedStorage::class,
-        'tenant-data-source' => EnsureDataSourceAccess::class,
-        'tenant-operational-database' => InitializeOperationalDatabase::class,
+        'require-operational-database' => RequireOperationalDatabase::class,
+        'open-operational-database' => ConnectOperationalDatabase::class,
     ];
 
     /**
@@ -68,7 +68,7 @@ final class TenancyServiceProvider extends ServiceProvider
     {
         // Phase 3 — Context services (request-scoped)
         $this->app->scoped(TenantContext::class, fn () => new TenantContext());
-        $this->app->scoped(DataSourceContext::class, fn () => new DataSourceContext());
+        $this->app->scoped(OperationalDatabaseContext::class, fn () => new OperationalDatabaseContext());
 
         // Dynamic tenancy connections (request-scoped). The factory is stateless
         // and shared; the manager holds the request's connection bindings.
@@ -86,14 +86,14 @@ final class TenancyServiceProvider extends ServiceProvider
             $app['config'],
             $app['cache'],
             $app->make(TenantContext::class),
-            $app->make(DataSourceContext::class),
+            $app->make(OperationalDatabaseContext::class),
         ));
 
         $this->app->scoped(TenantAwareStorageManager::class, fn ($app) => new TenantAwareStorageManager(
             $app['config'],
             $app['filesystem'],
             $app->make(TenantContext::class),
-            $app->make(DataSourceContext::class),
+            $app->make(OperationalDatabaseContext::class),
         ));
 
         // Phase 12 — Tenant-aware queue (Step 12.7). Registered as an
@@ -156,7 +156,7 @@ final class TenancyServiceProvider extends ServiceProvider
      * Tenant-local RBAC gates (Step 8.4 / Spec §15).
      *
      * `select-database` is intentionally *not* bypassed for admins: operational
-     * data-source access always requires an explicit `user_database_access`
+     * operational database access always requires an explicit `user_database_access`
      * grant (Spec §16, §27). The `manage-*` abilities are administrative and are
      * granted either by permission (`databases.*`, `users.*`) or by the `admin`
      * role.

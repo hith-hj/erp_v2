@@ -8,7 +8,7 @@ declare(strict_types=1);
 |--------------------------------------------------------------------------
 */
 
-use App\Services\Tenancy\DataSourceContext;
+use App\Services\Tenancy\OperationalDatabaseContext;
 use App\Services\Tenancy\TenantAwareQueue;
 use App\Services\Tenancy\TenantContext;
 use Illuminate\Contracts\Queue\Job as QueueJobContract;
@@ -40,13 +40,13 @@ beforeEach(function () {
     $this->queue = 'central_database';
 });
 
-it('attaches the tenant and data-source identity to a dispatched payload', function () {
+it('attaches the tenant and operational database identity to a dispatched payload', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($acme);
-    $germany = create_operational_data_source($acme, ['name' => 'germany']);
+    $germany = create_operational_database($acme, ['name' => 'germany']);
 
     app(TenantContext::class)->setTenant($acme);
-    app(DataSourceContext::class)->setDataSource($germany);
+    app(OperationalDatabaseContext::class)->setOperationalDatabase($germany);
 
     Queue::connection($this->queue)->push(new ProbeJob);
 
@@ -54,11 +54,11 @@ it('attaches the tenant and data-source identity to a dispatched payload', funct
 
     expect($payload)->toMatchArray([
         TenantAwareQueue::TENANT_PAYLOAD_KEY => $acme->id,
-        TenantAwareQueue::DATA_SOURCE_PAYLOAD_KEY => $germany->id,
+        TenantAwareQueue::OPERATIONAL_DATABASE_PAYLOAD_KEY => $germany->id,
     ]);
 });
 
-it('attaches only the tenant when no data source is selected', function () {
+it('attaches only the tenant when no operational database is selected', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($acme);
 
@@ -69,7 +69,7 @@ it('attaches only the tenant when no data source is selected', function () {
     $payload = json_decode(DB::connection('central')->table('jobs')->value('payload'), true);
 
     expect($payload)->toMatchArray([TenantAwareQueue::TENANT_PAYLOAD_KEY => $acme->id])
-        ->and($payload)->not->toHaveKey(TenantAwareQueue::DATA_SOURCE_PAYLOAD_KEY);
+        ->and($payload)->not->toHaveKey(TenantAwareQueue::OPERATIONAL_DATABASE_PAYLOAD_KEY);
 });
 
 it('leaves central jobs without a tenant identity', function () {
@@ -78,58 +78,58 @@ it('leaves central jobs without a tenant identity', function () {
     $payload = json_decode(DB::connection('central')->table('jobs')->value('payload'), true);
 
     expect($payload)->not->toHaveKey(TenantAwareQueue::TENANT_PAYLOAD_KEY)
-        ->and($payload)->not->toHaveKey(TenantAwareQueue::DATA_SOURCE_PAYLOAD_KEY);
+        ->and($payload)->not->toHaveKey(TenantAwareQueue::OPERATIONAL_DATABASE_PAYLOAD_KEY);
 });
 
 it('rebuilds the tenancy context from a job payload', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     $primary = create_tenant_primary_database($acme);
-    $germany = create_operational_data_source($acme, ['name' => 'germany']);
+    $germany = create_operational_database($acme, ['name' => 'germany']);
 
     // Simulate a fresh worker: nothing resolved yet.
     app(TenantContext::class)->clear();
-    app(DataSourceContext::class)->clear();
+    app(OperationalDatabaseContext::class)->clear();
 
     $restored = app(TenantAwareQueue::class)->restoreFromPayload([
         TenantAwareQueue::TENANT_PAYLOAD_KEY => $acme->id,
-        TenantAwareQueue::DATA_SOURCE_PAYLOAD_KEY => $germany->id,
+        TenantAwareQueue::OPERATIONAL_DATABASE_PAYLOAD_KEY => $germany->id,
     ]);
 
     expect($restored)->toBeTrue()
         ->and(tenant()?->id)->toBe($acme->id)
         ->and(config('database.connections.primary.database'))->toBe($primary->path)
-        ->and(dataSource()?->id)->toBe($germany->id)
+        ->and(operationalDatabase()?->id)->toBe($germany->id)
         ->and(config('database.connections.operational.database'))->toBe($germany->path);
 });
 
 it('ignores a payload without a tenant identity', function () {
     app(TenantContext::class)->clear();
-    app(DataSourceContext::class)->clear();
+    app(OperationalDatabaseContext::class)->clear();
 
     expect(app(TenantAwareQueue::class)->restoreFromPayload([]))->toBeFalse()
         ->and(tenant())->toBeNull()
-        ->and(dataSource())->toBeNull();
+        ->and(operationalDatabase())->toBeNull();
 });
 
-it('refuses a payload data source that belongs to another tenant', function () {
+it('refuses a payload operational database that belongs to another tenant', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($acme);
 
     $globex = create_tenant_with_domain('globex.localhost');
     create_tenant_primary_database($globex);
-    $globexGermany = create_operational_data_source($globex, ['name' => 'germany']);
+    $globexGermany = create_operational_database($globex, ['name' => 'germany']);
 
     app(TenantContext::class)->clear();
-    app(DataSourceContext::class)->clear();
+    app(OperationalDatabaseContext::class)->clear();
 
     app(TenantAwareQueue::class)->restoreFromPayload([
         TenantAwareQueue::TENANT_PAYLOAD_KEY => $acme->id,
-        TenantAwareQueue::DATA_SOURCE_PAYLOAD_KEY => $globexGermany->id,
+        TenantAwareQueue::OPERATIONAL_DATABASE_PAYLOAD_KEY => $globexGermany->id,
     ]);
 
-    // The tenant is restored; the foreign data source is silently refused.
+    // The tenant is restored; the foreign operational database is silently refused.
     expect(tenant()?->id)->toBe($acme->id)
-        ->and(dataSource())->toBeNull();
+        ->and(operationalDatabase())->toBeNull();
 });
 
 it('never leaks one tenant into the next job on a shared worker', function () {
@@ -148,7 +148,7 @@ it('never leaks one tenant into the next job on a shared worker', function () {
 
     // `Queue::after` clears both contexts between jobs.
     app(TenantContext::class)->clear();
-    app(DataSourceContext::class)->clear();
+    app(OperationalDatabaseContext::class)->clear();
 
     $queue->restoreFromPayload([TenantAwareQueue::TENANT_PAYLOAD_KEY => $globex->id]);
 
@@ -161,7 +161,7 @@ it('restores and tears down the context around a real worker job', function () {
     $primary = create_tenant_primary_database($acme);
 
     app(TenantContext::class)->clear();
-    app(DataSourceContext::class)->clear();
+    app(OperationalDatabaseContext::class)->clear();
 
     $job = Mockery::mock(QueueJobContract::class);
     $job->shouldReceive('payload')->andReturn([TenantAwareQueue::TENANT_PAYLOAD_KEY => $acme->id]);
@@ -175,7 +175,7 @@ it('restores and tears down the context around a real worker job', function () {
     event(new JobProcessed('sync', $job));
 
     expect(tenant())->toBeNull()
-        ->and(dataSource())->toBeNull();
+        ->and(operationalDatabase())->toBeNull();
 });
 
 it('registers the tenant-aware queue as a process singleton', function () {

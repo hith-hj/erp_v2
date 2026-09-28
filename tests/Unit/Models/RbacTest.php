@@ -106,20 +106,20 @@ it('authorises administrative abilities through permissions and the admin role',
         ->and(Gate::forUser($plain)->allows('manage-users'))->toBeFalse();
 });
 
-it('never bypasses the explicit data-source grant, not even for admins', function () {
+it('never bypasses the explicit operational database grant, not even for admins', function () {
     $admin = create_tenant_user('admin@acme.test');
     $admin->roles()->attach(Role::where('name', 'admin')->firstOrFail()->id);
 
     $tenant = App\Models\Central\Tenant::factory()->create();
-    $dataSource = App\Models\Central\TenantDatabase::factory()->create(['tenant_id' => $tenant->id]);
+    $operationalDatabase = App\Models\Central\TenantDatabase::factory()->create(['tenant_id' => $tenant->id]);
     $other = App\Models\Central\TenantDatabase::factory()->create(['tenant_id' => $tenant->id]);
 
     expect(Gate::forUser($admin)->allows('manage-databases'))->toBeTrue()
-        ->and(Gate::forUser($admin)->allows('select-database', $dataSource))->toBeFalse();
+        ->and(Gate::forUser($admin)->allows('select-database', $operationalDatabase))->toBeFalse();
 
-    grant_data_source_access($admin, $dataSource);
+    grant_operational_database_access($admin, $operationalDatabase);
 
-    expect(Gate::forUser($admin)->allows('select-database', $dataSource))->toBeTrue()
+    expect(Gate::forUser($admin)->allows('select-database', $operationalDatabase))->toBeTrue()
         ->and(Gate::forUser($admin)->allows('select-database', $other))->toBeFalse();
 });
 

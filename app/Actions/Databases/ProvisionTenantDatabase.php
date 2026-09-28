@@ -17,9 +17,9 @@ use Illuminate\Support\Str;
  * Provision one tenant database, of any type, end to end.
  *
  * This is the single primitive behind every database the system creates. It
- * replaces three near-identical copies (ProvisionPrimaryDatabase,
- * ProvisionOperationalDatabase and ProvisionDataSource) that differed only in
- * which type they hard-coded and which seeders they ran — differences that
+ * consolidates the previously separate primary and operational provisioning
+ * actions, which differed only in which type they hard-coded and which
+ * seeders they ran — differences that
  * {@see \App\Services\Database\TenantConnectionFactory} already derives from
  * the type.
  *
@@ -32,7 +32,7 @@ use Illuminate\Support\Str;
  *
  * Deliberately **not** included: plan-limit checks and default-flag
  * bookkeeping. Those belong to the use case that decides *why* this database
- * is being created — {@see AddOperationalDatabase} for an extra data source on
+ * is being created — {@see AddOperationalDatabase} for an extra operational database on
  * an existing tenant, {@see \App\Services\Database\TenantProvisioner} while
  * creating a whole tenant. Keeping them out is what guarantees the limit is
  * checked *before* anything is created.

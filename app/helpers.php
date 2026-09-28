@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
-use App\Services\Tenancy\DataSourceContext;
+use App\Services\Tenancy\OperationalDatabaseContext;
 use App\Services\Tenancy\TenantContext;
 
 if (! function_exists('normalize_host')) {
@@ -82,12 +82,12 @@ if (! function_exists('tenant')) {
     }
 }
 
-if (! function_exists('dataSource')) {
+if (! function_exists('operationalDatabase')) {
     /**
-     * Get the currently selected operational data-source.
+     * Get the currently selected operational database.
      */
-    function dataSource(): ?TenantDatabase
+    function operationalDatabase(): ?TenantDatabase
     {
-        return app(DataSourceContext::class)->dataSource();
+        return app(OperationalDatabaseContext::class)->operationalDatabase();
     }
 }

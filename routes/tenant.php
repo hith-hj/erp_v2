@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Tenant\AuthController;
 use App\Http\Controllers\Tenant\DashboardController;
-use App\Http\Controllers\Tenant\DataSourceController;
 use App\Http\Controllers\Tenant\HandoffController;
 use App\Http\Controllers\Tenant\MaterialController;
+use App\Http\Controllers\Tenant\OperationalDatabaseController;
 use App\Providers\TenantRouteServiceProvider;
 use Illuminate\Support\Facades\Route;
 
@@ -26,9 +26,9 @@ use Illuminate\Support\Facades\Route;
 | Tenant users use the `tenant_sessions` table, so a session minted on one
 | tenant host is never presented to another.
 |
-| Operational screens add `tenant-data-source` (re-validate the selected data
+| Operational screens add `require-operational-database` (re-validate the selected data
 | source: ownership, type, status, plan, user grant) and
-| `tenant-operational-database` (configure + publish the connection).
+| `open-operational-database` (configure + publish the connection).
 |
 */
 
@@ -56,17 +56,17 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
             Route::get('/settings', [DashboardController::class, 'settings'])->name('settings');
 
             // Listing/selecting stays reachable even when the currently
-            // selected data source has become unavailable — that is exactly the
+            // selected operational database has become unavailable — that is exactly the
             // screen a user needs in order to switch away from it (Spec §16).
-            Route::get('/databases', [DataSourceController::class, 'index'])->name('databases.index');
-            Route::post('/databases/select', [DataSourceController::class, 'select'])->name('databases.select');
+            Route::get('/databases', [OperationalDatabaseController::class, 'index'])->name('operational-databases.index');
+            Route::post('/databases/select', [OperationalDatabaseController::class, 'select'])->name('operational-databases.select');
 
-            // Re-scope all three managers once the data source is resolved, so
+            // Re-scope all three managers once the operational database is resolved, so
             // cache keys, queue payloads and storage roots all include
-            // `ds:{dsUlid}` (Spec §36).
+            // `db:{operationalDatabaseUlid}` (Spec §36).
             Route::middleware([
-                'tenant-data-source',
-                'tenant-operational-database',
+                'require-operational-database',
+                'open-operational-database',
                 'scoped-cache',
                 'scoped-queue',
                 'scoped-storage',

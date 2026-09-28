@@ -16,7 +16,7 @@ declare(strict_types=1);
 use App\Actions\Databases\AddOperationalDatabase;
 use App\Enums\DatabaseDriver;
 use App\Exceptions\PlanLimitExceededException;
-use App\Http\Middleware\EnsureDataSourceAccess;
+use App\Http\Middleware\RequireOperationalDatabase;
 use App\Models\Central\Plan;
 use App\Models\Operational\Material;
 use App\Services\Database\TenantConnectionManager;
@@ -57,43 +57,43 @@ it('rejects further operational writes once the size cap is exceeded', function 
     create_tenant_primary_database($acme);
 
     // Already over the 1 MB cap.
-    $dataSource = create_operational_data_source($acme, ['size_bytes' => 2 * 1_048_576]);
+    $operationalDatabase = create_operational_database($acme, ['size_bytes' => 2 * 1_048_576]);
 
     $user = create_tenant_user();
-    grant_data_source_access($user, $dataSource);
+    grant_operational_database_access($user, $operationalDatabase);
 
     $this->actingAs($user, 'tenant')
-        ->withSession([EnsureDataSourceAccess::SESSION_KEY => $dataSource->id])
+        ->withSession([RequireOperationalDatabase::SESSION_KEY => $operationalDatabase->id])
         ->post('http://acme.localhost/materials', ['name' => 'Steel Plate'])
         ->assertForbidden();
 
     // Fail closed: the write never landed.
-    app(TenantConnectionManager::class)->initialize($dataSource);
+    app(TenantConnectionManager::class)->initialize($operationalDatabase);
 
     expect(Material::query()->count())->toBe(0);
 });
 
-it('keeps ACME selecting its own data source while refusing Globex', function () {
+it('keeps ACME selecting its own operational database while refusing Globex', function () {
     // ACME's user and grant must be created while the `primary` connection
     // points at ACME's own database — otherwise the grant would land in
     // Globex's primary database (they are never cross-connected).
     $acme = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($acme);
-    $acmeOwn = create_operational_data_source($acme, ['name' => 'acme-germany']);
+    $acmeOwn = create_operational_database($acme, ['name' => 'acme-germany']);
 
     $acmeUser = create_tenant_user('admin@acme.test');
-    grant_data_source_access($acmeUser, $acmeOwn);
+    grant_operational_database_access($acmeUser, $acmeOwn);
 
     $globex = create_tenant_with_domain('globex.localhost');
     create_tenant_primary_database($globex);
-    $globexOwn = create_operational_data_source($globex, ['name' => 'globex-germany']);
+    $globexOwn = create_operational_database($globex, ['name' => 'globex-germany']);
 
-    // ACME can select its own data source…
+    // ACME can select its own operational database…
     $this->actingAs($acmeUser, 'tenant')
         ->post('http://acme.localhost/databases/select', ['database' => $acmeOwn->id])
         ->assertRedirect('http://acme.localhost/databases');
 
-    expect(session(EnsureDataSourceAccess::SESSION_KEY))->toBe($acmeOwn->id);
+    expect(session(RequireOperationalDatabase::SESSION_KEY))->toBe($acmeOwn->id);
 
     // …but never Globex's: the lookup is tenant-scoped, so that identifier
     // simply does not resolve on this host.
@@ -101,5 +101,5 @@ it('keeps ACME selecting its own data source while refusing Globex', function ()
         ->post('http://acme.localhost/databases/select', ['database' => $globexOwn->id])
         ->assertNotFound();
 
-    expect(session(EnsureDataSourceAccess::SESSION_KEY))->toBe($acmeOwn->id);
+    expect(session(RequireOperationalDatabase::SESSION_KEY))->toBe($acmeOwn->id);
 });

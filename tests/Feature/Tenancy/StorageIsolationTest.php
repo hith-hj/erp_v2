@@ -8,7 +8,7 @@ declare(strict_types=1);
 |--------------------------------------------------------------------------
 */
 
-use App\Services\Tenancy\DataSourceContext;
+use App\Services\Tenancy\OperationalDatabaseContext;
 use App\Services\Tenancy\TenantAwareStorageManager;
 use App\Services\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Route;
@@ -35,14 +35,14 @@ it('roots the scoped disks under the tenant directory', function () {
         ->and($this->storage->root('public'))->toBe($tenantRoot.DIRECTORY_SEPARATOR.'public');
 });
 
-it('appends the data source segment once a data source is selected', function () {
+it('appends the operational database segment once a operational database is selected', function () {
     $acme = create_tenant_with_domain('acme.localhost');
-    $germany = create_operational_data_source($acme, ['name' => 'germany']);
+    $germany = create_operational_database($acme, ['name' => 'germany']);
 
     app(TenantContext::class)->setTenant($acme);
     $this->storage->apply();
 
-    app(DataSourceContext::class)->setDataSource($germany);
+    app(OperationalDatabaseContext::class)->setOperationalDatabase($germany);
     $this->storage->apply();
 
     $scoped = tenants_storage_path((string) $acme->id, 'databases', (string) $germany->id);
@@ -78,12 +78,12 @@ it('writes tenant files under the tenant root and keeps them apart', function ()
         ->and(file_exists(tenants_storage_path((string) $acme->id, 'public', 'logo.txt')))->toBeTrue();
 });
 
-it('scopes files to the data source when one is selected', function () {
+it('scopes files to the operational database when one is selected', function () {
     $acme = create_tenant_with_domain('acme.localhost');
-    $germany = create_operational_data_source($acme, ['name' => 'germany']);
+    $germany = create_operational_database($acme, ['name' => 'germany']);
 
     app(TenantContext::class)->setTenant($acme);
-    app(DataSourceContext::class)->setDataSource($germany);
+    app(OperationalDatabaseContext::class)->setOperationalDatabase($germany);
     $this->storage->apply();
 
     Storage::disk('local')->put('stock.txt', 'germany');
@@ -104,7 +104,7 @@ it('restores the canonical roots when the context is cleared', function () {
     $this->storage->apply();
 
     app(TenantContext::class)->clear();
-    app(DataSourceContext::class)->clear();
+    app(OperationalDatabaseContext::class)->clear();
     $this->storage->apply();
 
     expect($this->storage->root('local'))->toBe(storage_path('app/private'))

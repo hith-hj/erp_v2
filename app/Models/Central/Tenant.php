@@ -142,7 +142,7 @@ final class Tenant extends Model
      *
      * Scoped to *active* databases on purpose: a suspended or deleting database
      * must never be auto-selected, even if it is still flagged as the default.
-     * The data-source selector resolves through here so the fallback is defined
+     * The operational database selector resolves through here so the fallback is defined
      * in exactly one place.
      */
     public function defaultOperationalDatabase(): ?TenantDatabase

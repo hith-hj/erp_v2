@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Operational model — always bound to the dynamic `operational` connection
  * (configured per request by OperationalDatabaseManager for the currently
- * selected data-source). Never rely on the default connection here.
+ * selected operational database). Never rely on the default connection here.
  */
 final class Material extends Model
 {

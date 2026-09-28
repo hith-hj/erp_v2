@@ -7,7 +7,7 @@ namespace App\Http\Controllers\Tenant;
 use App\Enums\DatabaseStatus;
 use App\Enums\DatabaseType;
 use App\Http\Controllers\Controller;
-use App\Http\Middleware\EnsureDataSourceAccess;
+use App\Http\Middleware\RequireOperationalDatabase;
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
 use App\Models\Primary\TenantSetting;
@@ -18,10 +18,10 @@ use Illuminate\View\View;
  * Tenant dashboard, profile and settings (Step 11.4).
  *
  * Deliberately does **not** query the `operational` connection: the dashboard
- * is reachable even when no data source is selected (or the selected one has
+ * is reachable even when no operational database is selected (or the selected one has
  * just become unavailable), so it only reports primary/central data. Anything
  * operational lives on the `materials` and `databases` screens, which run
- * behind the data-source middleware.
+ * behind the operational database middleware.
  */
 final class DashboardController extends Controller
 {
@@ -30,11 +30,11 @@ final class DashboardController extends Controller
         $tenant = tenant();
         $user = $request->user('tenant');
 
-        // The accessible count and the selected data source are both derived
+        // The accessible count and the selected operational database are both derived
         // from the tenant's own databases, so they are loaded in one go rather
         // than with a separate count query and a second lookup.
         $selectedId = $request->hasSession()
-            ? $request->session()->get(EnsureDataSourceAccess::SESSION_KEY)
+            ? $request->session()->get(RequireOperationalDatabase::SESSION_KEY)
             : null;
 
         if ($tenant !== null) {
@@ -56,8 +56,8 @@ final class DashboardController extends Controller
         return view('tenant.dashboard', [
             'tenant' => $tenant,
             'primaryDatabase' => $tenant?->getRelation('primaryDatabase'),
-            'accessibleDataSourceCount' => $tenant === null ? 0 : $tenant->getRelation('databases')->count(),
-            'selectedDataSource' => $this->selectedDataSource($tenant, $selectedId),
+            'accessibleOperationalDatabaseCount' => $tenant === null ? 0 : $tenant->getRelation('databases')->count(),
+            'selectedOperationalDatabase' => $this->selectedOperationalDatabase($tenant, $selectedId),
         ]);
     }
 
@@ -78,10 +78,10 @@ final class DashboardController extends Controller
     }
 
     /**
-     * The data source currently selected, resolved against the tenant's own
+     * The operational database currently selected, resolved against the tenant's own
      * databases only.
      */
-    private function selectedDataSource(?Tenant $tenant, ?string $ulid): ?TenantDatabase
+    private function selectedOperationalDatabase(?Tenant $tenant, ?string $ulid): ?TenantDatabase
     {
         if ($tenant === null || $ulid === null || $ulid === '') {
             return null;

@@ -3,7 +3,7 @@
 @section('title', 'Data sources')
 
 @section('content')
-    <h1 class="mb-2 text-xl font-semibold">Operational data sources</h1>
+    <h1 class="mb-2 text-xl font-semibold">Operational operational databases</h1>
     <p class="mb-6 text-sm text-slate-500">
         Only databases you have been granted access to are listed. Selecting one changes which operational database
         this session reads and writes.
@@ -21,24 +21,24 @@
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-                @forelse ($dataSources as $dataSource)
+                @forelse ($operationalDatabases as $operationalDatabase)
                     <tr>
                         <td class="px-4 py-3 font-medium">
-                            {{ $dataSource->name }}
-                            @if ($dataSource->is_default)
+                            {{ $operationalDatabase->name }}
+                            @if ($operationalDatabase->is_default)
                                 <span class="ml-1 rounded bg-indigo-100 px-2 py-0.5 text-xs text-indigo-800">default</span>
                             @endif
-                            @if ($dataSource->id === $selectedId)
+                            @if ($operationalDatabase->id === $selectedId)
                                 <span class="ml-1 rounded bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800">selected</span>
                             @endif
                         </td>
-                        <td class="px-4 py-3">{{ $dataSource->driver->value }}</td>
-                        <td class="px-4 py-3">{{ number_format($dataSource->size_bytes / 1048576, 2) }} MB</td>
-                        <td class="px-4 py-3">{{ $dataSource->status->value }}</td>
+                        <td class="px-4 py-3">{{ $operationalDatabase->driver->value }}</td>
+                        <td class="px-4 py-3">{{ number_format($operationalDatabase->size_bytes / 1048576, 2) }} MB</td>
+                        <td class="px-4 py-3">{{ $operationalDatabase->status->value }}</td>
                         <td class="px-4 py-3 text-right">
-                            <form method="POST" action="{{ route('tenant.databases.select') }}">
+                            <form method="POST" action="{{ route('tenant.operational-databases.select') }}">
                                 @csrf
-                                <input type="hidden" name="database" value="{{ $dataSource->id }}">
+                                <input type="hidden" name="database" value="{{ $operationalDatabase->id }}">
                                 <button type="submit"
                                         class="rounded bg-indigo-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-600">
                                     Select
@@ -49,7 +49,7 @@
                 @empty
                     <tr>
                         <td colspan="5" class="px-4 py-6 text-center text-slate-500">
-                            No data sources have been granted to you yet.
+                            No operational databases have been granted to you yet.
                         </td>
                     </tr>
                 @endforelse

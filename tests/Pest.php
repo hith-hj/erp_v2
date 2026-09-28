@@ -6,7 +6,7 @@ use App\Enums\DatabaseDriver;
 use App\Enums\DatabaseStatus;
 use App\Enums\DatabaseType;
 use App\Enums\TenantStatus;
-use App\Http\Middleware\EnsureDataSourceAccess;
+use App\Http\Middleware\RequireOperationalDatabase;
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
 use App\Models\Central\User as CentralUser;
@@ -57,9 +57,9 @@ if (! function_exists('tenancy_probe_route')) {
         Route::middleware($middleware)->get($uri, fn () => response()->json([
             'tenant' => tenant()?->id,
             'tenant_user' => Auth::guard('tenant')->user()?->getAuthIdentifier(),
-            'data_source' => dataSource()?->id,
-            'validated_data_source' => request()->attributes->get(EnsureDataSourceAccess::DATA_SOURCE_ATTRIBUTE)?->id,
-            'session_data_source' => session(EnsureDataSourceAccess::SESSION_KEY),
+            'resolved_operational_database' => operationalDatabase()?->id,
+            'validated_operational_database' => request()->attributes->get(RequireOperationalDatabase::OPERATIONAL_DATABASE_ATTRIBUTE)?->id,
+            'session_operational_database' => session(RequireOperationalDatabase::SESSION_KEY),
             'primary_database' => config('database.connections.primary.database'),
             'operational_database' => config('database.connections.operational.database'),
             'session_table' => config('session.table'),
@@ -136,19 +136,19 @@ if (! function_exists('create_tenant_primary_database')) {
     }
 }
 
-if (! function_exists('create_operational_data_source')) {
+if (! function_exists('create_operational_database')) {
     /**
-     * Create a migrated operational SQLite data-source for a tenant.
+     * Create a migrated operational SQLite operational database for a tenant.
      *
      * @param  array<string, mixed>  $overrides
      */
-    function create_operational_data_source(Tenant $tenant, array $overrides = []): TenantDatabase
+    function create_operational_database(Tenant $tenant, array $overrides = []): TenantDatabase
     {
         $db = create_tenant_sqlite_database($tenant, DatabaseType::OPERATIONAL, array_merge([
             'is_default' => true,
         ], $overrides));
 
-        // A non-active data source cannot be initialised — and must not be
+        // A non-active operational database cannot be initialised — and must not be
         // migrated, exactly like in production.
         if ($db->status === DatabaseStatus::ACTIVE) {
             app(DatabaseMigrator::class)->migrate($db);
@@ -215,15 +215,15 @@ if (! function_exists('create_tenant_session')) {
     }
 }
 
-if (! function_exists('grant_data_source_access')) {
+if (! function_exists('grant_operational_database_access')) {
     /**
-     * Grant a tenant user access to an operational data-source.
+     * Grant a tenant user access to an operational database.
      */
-    function grant_data_source_access(PrimaryUser $user, TenantDatabase $dataSource): UserDatabaseAccess
+    function grant_operational_database_access(PrimaryUser $user, TenantDatabase $operationalDatabase): UserDatabaseAccess
     {
         return UserDatabaseAccess::create([
             'user_id' => $user->id,
-            'tenant_database_id' => $dataSource->id,
+            'tenant_database_id' => $operationalDatabase->id,
         ]);
     }
 }

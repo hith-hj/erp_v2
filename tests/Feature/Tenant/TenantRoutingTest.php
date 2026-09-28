@@ -8,7 +8,7 @@ declare(strict_types=1);
 |--------------------------------------------------------------------------
 */
 
-use App\Http\Middleware\EnsureDataSourceAccess;
+use App\Http\Middleware\RequireOperationalDatabase;
 use App\Models\Operational\Material;
 use App\Services\Database\TenantConnectionManager;
 
@@ -16,15 +16,15 @@ beforeEach(function () {
     $this->acme = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($this->acme);
 
-    $this->germany = create_operational_data_source($this->acme, ['name' => 'germany']);
-    $this->france = create_operational_data_source($this->acme, ['name' => 'france', 'is_default' => false]);
+    $this->germany = create_operational_database($this->acme, ['name' => 'germany']);
+    $this->france = create_operational_database($this->acme, ['name' => 'france', 'is_default' => false]);
 
     $this->user = create_tenant_user();
 
-    grant_data_source_access($this->user, $this->germany);
-    grant_data_source_access($this->user, $this->france);
+    grant_operational_database_access($this->user, $this->germany);
+    grant_operational_database_access($this->user, $this->france);
 
-    $this->session = [EnsureDataSourceAccess::SESSION_KEY => $this->germany->id];
+    $this->session = [RequireOperationalDatabase::SESSION_KEY => $this->germany->id];
 });
 
 it('serves the tenant login form', function () {
@@ -55,7 +55,7 @@ it('authenticates a tenant user through the login form', function () {
     $this->get('http://acme.localhost/dashboard')
         ->assertOk()
         ->assertSee($this->acme->name)
-        ->assertSee('Accessible data sources');
+        ->assertSee('Accessible operational databases');
 });
 
 it('rejects invalid tenant credentials', function () {
@@ -74,7 +74,7 @@ it('guards tenant screens behind tenant authentication', function () {
     expect($response->headers->get('Location'))->toContain('/login');
 });
 
-it('lists only the data sources the user may select', function () {
+it('lists only the operational databases the user may select', function () {
     $this->actingAs($this->user, 'tenant')
         ->get('http://acme.localhost/databases')
         ->assertOk()
@@ -82,7 +82,7 @@ it('lists only the data sources the user may select', function () {
         ->assertSee('france');
 });
 
-it('does not list data sources the user has no grant for', function () {
+it('does not list operational databases the user has no grant for', function () {
     $other = create_tenant_user('other@acme.test');
 
     $this->actingAs($other, 'tenant')
@@ -90,7 +90,7 @@ it('does not list data sources the user has no grant for', function () {
         ->assertOk()
         ->assertDontSee('germany')
         ->assertDontSee('france')
-        ->assertSee('No data sources have been granted');
+        ->assertSee('No operational databases have been granted');
 });
 
 it('logs a tenant user out', function () {
@@ -113,7 +113,7 @@ it('shows the profile and settings screens', function () {
         ->assertSee('Settings');
 });
 
-it('lists the materials of the selected data source', function () {
+it('lists the materials of the selected operational database', function () {
     app(TenantConnectionManager::class)->initialize($this->germany);
     Material::create(['name' => 'Steel Plate', 'description' => '5 mm']);
 
@@ -125,13 +125,13 @@ it('lists the materials of the selected data source', function () {
         ->assertSee($this->germany->name);
 });
 
-it('only reads materials from the selected data source', function () {
+it('only reads materials from the selected operational database', function () {
     app(TenantConnectionManager::class)->initialize($this->france);
     Material::create(['name' => 'French Copper']);
 
     // The session selects Germany, which holds nothing.
     $this->actingAs($this->user, 'tenant')
-        ->withSession([EnsureDataSourceAccess::SESSION_KEY => $this->germany->id])
+        ->withSession([RequireOperationalDatabase::SESSION_KEY => $this->germany->id])
         ->get('http://acme.localhost/materials')
         ->assertOk()
         ->assertDontSee('French Copper');
@@ -200,7 +200,7 @@ it('returns 404 for a material that does not exist', function () {
         ->assertNotFound();
 });
 
-it('fails closed on materials when the tenant has no data source', function () {
+it('fails closed on materials when the tenant has no operational database', function () {
     $bare = create_tenant_with_domain('bare.localhost');
     create_tenant_primary_database($bare);
     $bareUser = create_tenant_user('admin@bare.test');

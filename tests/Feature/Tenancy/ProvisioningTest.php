@@ -60,10 +60,10 @@ function provisioning_dto(array $overrides = []): CreateTenantDTO
 }
 
 /**
- * Re-bind the `operational` connection to the tenant's default data source.
+ * Re-bind the `operational` connection to the tenant's default operational database.
  *
  * Provisioning leaves the connection pointing at the most recently provisioned
- * database, which is *not* necessarily the default one once more data sources
+ * database, which is *not* necessarily the default one once more operational databases
  * have been added.
  */
 function bind_default_operational(Tenant $tenant): TenantDatabase
@@ -124,7 +124,7 @@ it('ProvisionTenant runs the full pipeline and leaves the tenant active', functi
 
     expect(TenantSetting::where('key', 'locale')->value('value'))->toBe('en');
 
-    // The default operational data source was migrated, seeded and measured.
+    // The default operational database was migrated, seeded and measured.
     expect($default->status)->toBe(DatabaseStatus::ACTIVE)
         ->and($default->path)->not->toBeNull()
         ->and(file_exists($default->path))->toBeTrue()
@@ -205,7 +205,7 @@ it('ProvisionTenantDatabase provisions either type through one code path', funct
     expect(Schema::connection('operational')->hasTable('materials'))->toBeTrue();
 });
 
-it('ProvisionTenantDatabase names the tenant default data source "default"', function () {
+it('ProvisionTenantDatabase names the tenant default operational database "default"', function () {
     $tenant = Tenant::factory()->create(['status' => TenantStatus::ACTIVE, 'plan' => $this->plan->id]);
 
     $default = app(ProvisionTenantDatabase::class)->handle(
@@ -219,7 +219,7 @@ it('ProvisionTenantDatabase names the tenant default data source "default"', fun
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Adding a data source to an existing tenant
+//  Adding a operational database to an existing tenant
 // ─────────────────────────────────────────────────────────────────────────────
 
 it('AddOperationalDatabase provisions, migrates, seeds and grants access', function () {
@@ -280,7 +280,7 @@ it('AddOperationalDatabase demotes the previous default when promoting a new one
         isDefault: true,
     );
 
-    // Exactly one default per tenant — the invariant the data-source
+    // Exactly one default per tenant — the invariant the operational database
     // auto-selection depends on.
     expect($tenant->activeOperationalDatabases()->where('is_default', true)->count())->toBe(1)
         ->and($original->refresh()->is_default)->toBeFalse()
@@ -316,7 +316,7 @@ it('AddOperationalDatabase refuses to grant access to a user of another tenant',
         grantAccessTo: $acmeUser,
     ))->toThrow(RuntimeException::class, 'does not belong to tenant');
 
-    // Fail closed: only the default data source provisioning created.
+    // Fail closed: only the default operational database provisioning created.
     expect($globex->databases()->where('type', DatabaseType::OPERATIONAL)->count())->toBe(1);
 });
 

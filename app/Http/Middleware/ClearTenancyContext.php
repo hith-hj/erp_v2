@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
-use App\Services\Tenancy\DataSourceContext;
+use App\Services\Tenancy\OperationalDatabaseContext;
 use App\Services\Tenancy\TenantAwareCacheManager;
 use App\Services\Tenancy\TenantAwareStorageManager;
 use App\Services\Tenancy\TenantContext;
@@ -28,7 +28,7 @@ final class ClearTenancyContext
 {
     public function __construct(
         private TenantContext $tenantContext,
-        private DataSourceContext $dataSourceContext,
+        private OperationalDatabaseContext $operationalDatabaseContext,
         private TenantAwareCacheManager $cache,
         private TenantAwareStorageManager $storage,
     ) {}
@@ -39,7 +39,7 @@ final class ClearTenancyContext
             return $next($request);
         } finally {
             $this->tenantContext->clear();
-            $this->dataSourceContext->clear();
+            $this->operationalDatabaseContext->clear();
 
             // With both contexts empty these re-apply the *central* scope, so
             // the cache prefix returns to `central:` and the storage disks

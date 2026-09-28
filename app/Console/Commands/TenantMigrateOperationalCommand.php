@@ -12,10 +12,10 @@ use Illuminate\Console\Command;
 use Throwable;
 
 /**
- * Run the operational migrations against a tenant's data sources.
+ * Run the operational migrations against a tenant's operational databases.
  *
  * By default every *active* operational database of every tenant is migrated —
- * each data source is an independent schema, so each one needs its own run.
+ * each operational database is an independent schema, so each one needs its own run.
  */
 final class TenantMigrateOperationalCommand extends Command
 {
@@ -35,7 +35,7 @@ final class TenantMigrateOperationalCommand extends Command
      *
      * @var string
      */
-    protected $description = 'Run database/migrations/operational against the tenant operational data sources';
+    protected $description = 'Run database/migrations/operational against the tenant operational databases';
 
     public function handle(DatabaseMigrator $migrator): int
     {
@@ -65,12 +65,12 @@ final class TenantMigrateOperationalCommand extends Command
                 try {
                     $migrator->migrate($database);
                 } catch (Throwable $e) {
-                    $this->error('Tenant ['.$tenant->id.'] data-source ['.$database->id.']: '.$e->getMessage());
+                    $this->error('Tenant ['.$tenant->id.'] operational database ['.$database->id.']: '.$e->getMessage());
 
                     return self::FAILURE;
                 }
 
-                $this->info('Tenant ['.$tenant->id.'] data-source ['.$database->id.'] '.$database->name.': operational migrated.');
+                $this->info('Tenant ['.$tenant->id.'] operational database ['.$database->id.'] '.$database->name.': operational migrated.');
                 $migrated++;
             }
         }

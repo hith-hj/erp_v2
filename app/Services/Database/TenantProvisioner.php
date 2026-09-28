@@ -23,8 +23,8 @@ use Throwable;
  *
  *  1. confirm the plan exists and permits one more operational database,
  *  2. provision the primary database   (schema + RBAC + settings),
- *  3. provision the default operational data source (schema + sample data),
- *  4. create the tenant's super-admin and grant it the default data source,
+ *  3. provision the default operational database (schema + sample data),
+ *  4. create the tenant's super-admin and grant it the default operational database,
  *  5. publish the tenant as `active`.
  *
  * On any failure the tenant is marked `failed` and the exception is re-thrown.

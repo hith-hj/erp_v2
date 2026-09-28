@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 /*
 |--------------------------------------------------------------------------
-| Phase 7 — EnsureDataSourceAccess (Step 7.5)
+| Phase 7 — RequireOperationalDatabase (Step 7.5)
 |--------------------------------------------------------------------------
 */
 
 use App\Enums\DatabaseStatus;
-use App\Http\Middleware\EnsureDataSourceAccess;
+use App\Http\Middleware\RequireOperationalDatabase;
 use App\Models\Central\Plan;
 
 beforeEach(function () {
@@ -18,87 +18,87 @@ beforeEach(function () {
         'tenant-host',
         'tenant-identify',
         'tenant-primary-database',
-        'tenant-data-source',
+        'require-operational-database',
     ]);
 });
 
-it('auto-selects and remembers the default operational data source', function () {
+it('auto-selects and remembers the default operational database', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($acme);
 
-    $default = create_operational_data_source($acme);
+    $default = create_operational_database($acme);
     $user = create_tenant_user();
-    grant_data_source_access($user, $default);
+    grant_operational_database_access($user, $default);
 
     $this->actingAs($user, 'tenant')
         ->get('http://acme.localhost'.$this->probeUri)
         ->assertOk()
-        ->assertJsonPath('validated_data_source', $default->id)
-        ->assertJsonPath('session_data_source', $default->id);
+        ->assertJsonPath('validated_operational_database', $default->id)
+        ->assertJsonPath('session_operational_database', $default->id);
 });
 
-it('honours an explicitly selected data source', function () {
+it('honours an explicitly selected operational database', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($acme);
 
-    create_operational_data_source($acme);
-    $germany = create_operational_data_source($acme, ['is_default' => false, 'name' => 'germany']);
+    create_operational_database($acme);
+    $germany = create_operational_database($acme, ['is_default' => false, 'name' => 'germany']);
 
     $user = create_tenant_user();
-    grant_data_source_access($user, $germany);
+    grant_operational_database_access($user, $germany);
 
     $this->actingAs($user, 'tenant')
-        ->withSession([EnsureDataSourceAccess::SESSION_KEY => $germany->id])
+        ->withSession([RequireOperationalDatabase::SESSION_KEY => $germany->id])
         ->get('http://acme.localhost'.$this->probeUri)
         ->assertOk()
-        ->assertJsonPath('validated_data_source', $germany->id)
-        ->assertJsonPath('session_data_source', $germany->id);
+        ->assertJsonPath('validated_operational_database', $germany->id)
+        ->assertJsonPath('session_operational_database', $germany->id);
 });
 
-it('rejects a data source belonging to another tenant', function () {
+it('rejects a operational database belonging to another tenant', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     $globex = create_tenant_with_domain('globex.localhost');
 
     create_tenant_primary_database($acme);
-    $globexDataSource = create_operational_data_source($globex);
+    $globexOperationalDatabase = create_operational_database($globex);
 
     $user = create_tenant_user();
-    grant_data_source_access($user, $globexDataSource);
+    grant_operational_database_access($user, $globexOperationalDatabase);
 
     $this->actingAs($user, 'tenant')
-        ->withSession([EnsureDataSourceAccess::SESSION_KEY => $globexDataSource->id])
+        ->withSession([RequireOperationalDatabase::SESSION_KEY => $globexOperationalDatabase->id])
         ->get('http://acme.localhost'.$this->probeUri)
         ->assertForbidden();
 });
 
-it('rejects a primary database selected as a data source', function () {
+it('rejects a primary database selected as a operational database', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     $primary = create_tenant_primary_database($acme);
 
     $user = create_tenant_user();
-    grant_data_source_access($user, $primary);
+    grant_operational_database_access($user, $primary);
 
     $this->actingAs($user, 'tenant')
-        ->withSession([EnsureDataSourceAccess::SESSION_KEY => $primary->id])
+        ->withSession([RequireOperationalDatabase::SESSION_KEY => $primary->id])
         ->get('http://acme.localhost'.$this->probeUri)
         ->assertForbidden();
 });
 
-it('rejects a data source that is not active', function () {
+it('rejects a operational database that is not active', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($acme);
 
-    $suspended = create_operational_data_source($acme, [
+    $suspended = create_operational_database($acme, [
         'name' => 'germany',
         'is_default' => false,
         'status' => DatabaseStatus::SUSPENDED,
     ]);
 
     $user = create_tenant_user();
-    grant_data_source_access($user, $suspended);
+    grant_operational_database_access($user, $suspended);
 
     $this->actingAs($user, 'tenant')
-        ->withSession([EnsureDataSourceAccess::SESSION_KEY => $suspended->id])
+        ->withSession([RequireOperationalDatabase::SESSION_KEY => $suspended->id])
         ->get('http://acme.localhost'.$this->probeUri)
         ->assertForbidden();
 });
@@ -106,7 +106,7 @@ it('rejects a data source that is not active', function () {
 it('rejects a user without an explicit access grant', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($acme);
-    create_operational_data_source($acme);
+    create_operational_database($acme);
 
     $user = create_tenant_user();
 
@@ -115,24 +115,24 @@ it('rejects a user without an explicit access grant', function () {
         ->assertForbidden();
 });
 
-it('allows a user granted access to the selected data source only', function () {
+it('allows a user granted access to the selected operational database only', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($acme);
 
-    $germany = create_operational_data_source($acme, ['name' => 'germany']);
-    $france = create_operational_data_source($acme, ['name' => 'france', 'is_default' => false]);
+    $germany = create_operational_database($acme, ['name' => 'germany']);
+    $france = create_operational_database($acme, ['name' => 'france', 'is_default' => false]);
 
     $user = create_tenant_user();
-    grant_data_source_access($user, $germany);
+    grant_operational_database_access($user, $germany);
 
     $this->actingAs($user, 'tenant')
-        ->withSession([EnsureDataSourceAccess::SESSION_KEY => $germany->id])
+        ->withSession([RequireOperationalDatabase::SESSION_KEY => $germany->id])
         ->get('http://acme.localhost'.$this->probeUri)
         ->assertOk()
-        ->assertJsonPath('validated_data_source', $germany->id);
+        ->assertJsonPath('validated_operational_database', $germany->id);
 
     $this->actingAs($user, 'tenant')
-        ->withSession([EnsureDataSourceAccess::SESSION_KEY => $france->id])
+        ->withSession([RequireOperationalDatabase::SESSION_KEY => $france->id])
         ->get('http://acme.localhost'.$this->probeUri)
         ->assertForbidden();
 });
@@ -146,9 +146,9 @@ it('rejects requests once the tenant exceeds its plan size cap', function () {
     $acme = create_tenant_with_domain('acme.localhost', ['plan' => $plan->id]);
     create_tenant_primary_database($acme);
 
-    $dataSource = create_operational_data_source($acme, ['size_bytes' => 2 * 1_048_576]);
+    $operationalDatabase = create_operational_database($acme, ['size_bytes' => 2 * 1_048_576]);
     $user = create_tenant_user();
-    grant_data_source_access($user, $dataSource);
+    grant_operational_database_access($user, $operationalDatabase);
 
     $this->actingAs($user, 'tenant')
         ->get('http://acme.localhost'.$this->probeUri)
@@ -159,16 +159,16 @@ it('fails closed when the tenant has no plan', function () {
     $acme = create_tenant_with_domain('acme.localhost', ['plan' => null]);
     create_tenant_primary_database($acme);
 
-    $dataSource = create_operational_data_source($acme);
+    $operationalDatabase = create_operational_database($acme);
     $user = create_tenant_user();
-    grant_data_source_access($user, $dataSource);
+    grant_operational_database_access($user, $operationalDatabase);
 
     $this->actingAs($user, 'tenant')
         ->get('http://acme.localhost'.$this->probeUri)
         ->assertStatus(500);
 });
 
-it('serves requests without a data source when the tenant has none', function () {
+it('serves requests without a operational database when the tenant has none', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($acme);
 
@@ -177,22 +177,22 @@ it('serves requests without a data source when the tenant has none', function ()
     $this->actingAs($user, 'tenant')
         ->get('http://acme.localhost'.$this->probeUri)
         ->assertOk()
-        ->assertJsonPath('validated_data_source', null)
-        ->assertJsonPath('session_data_source', null);
+        ->assertJsonPath('validated_operational_database', null)
+        ->assertJsonPath('session_operational_database', null);
 });
 
-it('forgets a stale data source identifier instead of trusting it', function () {
+it('forgets a stale operational database identifier instead of trusting it', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($acme);
 
-    $default = create_operational_data_source($acme);
+    $default = create_operational_database($acme);
     $user = create_tenant_user();
-    grant_data_source_access($user, $default);
+    grant_operational_database_access($user, $default);
 
     $stale = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
 
     $this->actingAs($user, 'tenant')
-        ->withSession([EnsureDataSourceAccess::SESSION_KEY => $stale])
+        ->withSession([RequireOperationalDatabase::SESSION_KEY => $stale])
         ->get('http://acme.localhost'.$this->probeUri)
         ->assertForbidden();
 
@@ -201,6 +201,6 @@ it('forgets a stale data source identifier instead of trusting it', function () 
     $this->actingAs($user, 'tenant')
         ->get('http://acme.localhost'.$this->probeUri)
         ->assertOk()
-        ->assertJsonPath('validated_data_source', $default->id)
-        ->assertJsonPath('session_data_source', $default->id);
+        ->assertJsonPath('validated_operational_database', $default->id)
+        ->assertJsonPath('session_operational_database', $default->id);
 });

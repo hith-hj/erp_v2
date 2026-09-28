@@ -9,16 +9,16 @@ use App\Enums\DatabaseType;
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
 use App\Models\Primary\User;
-use App\Services\Auth\TenantDataSourceAccess;
+use App\Services\Auth\PlanLimitHttpGuard;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Validate the selected operational data-source before any connection is made
+ * Validate the selected operational database before any connection is made
  * (Step 7.5 / Spec §12, §16).
  *
- * The data-source identifier lives in the session as a safe ULID only — never
+ * The operational database identifier lives in the session as a safe ULID only — never
  * credentials. Every request re-validates, in this order:
  *
  *  1. tenant ownership + `type = operational` + `status = active`
@@ -26,26 +26,26 @@ use Symfony\Component\HttpFoundation\Response;
  *  2. re-checked plan limits,
  *  3. the authenticated tenant user's `user_database_access` grant.
  *
- * Any failure is fail-closed. When no data-source has been selected yet the
+ * Any failure is fail-closed. When no operational database has been selected yet the
  * tenant's default operational database is used (provisioning always creates
  * one) and remembered in the session.
  */
-final class EnsureDataSourceAccess
+final class RequireOperationalDatabase
 {
     /**
-     * Session key holding the selected data-source ULID (safe identifier only).
+     * Session key holding the selected operational database ULID (safe identifier only).
      */
-    public const SESSION_KEY = 'ds_ulid';
+    public const SESSION_KEY = 'operational_database_ulid';
 
     /**
-     * Request attribute holding the validated data-source for later middleware.
+     * Request attribute holding the validated operational database for later middleware.
      */
-    public const DATA_SOURCE_ATTRIBUTE = 'tenancy.data_source';
+    public const OPERATIONAL_DATABASE_ATTRIBUTE = 'tenancy.operational_database';
 
-    public function __construct(private TenantDataSourceAccess $access) {}
+    public function __construct(private PlanLimitHttpGuard $access) {}
 
     /**
-     * Resolve the data-source for the given safe identifier.
+     * Resolve the operational database for the given safe identifier.
      *
      * `null` resolves the tenant's default operational database. The lookup is
      * always tenant-scoped: an identifier belonging to another tenant simply
@@ -76,37 +76,37 @@ final class EnsureDataSourceAccess
 
         $selectedUlid = $this->selectedUlid($request);
 
-        $dataSource = $this->resolveFor($tenant, $selectedUlid);
+        $operationalDatabase = $this->resolveFor($tenant, $selectedUlid);
 
-        if ($dataSource === null) {
+        if ($operationalDatabase === null) {
             if ($selectedUlid !== null) {
                 // Stale or forged identifier: drop it and refuse the request.
                 $this->forgetSelection($request);
 
-                abort(403, 'The selected data source is not available for this tenant.');
+                abort(403, 'The selected operational database is not available for this tenant.');
             }
 
             // Nothing selected yet: requests that do not touch operational
-            // data are still served. InitializeOperationalDatabase performs
-            // the default-data-source initialisation.
+            // data are still served. ConnectOperationalDatabase performs
+            // the default-operational database initialisation.
             return $next($request);
         }
 
-        if (! $this->userCanAccess($request, $dataSource)) {
+        if (! $this->userCanAccess($request, $operationalDatabase)) {
             $this->forgetSelection($request);
 
-            abort(403, 'You do not have access to the selected data source.');
+            abort(403, 'You do not have access to the selected operational database.');
         }
 
         $this->access->assertWithinPlanLimits($tenant);
 
-        $request->attributes->set(self::DATA_SOURCE_ATTRIBUTE, $dataSource);
+        $request->attributes->set(self::OPERATIONAL_DATABASE_ATTRIBUTE, $operationalDatabase);
 
         if ($selectedUlid === null) {
             // Remember the auto-selected default so subsequent requests are
             // stable (Spec §7: a tenant always interacts with the default
             // operational database until another one is selected).
-            $this->rememberSelection($request, (string) $dataSource->id);
+            $this->rememberSelection($request, (string) $operationalDatabase->id);
         }
 
         return $next($request);
@@ -137,10 +137,10 @@ final class EnsureDataSourceAccess
         }
     }
 
-    private function userCanAccess(Request $request, TenantDatabase $dataSource): bool
+    private function userCanAccess(Request $request, TenantDatabase $operationalDatabase): bool
     {
         $user = $request->user('tenant');
 
-        return $user instanceof User && $user->canAccessDatabase($dataSource);
+        return $user instanceof User && $user->canAccessDatabase($operationalDatabase);
     }
 }

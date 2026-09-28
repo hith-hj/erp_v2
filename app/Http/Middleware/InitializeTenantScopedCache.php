@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Runs after IdentifyTenant (so a tenant is known) and before tenant auth, so
  * every authenticated action already operates inside the tenant's own cache
- * namespace. Registered a second time *after* InitializeOperationalDatabase on
+ * namespace. Registered a second time *after* ConnectOperationalDatabase on
  * operational routes, where it re-scopes the same store to include the data
  * source (Spec §36 "all three re-scope to include ds").
  */

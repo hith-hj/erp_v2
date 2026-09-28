@@ -5,7 +5,7 @@
 @section('content')
     <h1 class="mb-1 text-xl font-semibold">New material</h1>
     <p class="mb-6 text-sm text-slate-500">
-        Created in <span class="font-mono">{{ $dataSource?->name ?? 'no data source' }}</span>.
+        Created in <span class="font-mono">{{ $operationalDatabase?->name ?? 'no operational database' }}</span>.
     </p>
 
     <form method="POST" action="{{ route('tenant.materials.store') }}" class="max-w-lg rounded-lg bg-white p-6 shadow">

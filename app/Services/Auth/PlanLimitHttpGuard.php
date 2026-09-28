@@ -16,7 +16,7 @@ use App\Services\Database\PlanLimitGuard;
  * exceptions themselves, and so the same domain rules yield the same status
  * code everywhere.
  */
-final class TenantDataSourceAccess
+final class PlanLimitHttpGuard
 {
     public function __construct(private PlanLimitGuard $limits) {}
 

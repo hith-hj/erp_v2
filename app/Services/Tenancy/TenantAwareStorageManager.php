@@ -8,7 +8,7 @@ use Illuminate\Config\Repository as Config;
 use Illuminate\Filesystem\FilesystemManager;
 
 /**
- * Tenant/data-source scoped storage roots (Step 12.5 / Spec §36).
+ * Tenant/operational database scoped storage roots (Step 12.5 / Spec §36).
  *
  * The `local` (private) and `public` disks are re-rooted per tenancy scope:
  *
@@ -16,7 +16,7 @@ use Illuminate\Filesystem\FilesystemManager;
  *   tenant set         → storage/app/tenants/{tenantUlid}/{private,public}
  *   tenant + ds set    → …/tenants/{tenantUlid}/databases/{dsUlid}/{private,public}
  *
- * Every path segment comes from TenantContext / DataSourceContext ULIDs — never
+ * Every path segment comes from TenantContext / OperationalDatabaseContext ULIDs — never
  * from request input (Spec §27, §36).
  *
  * Restoration reads the canonical roots from config
@@ -41,13 +41,13 @@ final class TenantAwareStorageManager
         private Config $config,
         private FilesystemManager $filesystem,
         private TenantContext $tenantContext,
-        private DataSourceContext $dataSourceContext,
+        private OperationalDatabaseContext $operationalDatabaseContext,
     ) {}
 
     /**
      * Re-root the scoped disks for the current tenancy scope.
      *
-     * Idempotent: calling it again after the data source changed appends
+     * Idempotent: calling it again after the operational database changed appends
      * `databases/{dsUlid}/` to the roots (Steps 12.6, 12.7).
      */
     public function apply(): void
@@ -62,11 +62,11 @@ final class TenantAwareStorageManager
 
         $segments = [(string) $tenant->id];
 
-        $dataSource = $this->dataSourceContext->dataSource();
+        $operationalDatabase = $this->operationalDatabaseContext->operationalDatabase();
 
-        if ($dataSource !== null) {
+        if ($operationalDatabase !== null) {
             $segments[] = 'databases';
-            $segments[] = (string) $dataSource->id;
+            $segments[] = (string) $operationalDatabase->id;
         }
 
         $root = tenants_storage_path(...$segments);

@@ -148,8 +148,8 @@ it('registers every named route of both contexts', function () {
         'tenant.dashboard',
         'tenant.profile',
         'tenant.settings',
-        'tenant.databases.index',
-        'tenant.databases.select',
+        'tenant.operational-databases.index',
+        'tenant.operational-databases.select',
         'tenant.materials.index',
         'tenant.materials.create',
         'tenant.materials.store',
@@ -177,30 +177,30 @@ it('loads tenant routes through the canonical tenant middleware chain', function
     expect($middleware)->toContain('auth:tenant');
 });
 
-it('scopes operational routes to the data source and re-scopes all three managers', function () {
+it('scopes operational routes to the operational database and re-scopes all three managers', function () {
     $middleware = Route::getRoutes()->getByName('tenant.materials.index')->gatherMiddleware();
 
-    foreach (['tenant-data-source', 'tenant-operational-database', 'scoped-cache', 'scoped-queue', 'scoped-storage'] as $alias) {
+    foreach (['require-operational-database', 'open-operational-database', 'scoped-cache', 'scoped-queue', 'scoped-storage'] as $alias) {
         expect($middleware)->toContain($alias);
     }
 
     $authPosition = array_search('auth:tenant', $middleware, true);
-    $dataSourcePosition = array_search('tenant-data-source', $middleware, true);
+    $operationalDatabasePosition = array_search('require-operational-database', $middleware, true);
 
     // Tenant ownership/access checks only ever run for an authenticated user.
     expect($authPosition)->toBeInt()
-        ->and($dataSourcePosition)->toBeInt()
-        ->and($authPosition)->toBeLessThan($dataSourcePosition);
+        ->and($operationalDatabasePosition)->toBeInt()
+        ->and($authPosition)->toBeLessThan($operationalDatabasePosition);
 });
 
-it('keeps the data source selector outside the data-source middleware', function () {
-    // A user whose selected data source just became unavailable must still be
+it('keeps the operational database selector outside the operational database middleware', function () {
+    // A user whose selected operational database just became unavailable must still be
     // able to reach the selector in order to switch away from it (Spec §16).
-    foreach (['tenant.databases.index', 'tenant.databases.select'] as $name) {
+    foreach (['tenant.operational-databases.index', 'tenant.operational-databases.select'] as $name) {
         $middleware = Route::getRoutes()->getByName($name)->gatherMiddleware();
 
         expect($middleware)->toContain('auth:tenant')
-            ->and($middleware)->not->toContain('tenant-data-source');
+            ->and($middleware)->not->toContain('require-operational-database');
     }
 });
 
@@ -213,7 +213,7 @@ it('scopes central routes to the central context only', function () {
         ->toContain('auth:central')
         ->toContain('scoped-cache')
         ->not->toContain('tenant-identify')
-        ->not->toContain('tenant-data-source');
+        ->not->toContain('require-operational-database');
 });
 
 it('keeps the login screens reachable without authentication', function () {

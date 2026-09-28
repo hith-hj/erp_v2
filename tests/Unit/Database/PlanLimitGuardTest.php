@@ -130,7 +130,7 @@ it('accounts for the projected size of the database being created', function () 
 
 it('re-checks only the size limit at runtime, not the count limit', function () {
     // A tenant sitting exactly at its count cap is legitimate; rejecting it
-    // here would lock the tenant out of the data sources it already owns.
+    // here would lock the tenant out of the operational databases it already owns.
     $tenant = tenant_with_plan(1, 1000);
     active_operational($tenant, 5);
 

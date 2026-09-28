@@ -5,7 +5,7 @@
 @section('content')
     <h1 class="mb-1 text-xl font-semibold">{{ $material->name }}</h1>
     <p class="mb-6 text-sm text-slate-500">
-        In <span class="font-mono">{{ $dataSource?->name ?? 'no data source' }}</span>
+        In <span class="font-mono">{{ $operationalDatabase?->name ?? 'no operational database' }}</span>
         · created {{ $material->created_at?->toDateTimeString() }}
     </p>
 

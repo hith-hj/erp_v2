@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 /*
 |--------------------------------------------------------------------------
-| Phase 7 — InitializeOperationalDatabase (Step 7.6)
+| Phase 7 — ConnectOperationalDatabase (Step 7.6)
 |--------------------------------------------------------------------------
 */
 
 use App\Enums\DatabaseStatus;
-use App\Http\Middleware\EnsureDataSourceAccess;
+use App\Http\Middleware\ConnectOperationalDatabase;
 use App\Http\Middleware\IdentifyTenant;
-use App\Http\Middleware\InitializeOperationalDatabase;
+use App\Http\Middleware\RequireOperationalDatabase;
 use App\Models\Operational\Material;
 use App\Services\Database\TenantConnectionManager;
 use Illuminate\Http\Request;
@@ -24,41 +24,41 @@ beforeEach(function () {
         'tenant-host',
         'tenant-identify',
         'tenant-primary-database',
-        'tenant-data-source',
-        'tenant-operational-database',
+        'require-operational-database',
+        'open-operational-database',
     ]);
 });
 
-it('initialises the operational connection for the selected data source', function () {
+it('initialises the operational connection for the selected operational database', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($acme);
 
-    $dataSource = create_operational_data_source($acme);
+    $operationalDatabase = create_operational_database($acme);
     $user = create_tenant_user();
-    grant_data_source_access($user, $dataSource);
+    grant_operational_database_access($user, $operationalDatabase);
 
     $this->actingAs($user, 'tenant')
         ->get('http://acme.localhost'.$this->probeUri)
         ->assertOk()
-        ->assertJsonPath('data_source', $dataSource->id)
-        ->assertJsonPath('operational_database', $dataSource->path);
+        ->assertJsonPath('resolved_operational_database', $operationalDatabase->id)
+        ->assertJsonPath('operational_database', $operationalDatabase->path);
 });
 
-it('makes operational models usable on the selected data source', function () {
+it('makes operational models usable on the selected operational database', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($acme);
 
-    $dataSource = create_operational_data_source($acme);
+    $operationalDatabase = create_operational_database($acme);
     $user = create_tenant_user();
-    grant_data_source_access($user, $dataSource);
+    grant_operational_database_access($user, $operationalDatabase);
 
     Route::middleware([
         'web',
         'tenant-host',
         'tenant-identify',
         'tenant-primary-database',
-        'tenant-data-source',
-        'tenant-operational-database',
+        'require-operational-database',
+        'open-operational-database',
     ])->get('/_materials', fn () => response()->json([
         'count' => Material::query()->count(),
         'table' => (new Material)->getTable(),
@@ -77,21 +77,21 @@ it('keeps operational data isolated between tenants', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     $globex = create_tenant_with_domain('globex.localhost');
 
-    // Each tenant's primary database, operational data source, user, and
+    // Each tenant's primary database, operational database, user, and
     // access grant is created while the `primary` connection points at that
     // tenant's own database.
     create_tenant_primary_database($acme);
-    $acmeDataSource = create_operational_data_source($acme);
+    $acmeOperationalDatabase = create_operational_database($acme);
     $acmeUser = create_tenant_user('admin@acme.test');
-    grant_data_source_access($acmeUser, $acmeDataSource);
+    grant_operational_database_access($acmeUser, $acmeOperationalDatabase);
 
     create_tenant_primary_database($globex);
-    $globexDataSource = create_operational_data_source($globex);
+    $globexOperationalDatabase = create_operational_database($globex);
     $globexUser = create_tenant_user('admin@globex.test');
-    grant_data_source_access($globexUser, $globexDataSource);
+    grant_operational_database_access($globexUser, $globexOperationalDatabase);
 
     // Write a row into ACME's operational database only.
-    app(TenantConnectionManager::class)->initialize($acmeDataSource);
+    app(TenantConnectionManager::class)->initialize($acmeOperationalDatabase);
     Material::create(['name' => 'ACME Steel Plate']);
 
     Route::middleware([
@@ -99,8 +99,8 @@ it('keeps operational data isolated between tenants', function () {
         'tenant-host',
         'tenant-identify',
         'tenant-primary-database',
-        'tenant-data-source',
-        'tenant-operational-database',
+        'require-operational-database',
+        'open-operational-database',
     ])->get('/_materials', fn () => response()->json([
         'names' => Material::query()->pluck('name')->all(),
     ]));
@@ -111,7 +111,7 @@ it('keeps operational data isolated between tenants', function () {
         ->assertJsonPath('names', ['ACME Steel Plate']);
 
     // A Globex visitor arrives with a fresh session (their own host cookie):
-    // the ACME data-source selection must not carry over.
+    // the ACME operational database selection must not carry over.
     $this->flushSession();
 
     $this->actingAs($globexUser, 'tenant')
@@ -120,7 +120,7 @@ it('keeps operational data isolated between tenants', function () {
         ->assertJsonPath('names', []);
 });
 
-it('passes through when the tenant has no data source at all', function () {
+it('passes through when the tenant has no operational database at all', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($acme);
 
@@ -129,18 +129,18 @@ it('passes through when the tenant has no data source at all', function () {
     $this->actingAs($user, 'tenant')
         ->get('http://acme.localhost'.$this->probeUri)
         ->assertOk()
-        ->assertJsonPath('data_source', null);
+        ->assertJsonPath('resolved_operational_database', null);
 });
 
-it('fails closed when the validated data source cannot be initialised', function () {
+it('fails closed when the validated operational database cannot be initialised', function () {
     $acme = create_tenant_with_domain('acme.localhost');
-    $dataSource = create_operational_data_source($acme, ['status' => DatabaseStatus::SUSPENDED]);
+    $operationalDatabase = create_operational_database($acme, ['status' => DatabaseStatus::SUSPENDED]);
 
     $request = Request::create('http://acme.localhost/_tenancy-probe');
     $request->attributes->set(IdentifyTenant::TENANT_ATTRIBUTE, $acme);
-    $request->attributes->set(EnsureDataSourceAccess::DATA_SOURCE_ATTRIBUTE, $dataSource);
+    $request->attributes->set(RequireOperationalDatabase::OPERATIONAL_DATABASE_ATTRIBUTE, $operationalDatabase);
 
-    $middleware = app(InitializeOperationalDatabase::class);
+    $middleware = app(ConnectOperationalDatabase::class);
 
     expect(fn () => $middleware->handle($request, fn () => response('ok')))
         ->toThrow(HttpException::class);

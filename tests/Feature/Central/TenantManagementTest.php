@@ -79,7 +79,7 @@ it('shows a tenant with its domains, databases and plan usage', function () {
 
     $tenant = create_tenant_with_domain('acme.localhost', ['name' => 'ACME GmbH', 'plan' => $plan->id]);
     create_tenant_primary_database($tenant);
-    create_operational_data_source($tenant, ['size_bytes' => 2 * 1_048_576]);
+    create_operational_database($tenant, ['size_bytes' => 2 * 1_048_576]);
 
     $this->actingAs($this->admin, 'central')
         ->get($this->baseUrl.'/tenants/'.$tenant->id)
@@ -142,7 +142,7 @@ it('reports provisioning failures instead of a 500', function () {
 it('lists a tenant database registry through the central UI', function () {
     $tenant = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($tenant);
-    create_operational_data_source($tenant, ['name' => 'germany']);
+    create_operational_database($tenant, ['name' => 'germany']);
 
     $this->actingAs($this->admin, 'central')
         ->get($this->baseUrl.'/tenants/'.$tenant->id.'/databases')
@@ -205,7 +205,7 @@ it('refuses to add a database beyond the plan cap', function () {
 
     $tenant = create_tenant_with_domain('acme.localhost', ['plan' => $plan->id]);
     create_tenant_primary_database($tenant);
-    create_operational_data_source($tenant, ['name' => 'germany']);
+    create_operational_database($tenant, ['name' => 'germany']);
 
     $before = $tenant->databases()->count();
 

@@ -51,32 +51,32 @@ it('TenantContext replaces tenant on second setTenant', function () {
     expect($context->tenant()->id)->toBe($tenant2->id);
 });
 
-it('DataSourceContext starts empty', function () {
-    $context = app(App\Services\Tenancy\DataSourceContext::class);
+it('OperationalDatabaseContext starts empty', function () {
+    $context = app(App\Services\Tenancy\OperationalDatabaseContext::class);
 
-    expect($context->dataSource())->toBeNull();
-    expect($context->hasDataSource())->toBeFalse();
+    expect($context->operationalDatabase())->toBeNull();
+    expect($context->hasOperationalDatabase())->toBeFalse();
 });
 
-it('DataSourceContext stores and returns a data source', function () {
+it('OperationalDatabaseContext stores and returns a operational database', function () {
     $db = App\Models\Central\TenantDatabase::factory()->create();
 
-    $context = app(App\Services\Tenancy\DataSourceContext::class);
-    $context->setDataSource($db);
+    $context = app(App\Services\Tenancy\OperationalDatabaseContext::class);
+    $context->setOperationalDatabase($db);
 
-    expect($context->dataSource()->id)->toBe($db->id);
-    expect($context->hasDataSource())->toBeTrue();
+    expect($context->operationalDatabase()->id)->toBe($db->id);
+    expect($context->hasOperationalDatabase())->toBeTrue();
 });
 
-it('DataSourceContext clear removes the data source', function () {
+it('OperationalDatabaseContext clear removes the operational database', function () {
     $db = App\Models\Central\TenantDatabase::factory()->create();
 
-    $context = app(App\Services\Tenancy\DataSourceContext::class);
-    $context->setDataSource($db);
+    $context = app(App\Services\Tenancy\OperationalDatabaseContext::class);
+    $context->setOperationalDatabase($db);
     $context->clear();
 
-    expect($context->dataSource())->toBeNull();
-    expect($context->hasDataSource())->toBeFalse();
+    expect($context->operationalDatabase())->toBeNull();
+    expect($context->hasOperationalDatabase())->toBeFalse();
 });
 
 it('tenant() helper returns null when context empty', function () {
@@ -94,26 +94,26 @@ it('tenant() helper returns current tenant from context', function () {
     expect(tenant()->id)->toBe($tenant->id);
 });
 
-it('dataSource() helper returns null when context empty', function () {
-    expect(dataSource())->toBeNull();
+it('operationalDatabase() helper returns null when context empty', function () {
+    expect(operationalDatabase())->toBeNull();
 });
 
-it('dataSource() helper returns current data source from context', function () {
+it('operationalDatabase() helper returns current operational database from context', function () {
     $db = App\Models\Central\TenantDatabase::factory()->create();
 
-    app(App\Services\Tenancy\DataSourceContext::class)->setDataSource($db);
+    app(App\Services\Tenancy\OperationalDatabaseContext::class)->setOperationalDatabase($db);
 
-    expect(dataSource())->not->toBeNull();
-    expect(dataSource()->id)->toBe($db->id);
+    expect(operationalDatabase())->not->toBeNull();
+    expect(operationalDatabase()->id)->toBe($db->id);
 });
 
 it('registers the context services as request-scoped singletons', function () {
     expect(app(App\Services\Tenancy\TenantContext::class))
         ->toBeInstanceOf(App\Services\Tenancy\TenantContext::class)
         ->toBe(app(App\Services\Tenancy\TenantContext::class))
-        ->not->toBe(app(App\Services\Tenancy\DataSourceContext::class));
+        ->not->toBe(app(App\Services\Tenancy\OperationalDatabaseContext::class));
 
-    expect(app(App\Services\Tenancy\DataSourceContext::class))
-        ->toBeInstanceOf(App\Services\Tenancy\DataSourceContext::class)
-        ->toBe(app(App\Services\Tenancy\DataSourceContext::class));
+    expect(app(App\Services\Tenancy\OperationalDatabaseContext::class))
+        ->toBeInstanceOf(App\Services\Tenancy\OperationalDatabaseContext::class)
+        ->toBe(app(App\Services\Tenancy\OperationalDatabaseContext::class));
 });

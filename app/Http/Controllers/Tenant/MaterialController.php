@@ -14,19 +14,19 @@ use Illuminate\View\View;
 /**
  * Operational material CRUD (Step 11.4 / Spec §25).
  *
- * Every route runs behind `tenant-data-source` + `tenant-operational-database`,
- * so the `operational` connection already points at the data source this user
+ * Every route runs behind `require-operational-database` + `open-operational-database`,
+ * so the `operational` connection already points at the operational database this user
  * selected — materials are therefore always read from, and written to, the
  * right database.
  *
  * Rows are looked up explicitly (`findOrFail`) instead of using route-model
  * binding: `SubstituteBindings` runs as part of the `web` group *before* the
- * data-source middleware would have configured the connection, so an implicit
+ * operational database middleware would have configured the connection, so an implicit
  * binding would query the unconfigured placeholder connection.
  *
  * When a tenant has no operational database at all those middleware pass the
  * request through (they must, so non-operational screens keep working), so
- * every action re-asserts that a data source is actually active before it
+ * every action re-asserts that a operational database is actually active before it
  * touches the connection: fail closed rather than query the `''` placeholder.
  */
 final class MaterialController extends Controller
@@ -35,20 +35,20 @@ final class MaterialController extends Controller
     {
         return view('tenant.materials.index', [
             'materials' => Material::query()->orderBy('name')->paginate(15),
-            'dataSource' => $this->requireDataSource(),
+            'operationalDatabase' => $this->requireOperationalDatabase(),
         ]);
     }
 
     public function create(): View
     {
         return view('tenant.materials.create', [
-            'dataSource' => $this->requireDataSource(),
+            'operationalDatabase' => $this->requireOperationalDatabase(),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $this->requireDataSource();
+        $this->requireOperationalDatabase();
 
         $validated = $this->validated($request);
 
@@ -67,17 +67,17 @@ final class MaterialController extends Controller
 
     public function show(string $material): View
     {
-        $dataSource = $this->requireDataSource();
+        $operationalDatabase = $this->requireOperationalDatabase();
 
         return view('tenant.materials.show', [
             'material' => $this->findOrFail($material),
-            'dataSource' => $dataSource,
+            'operationalDatabase' => $operationalDatabase,
         ]);
     }
 
     public function update(Request $request, string $material): RedirectResponse
     {
-        $this->requireDataSource();
+        $this->requireOperationalDatabase();
 
         $model = $this->findOrFail($material);
 
@@ -90,7 +90,7 @@ final class MaterialController extends Controller
 
     public function destroy(string $material): RedirectResponse
     {
-        $this->requireDataSource();
+        $this->requireOperationalDatabase();
 
         $this->findOrFail($material)->delete();
 
@@ -100,17 +100,17 @@ final class MaterialController extends Controller
     }
 
     /**
-     * The active operational data source, or a fail-closed 409.
+     * The active operational database, or a fail-closed 409.
      */
-    private function requireDataSource(): TenantDatabase
+    private function requireOperationalDatabase(): TenantDatabase
     {
-        $dataSource = dataSource();
+        $operationalDatabase = operationalDatabase();
 
-        if (! $dataSource instanceof TenantDatabase) {
-            abort(409, 'No operational data source is selected for this session.');
+        if (! $operationalDatabase instanceof TenantDatabase) {
+            abort(409, 'No operational database is selected for this session.');
         }
 
-        return $dataSource;
+        return $operationalDatabase;
     }
 
     /**

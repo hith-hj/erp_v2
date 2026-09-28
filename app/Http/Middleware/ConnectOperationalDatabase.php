@@ -7,19 +7,19 @@ namespace App\Http\Middleware;
 use App\Exceptions\TenantException;
 use App\Models\Central\TenantDatabase;
 use App\Services\Database\TenantConnectionManager;
-use App\Services\Tenancy\DataSourceContext;
+use App\Services\Tenancy\OperationalDatabaseContext;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Initialise the dynamic `operational` connection and publish the selected
- * data-source into DataSourceContext (Step 7.6).
+ * operational database into OperationalDatabaseContext (Step 7.6).
  *
- * Must run *after* EnsureDataSourceAccess: ownership, status, plan and user
+ * Must run *after* RequireOperationalDatabase: ownership, status, plan and user
  * access have already been verified at this point.
  */
-final class InitializeOperationalDatabase
+final class ConnectOperationalDatabase
 {
     public function __construct(
         private TenantConnectionManager $connections,
@@ -27,10 +27,10 @@ final class InitializeOperationalDatabase
 
     public function handle(Request $request, Closure $next): Response
     {
-        $dataSource = $request->attributes->get(EnsureDataSourceAccess::DATA_SOURCE_ATTRIBUTE);
+        $operationalDatabase = $request->attributes->get(RequireOperationalDatabase::OPERATIONAL_DATABASE_ATTRIBUTE);
 
-        if (! $dataSource instanceof TenantDatabase) {
-            // The tenant has no operational data-source available. Requests
+        if (! $operationalDatabase instanceof TenantDatabase) {
+            // The tenant has no operational database available. Requests
             // that only touch primary/central data (dashboard, database list,
             // profile) still work; the `operational` connection keeps its
             // placeholder configuration.
@@ -38,12 +38,12 @@ final class InitializeOperationalDatabase
         }
 
         try {
-            $this->connections->initialize($dataSource);
+            $this->connections->initialize($operationalDatabase);
         } catch (TenantException) {
-            abort(503, 'The selected data source is unavailable.');
+            abort(503, 'The selected operational database is unavailable.');
         }
 
-        app(DataSourceContext::class)->setDataSource($dataSource);
+        app(OperationalDatabaseContext::class)->setOperationalDatabase($operationalDatabase);
 
         return $next($request);
     }

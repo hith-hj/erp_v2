@@ -7,28 +7,28 @@ namespace App\Http\Controllers\Tenant;
 use App\Enums\DatabaseStatus;
 use App\Enums\DatabaseType;
 use App\Http\Controllers\Controller;
-use App\Http\Middleware\EnsureDataSourceAccess;
+use App\Http\Middleware\RequireOperationalDatabase;
 use App\Models\Central\TenantDatabase;
 use App\Models\Primary\User as PrimaryUser;
-use App\Services\Auth\TenantDataSourceAccess;
+use App\Services\Auth\PlanLimitHttpGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * Operational data-source listing and selection (Step 10.1 / Spec §16).
+ * Operational operational database listing and selection (Step 10.1 / Spec §16).
  *
- * The selected data source is stored in the session as a **safe ULID only**;
+ * The selected operational database is stored in the session as a **safe ULID only**;
  * credentials never touch the session. Every later request re-validates the
- * identifier through {@see EnsureDataSourceAccess} before any connection is
+ * identifier through {@see RequireOperationalDatabase} before any connection is
  * made, so a tampered session value can never reach a database.
  */
-final class DataSourceController extends Controller
+final class OperationalDatabaseController extends Controller
 {
-    public function __construct(private TenantDataSourceAccess $access) {}
+    public function __construct(private PlanLimitHttpGuard $access) {}
 
     /**
-     * List the operational data sources this tenant user is allowed to select.
+     * List the operational databases this tenant user is allowed to select.
      *
      * Only *explicitly granted* (`user_database_access`) active operational
      * databases are listed: the screen is a selector, not a discovery tool for
@@ -41,7 +41,7 @@ final class DataSourceController extends Controller
 
         $granted = $user->databases()->pluck('tenant_database_id')->all();
 
-        $dataSources = $tenant->databases()
+        $operationalDatabases = $tenant->databases()
             ->where('type', DatabaseType::OPERATIONAL)
             ->where('status', DatabaseStatus::ACTIVE)
             ->whereIn('id', $granted)
@@ -49,15 +49,15 @@ final class DataSourceController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view('tenant.databases.index', [
+        return view('tenant.operational-databases.index', [
             'tenant' => $tenant,
-            'dataSources' => $dataSources,
+            'operationalDatabases' => $operationalDatabases,
             'selectedId' => $this->selectedUlid($request),
         ]);
     }
 
     /**
-     * Select an operational data source for the current session (Spec §16).
+     * Select an operational database for the current session (Spec §16).
      *
      * Order of checks — all of them fail closed:
      *  1. the caller is an authenticated tenant user,
@@ -76,9 +76,9 @@ final class DataSourceController extends Controller
         $tenant = tenant();
         $user = $this->user($request);
 
-        $dataSource = EnsureDataSourceAccess::resolveFor($tenant, $validated['database']);
+        $operationalDatabase = RequireOperationalDatabase::resolveFor($tenant, $validated['database']);
 
-        if (! $dataSource instanceof TenantDatabase) {
+        if (! $operationalDatabase instanceof TenantDatabase) {
             // Unknown, foreign, non-operational, inactive — all indistinguishable
             // to the caller, so nothing about other tenants leaks.
             abort(404);
@@ -86,16 +86,16 @@ final class DataSourceController extends Controller
 
         $this->access->assertWithinPlanLimits($tenant);
 
-        if (! $user->canAccessDatabase($dataSource)) {
-            abort(403, 'You do not have access to the selected data source.');
+        if (! $user->canAccessDatabase($operationalDatabase)) {
+            abort(403, 'You do not have access to the selected operational database.');
         }
 
         // Safe identifier only (Spec §16, §27).
-        $request->session()->put(EnsureDataSourceAccess::SESSION_KEY, (string) $dataSource->id);
+        $request->session()->put(RequireOperationalDatabase::SESSION_KEY, (string) $operationalDatabase->id);
 
         return redirect()
-            ->route('tenant.databases.index')
-            ->with('status', 'Data source "'.$dataSource->name.'" selected.');
+            ->route('tenant.operational-databases.index')
+            ->with('status', 'Data source "'.$operationalDatabase->name.'" selected.');
     }
 
     /**
@@ -121,7 +121,7 @@ final class DataSourceController extends Controller
             return null;
         }
 
-        $ulid = $request->session()->get(EnsureDataSourceAccess::SESSION_KEY);
+        $ulid = $request->session()->get(RequireOperationalDatabase::SESSION_KEY);
 
         return is_string($ulid) && $ulid !== '' ? $ulid : null;
     }

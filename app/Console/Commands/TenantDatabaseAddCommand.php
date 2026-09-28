@@ -12,7 +12,7 @@ use App\Models\Central\Tenant;
 use Illuminate\Console\Command;
 
 /**
- * Add an operational data source to a tenant from the command line.
+ * Add an operational database to a tenant from the command line.
  *
  * Delegates to the same {@see AddOperationalDatabase} the central UI uses, so
  * both paths share one plan-limit gate: the cap is checked *before* anything
@@ -78,7 +78,7 @@ final class TenantDatabaseAddCommand extends Command
             return self::FAILURE;
         }
 
-        $this->info('Created data source ['.$database->id.'] '.$database->name.' ('.$database->driver->value.') — status: '.$database->status->value);
+        $this->info('Created operational database ['.$database->id.'] '.$database->name.' ('.$database->driver->value.') — status: '.$database->status->value);
 
         if ($database->path !== null) {
             $this->line('Path: '.$database->path);

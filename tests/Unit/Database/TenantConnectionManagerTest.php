@@ -25,11 +25,11 @@ use Illuminate\Support\Str;
 uses(Tests\TestCase::class);
 
 /**
- * Create an active operational SQLite data source backed by a real file.
+ * Create an active operational SQLite operational database backed by a real file.
  *
  * The path is built from ULIDs only, exactly like the production file manager.
  */
-function sqlite_data_source(Tenant $tenant, array $overrides = []): TenantDatabase
+function sqlite_operational_database(Tenant $tenant, array $overrides = []): TenantDatabase
 {
     $database = TenantDatabase::factory()->create(array_merge([
         'tenant_id' => $tenant->id,
@@ -55,9 +55,9 @@ it('is registered as a request-scoped service', function () {
         ->toBe(app(TenantConnectionManager::class));
 });
 
-it('binds the operational connection for an active sqlite data source', function () {
+it('binds the operational connection for an active sqlite operational database', function () {
     $tenant = Tenant::factory()->create();
-    $database = sqlite_data_source($tenant);
+    $database = sqlite_operational_database($tenant);
 
     app(TenantConnectionManager::class)->initialize($database);
 
@@ -95,7 +95,7 @@ it('binds the primary connection for an active primary database', function () {
 
 it('applies sqlite pragmas and yields a fully usable connection', function () {
     $tenant = Tenant::factory()->create();
-    $database = sqlite_data_source($tenant);
+    $database = sqlite_operational_database($tenant);
 
     app(TenantConnectionManager::class)->initialize($database);
 
@@ -122,7 +122,7 @@ it('applies sqlite pragmas and yields a fully usable connection', function () {
     expect($connection->table('widgets')->count())->toBe(1);
 });
 
-it('binds the operational connection for a mysql data source', function () {
+it('binds the operational connection for a mysql operational database', function () {
     $tenant = Tenant::factory()->create();
 
     $database = TenantDatabase::factory()->create([
@@ -185,7 +185,7 @@ it('fails closed when the primary database is still provisioning', function () {
 
 it('fails closed when the tenant only has operational databases', function () {
     $tenant = Tenant::factory()->create();
-    sqlite_data_source($tenant);
+    sqlite_operational_database($tenant);
 
     expect(fn () => app(TenantConnectionManager::class)->initializeTenant($tenant))
         ->toThrow(TenantException::class, 'No active primary database found');
@@ -196,7 +196,7 @@ it('binds a connection to a database that is still provisioning', function () {
 
     // A database cannot be `active` before its own schema exists, so the
     // provisioning path must be able to bypass the active check.
-    $database = sqlite_data_source($tenant, ['status' => DatabaseStatus::PROVISIONING]);
+    $database = sqlite_operational_database($tenant, ['status' => DatabaseStatus::PROVISIONING]);
 
     app(TenantConnectionManager::class)->configure($database);
 
@@ -210,9 +210,9 @@ it('forgets a connection that was never opened', function () {
         ->not->toThrow(TenantException::class);
 });
 
-it('refreshes the recorded size of a sqlite data source from its file', function () {
+it('refreshes the recorded size of a sqlite operational database from its file', function () {
     $tenant = Tenant::factory()->create();
-    $database = sqlite_data_source($tenant);
+    $database = sqlite_operational_database($tenant);
 
     File::put($database->path, str_repeat('a', 2048));
 
@@ -223,7 +223,7 @@ it('refreshes the recorded size of a sqlite data source from its file', function
 
 it('records a zero size when the sqlite file does not exist', function () {
     $tenant = Tenant::factory()->create();
-    $database = sqlite_data_source($tenant);
+    $database = sqlite_operational_database($tenant);
 
     File::delete($database->path);
 

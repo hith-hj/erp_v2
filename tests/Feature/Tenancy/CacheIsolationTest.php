@@ -8,7 +8,7 @@ declare(strict_types=1);
 |--------------------------------------------------------------------------
 */
 
-use App\Services\Tenancy\DataSourceContext;
+use App\Services\Tenancy\OperationalDatabaseContext;
 use App\Services\Tenancy\TenantAwareCacheManager;
 use App\Services\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Artisan;
@@ -46,14 +46,14 @@ it('uses the central prefix when no tenant is resolved', function () {
         ->and(config('cache.stores.'.$this->store.'.prefix'))->toBe('central:');
 });
 
-it('scopes the prefix to the tenant and then to the data source', function () {
+it('scopes the prefix to the tenant and then to the operational database', function () {
     $acme = create_tenant_with_domain('acme.localhost');
-    $germany = create_operational_data_source($acme, ['name' => 'germany']);
+    $germany = create_operational_database($acme, ['name' => 'germany']);
 
     app(TenantContext::class)->setTenant($acme);
     expect($this->manager->prefix())->toBe('tenant:'.$acme->id.':');
 
-    app(DataSourceContext::class)->setDataSource($germany);
+    app(OperationalDatabaseContext::class)->setOperationalDatabase($germany);
     expect($this->manager->prefix())->toBe('tenant:'.$acme->id.':ds:'.$germany->id.':');
 
     // Idempotent re-scope through the same manager instance.
@@ -115,22 +115,22 @@ it('never lets the central namespace read a tenant entry', function () {
     expect(Cache::store($this->store)->get('shared'))->toBeNull();
 });
 
-it('isolates data-source scoped keys inside one tenant', function () {
+it('isolates operational database scoped keys inside one tenant', function () {
     $acme = create_tenant_with_domain('acme.localhost');
-    $germany = create_operational_data_source($acme, ['name' => 'germany']);
-    $france = create_operational_data_source($acme, ['name' => 'france', 'is_default' => false]);
+    $germany = create_operational_database($acme, ['name' => 'germany']);
+    $france = create_operational_database($acme, ['name' => 'france', 'is_default' => false]);
 
     app(TenantContext::class)->setTenant($acme);
 
-    app(DataSourceContext::class)->setDataSource($germany);
+    app(OperationalDatabaseContext::class)->setOperationalDatabase($germany);
     $this->manager->apply($this->store);
     Cache::store($this->store)->put('stock', 'germany-stock', 60);
 
-    app(DataSourceContext::class)->setDataSource($france);
+    app(OperationalDatabaseContext::class)->setOperationalDatabase($france);
     $this->manager->apply($this->store);
     expect(Cache::store($this->store)->get('stock'))->toBeNull();
 
-    app(DataSourceContext::class)->setDataSource($germany);
+    app(OperationalDatabaseContext::class)->setOperationalDatabase($germany);
     $this->manager->apply($this->store);
     expect(Cache::store($this->store)->get('stock'))->toBe('germany-stock');
 });
