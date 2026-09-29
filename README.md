@@ -1,59 +1,63 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# ERP multitenancy base
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Laravel 12 foundation for a multi-tenant ERP. Per-tenant **multi-database**
+tenancy: each tenant owns its own databases, isolated by connection, with the
+serving connection resolved per request.
 
-## About Laravel
+This is the base layer. ERP domain features (inventory, invoicing, ledgers) are
+built on top of it.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## The three databases per tenant
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+| Database | Connection | Holds | Migrations |
+|---|---|---|---|
+| **central** | `central` | tenants, domains, database registry, plans, central users | `database/migrations/central` |
+| **primary** | `primary` | tenant users, roles/permissions, settings, `activity_log` | `database/migrations/primary` |
+| **operational** | `operational` | tenant business data — ERP records | `database/migrations/operational` |
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+A tenant may own several operational databases and exactly one default.
+Switching them swaps the serving `operational` connection for that request.
 
-## Learning Laravel
+Operational migrations are shared between SQLite and MySQL — portable
+Blueprint column types only, so the same file runs against both drivers.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+## Docs
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+| File | What it is |
+|---|---|
+| **[`docs/erp-conventions.md`](docs/erp-conventions.md)** | **Start here.** Rules every ERP feature follows: table shape, `OperationalModel`, optimistic locking, the audit trail, and the cross-database consistency rule. |
 
-## Laravel Sponsors
+## Setup
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+```bash
+composer run setup     # install, .env, key:generate, migrate, npm install, build
+composer run fresh     # wipe and re-seed every database (development)
+composer run dev       # serve + queue + vite
+```
 
-### Premium Partners
+## Testing
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+```bash
+composer run check     # Pint, then the full test suite
+composer run test      # tests only
+composer run testp     # tests with parallel
+```
 
-## Contributing
+Pest 3, against in-memory/temp SQLite. Suites:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+- `tests/Unit` — database layer, models, tenancy context
+- `tests/Feature/Central` — central host: auth, tenant management, handoff
+- `tests/Feature/Tenant` — tenant host: login, routing, record selection
+- `tests/Feature/Tenancy` — isolation contracts: cache, queue, storage, sessions, route groups
+- `tests/Feature/Console` — artisan commands
 
-## Code of Conduct
+CI runs `pint --test` then `composer run test` (`.github/workflows/tests.yml`).
+Locally `composer run check` does both, but note it *fixes* style rather than
+checking it — CI uses `--test` so violations fail the build instead of being
+silently rewritten.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Vocabulary
 
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+The domain term is **operational database** — not "data source". It appears in
+class names, route names, session keys, config keys and cache prefixes. If you
+find "data source" in new code, it is a mistake.
