@@ -4,29 +4,20 @@ declare(strict_types=1);
 
 namespace App\Models\Operational;
 
-use Illuminate\Database\Eloquent\Concerns\HasUlids;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
-
 /**
- * Operational model — always bound to the dynamic `operational` connection
- * (configured per request by OperationalDatabaseManager for the currently
- * selected operational database). Never rely on the default connection here.
+ * Sample operational model proving the base-class contract: ULID key, soft
+ * deletes, versioning and an audit trail, all inherited from
+ * {@see OperationalModel}.
+ *
+ * `created_by_user_id` is a logical reference to primary.users.id. No Eloquent
+ * relation is declared because the target row lives in a different database
+ * (Spec §1, cross-database relationships).
  */
-final class Material extends Model
+final class Material extends OperationalModel
 {
-    use HasFactory;
-    use HasUlids;
-
-    protected $connection = 'operational';
-
     protected $fillable = [
         'name',
         'description',
         'created_by_user_id',
     ];
-
-    // `created_by_user_id` is a logical reference to primary.users.id.
-    // No Eloquent relation is declared because the target row lives in a
-    // different database (Spec §1, cross-database relationships).
 }

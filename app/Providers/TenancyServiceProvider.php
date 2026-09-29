@@ -45,8 +45,8 @@ final class TenancyServiceProvider extends ServiceProvider
      * tenant:   clear-tenancy-context, web, tenant-host, tenant-identify,
      *           tenant-primary-database, scoped-cache/queue/storage, auth:tenant,
      *           require-operational-database, open-operational-database, then the three
-     *           scoped middlewares again so they re-scope to include the data
-     *           source.
+     *           scoped middlewares again so they re-scope to include the
+     *           operational database.
      */
     public const MIDDLEWARE_ALIASES = [
         'clear-tenancy-context' => ClearTenancyContext::class,
@@ -156,7 +156,7 @@ final class TenancyServiceProvider extends ServiceProvider
      * Tenant-local RBAC gates (Step 8.4 / Spec §15).
      *
      * `select-database` is intentionally *not* bypassed for admins: operational
-     * operational database access always requires an explicit `user_database_access`
+     * database access always requires an explicit `user_database_access`
      * grant (Spec §16, §27). The `manage-*` abilities are administrative and are
      * granted either by permission (`databases.*`, `users.*`) or by the `admin`
      * role.

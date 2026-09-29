@@ -73,6 +73,10 @@ it('uses portable column types shared by sqlite and mysql', function () {
         'created_by_user_id',
         'created_at',
         'updated_at',
+        // Required by OperationalModel: soft deletes and optimistic locking.
+        // Every operational table must carry both.
+        'deleted_at',
+        'version',
     ]);
 
     // ulid() maps to a 26-char primary key on both drivers.

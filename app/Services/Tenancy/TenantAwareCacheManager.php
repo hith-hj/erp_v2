@@ -110,6 +110,23 @@ final class TenantAwareCacheManager
     }
 
     /**
+     * Forget one key inside the current tenancy scope.
+     *
+     * Re-applies the prefix first, because the store is memoised and may still
+     * be bound to a previous scope. Callers pass the *unprefixed* key: the
+     * scope prefix is added by the store, which is what keeps a tenant from
+     * ever addressing another tenant's entry.
+     */
+    public function forget(string $key, ?string $store = null): bool
+    {
+        $store ??= (string) $this->config->get('cache.default');
+
+        $this->apply($store);
+
+        return (bool) $this->cache->store($store)->forget($key);
+    }
+
+    /**
      * Delete the cache (and cache-lock) rows belonging to one prefix.
      */
     private function flushDatabaseScope(string $store, string $prefix): void
