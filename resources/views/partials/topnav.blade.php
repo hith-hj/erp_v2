@@ -52,23 +52,26 @@
         <button type="button"
                 id="search-toggle"
                 aria-label="Open search"
-                class="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 md:hidden">
+                class="grid h-9 w-9 shrink-0 place-items-center rounded-lg 
+                text-slate-500 transition hover:bg-primary/70 dark:text-slate-400 md:hidden">
             <i class="bi bi-search" aria-hidden="true"></i>
         </button>
 
         <button type="button"
                 data-toggle="theme"
                 aria-label="Switch to dark theme"
-                class="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800">
-            <i class="bi bi-moon-stars" aria-hidden="true"></i>
+                class="grid h-9 w-9 shrink-0 place-items-center rounded-lg
+                 text-slate-500 transition hover:bg-primary/70 dark:text-slate-400 ">
+                <i class="bi bi-moon-stars" aria-hidden="true"></i>
         </button>
 
-        <button type="button"
+        {{-- <button type="button"
                 data-toggle="direction"
                 aria-label="Switch to right-to-left layout"
-                class="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800">
+                class="grid h-9 w-9 shrink-0 place-items-center rounded-lg 
+                text-slate-500 transition hover:bg-primary/70 dark:text-slate-400">
             <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
-        </button>
+        </button> --}}
 
         <!-- Dropdown Wrapper Component with Alpine.js State -->
         <div 
@@ -82,13 +85,14 @@
             <button 
                 type="button" 
                 @click="isLanguageMenuOpen = !isLanguageMenuOpen"
-                class="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                class="grid h-9 w-9 shrink-0 place-items-center rounded-lg
+                 text-slate-500 transition hover:bg-primary/70 dark:text-slate-400 "
                 id="menu-button" 
                 :aria-expanded="isLanguageMenuOpen.toString()" 
                 @click.outside="isLanguageMenuOpen = false"
                 aria-haspopup="true"
             >
-                <i class="bi bi-globe" aria-hidden="true"></i>
+                <i class="bi bi-translate" aria-hidden="true"></i>
             </button>
 
             <div 
@@ -99,7 +103,7 @@
                 x-transition:leave="transition ease-in duration-75"
                 x-transition:leave-start="transform opacity-100 scale-100"
                 x-transition:leave-end="transform opacity-0 scale-95"
-                class="absolute z-10 mt-2 w-56 origin-top-right rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none ltr:right-0 rtl:left-0 dark:bg-gray-800 dark:ring-gray-700" 
+                class="absolute z-10 mt-2 w-fit origin-top-right rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none ltr:right-0 rtl:left-0 dark:bg-gray-800 dark:ring-gray-700" 
                 role="menu" 
                 aria-orientation="vertical" 
                 aria-labelledby="menu-button" 
@@ -108,6 +112,16 @@
             >
                 <div class="py-1" role="none">
                 
+                    <!-- Regular Item -->
+                <a 
+                    href="#" 
+                    class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900 ltr:text-left rtl:text-right dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white" 
+                    role="menuitem" 
+                    tabindex="-1"
+                >
+                    Arabic
+                </a> 
+
                 <!-- Regular Item -->
                 <a 
                     href="#" 
@@ -115,22 +129,8 @@
                     role="menuitem" 
                     tabindex="-1"
                 >
-                    Account settings
-                </a>           
-                
-                <!-- Divider -->
-                <div class="my-1 border-t border-gray-100 dark:border-gray-700"></div>
-
-                <!-- Action / Danger Item -->
-                <button 
-                    type="submit" 
-                    class="block w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 hover:text-red-700 ltr:text-left rtl:text-right dark:text-red-400 dark:hover:bg-red-950/30" 
-                    role="menuitem" 
-                    tabindex="-1"
-                >
-                    Sign out
-                </button>
-                
+                    English
+                </a> 
                 </div>
             </div>
         </div>

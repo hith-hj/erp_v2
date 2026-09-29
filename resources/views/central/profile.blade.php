@@ -5,18 +5,18 @@
 @section('subtitle', 'Your central administrator account.')
 
 @section('content')
-    <div class="max-w-lg rounded-lg bg-white p-6 shadow">
+    <div class="max-w-lg rounded-lg bg-white dark:bg-slate-900 p-6 shadow">
         <dl class="space-y-3 text-sm">
-            <div class="flex justify-between border-b border-slate-100 pb-2">
-                <dt class="text-slate-500">Name</dt>
+            <div class="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+                <dt class="text-slate-500 dark:text-slate-400">Name</dt>
                 <dd class="font-medium">{{ $user?->name }}</dd>
             </div>
-            <div class="flex justify-between border-b border-slate-100 pb-2">
-                <dt class="text-slate-500">Email</dt>
+            <div class="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+                <dt class="text-slate-500 dark:text-slate-400">Email</dt>
                 <dd class="font-medium">{{ $user?->email }}</dd>
             </div>
             <div class="flex justify-between">
-                <dt class="text-slate-500">Access level</dt>
+                <dt class="text-slate-500 dark:text-slate-400">Access level</dt>
                 <dd class="font-medium">Central administrator</dd>
             </div>
         </dl>

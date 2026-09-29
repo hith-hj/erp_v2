@@ -2,7 +2,7 @@
 
 @section('heading', $tenant->name)
 
-@section('subtitle', 'Status: '.$tenant->status->value.' ط¢آ· Plan: '.($plan?->name ?? 'none assigned'))
+@section('subtitle', 'Status: '.$tenant->status->value.' ط·آ¢ط¢آ· Plan: '.($plan?->name ?? 'none assigned'))
 
 @section('crumbs')
     <li><a href="{{ route('central.tenants.index') }}">Tenants</a></li>
@@ -10,9 +10,9 @@
 
 @section('actions')
     <a href="{{ route('central.tenants.index') }}"
-       class="rounded border border-slate-300 px-3 py-1.5 hover:bg-white">Back</a>
+       class="rounded border border-slate-300 dark:border-slate-600 px-3 py-1.5 hover:bg-white dark:hover:bg-slate-800">Back</a>
     <a href="{{ route('central.tenants.databases.index', $tenant) }}"
-       class="rounded bg-slate-900 px-3 py-1.5 text-white hover:bg-slate-700">Databases</a>
+       class="rounded bg-slate-900 dark:bg-slate-700 px-3 py-1.5 text-white hover:bg-slate-700">Databases</a>
 
     @if ($tenant->canAuthenticate())
         <form method="POST" action="{{ route('central.tenants.handoff', $tenant) }}">
@@ -27,11 +27,11 @@
 
 @section('content')
     <div class="grid gap-6 lg:grid-cols-2">
-        <div class="rounded-lg bg-white p-6 shadow">
+        <div class="rounded-lg bg-white dark:bg-slate-900 p-6 shadow">
             <h2 class="mb-3 font-semibold">Plan usage</h2>
             <dl class="space-y-2 text-sm">
                 <div class="flex justify-between">
-                    <dt class="text-slate-500">Operational databases</dt>
+                    <dt class="text-slate-500 dark:text-slate-400">Operational databases</dt>
                     <dd>
                         {{ $usedDatabaseCount }}
                         @if ($plan)
@@ -40,7 +40,7 @@
                     </dd>
                 </div>
                 <div class="flex justify-between">
-                    <dt class="text-slate-500">Storage used</dt>
+                    <dt class="text-slate-500 dark:text-slate-400">Storage used</dt>
                     <dd>
                         {{ number_format($usedSizeBytes / 1048576, 2) }} MB
                         @if ($plan)
@@ -51,7 +51,7 @@
             </dl>
         </div>
 
-        <div class="rounded-lg bg-white p-6 shadow">
+        <div class="rounded-lg bg-white dark:bg-slate-900 p-6 shadow">
             <h2 class="mb-3 font-semibold">Domains</h2>
             <ul class="space-y-1 text-sm">
                 @forelse ($domains as $domain)
@@ -62,15 +62,15 @@
                         @endif
                     </li>
                 @empty
-                    <li class="text-slate-500">No domain registered.</li>
+                    <li class="text-slate-500 dark:text-slate-400">No domain registered.</li>
                 @endforelse
             </ul>
         </div>
 
-        <div class="rounded-lg bg-white p-6 shadow lg:col-span-2">
+        <div class="rounded-lg bg-white dark:bg-slate-900 p-6 shadow lg:col-span-2">
             <h2 class="mb-3 font-semibold">Databases</h2>
-            <table class="min-w-full divide-y divide-slate-200 text-sm">
-                <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+            <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700 text-sm">
+                <thead class="bg-slate-50 dark:bg-slate-800 text-start text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
                     <tr>
                         <th class="px-3 py-2">Name</th>
                         <th class="px-3 py-2">Type</th>
@@ -80,7 +80,7 @@
                         <th class="px-3 py-2">Default</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                     @forelse ($databases as $database)
                         <tr>
                             <td class="px-3 py-2 font-medium">{{ $database->name }}</td>
@@ -92,7 +92,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-3 py-6 text-center text-slate-500">No databases.</td>
+                            <td colspan="6" class="px-3 py-6 text-center text-slate-500 dark:text-slate-400">No databases.</td>
                         </tr>
                     @endforelse
                 </tbody>

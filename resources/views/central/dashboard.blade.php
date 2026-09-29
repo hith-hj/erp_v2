@@ -25,8 +25,8 @@
         @endphp
 
         @foreach ($cards as $card)
-            <div class="rounded-lg bg-white p-5 shadow">
-                <p class="text-xs uppercase tracking-wide text-slate-500">{{ $card['label'] }}</p>
+            <div class="rounded-lg bg-white dark:bg-slate-900 p-5 shadow">
+                <p class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ $card['label'] }}</p>
                 <p class="mt-1 text-2xl font-semibold">{{ $card['value'] }}</p>
             </div>
         @endforeach

@@ -21,8 +21,8 @@
         --field: #f1f5f9;
         --border: #e2e8f0;
         --muted: #64748b;
-        --sidebar-width: 12rem;
-        --sidebar-icons-width: 4.75rem;
+        --sidebar-width: 14rem;
+        --sidebar-icons-width: 3rem;
     }
 
     html.dark {
@@ -246,12 +246,8 @@
         gap: .4rem;
         height: 2.25rem;
         border-radius: 9999px;
-        padding-inline: .35rem;
         transition: background-color .15s ease;
     }
-
-    .user-menu-toggle:hover { background: rgb(241 245 249); }
-    html.dark .user-menu-toggle:hover { background: rgb(30 41 59); }
 
     .user-avatar {
         display: grid;

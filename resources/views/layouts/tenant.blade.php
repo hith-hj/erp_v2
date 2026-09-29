@@ -26,6 +26,7 @@
     $navGroups = [
         [
             'label' => null,
+            'icon' => 'bi-speedometer2',
             'items' => [
                 [
                     'label' => 'Dashboard',
@@ -36,36 +37,27 @@
             ],
         ],
         [
-            'label' => 'Operations',
+            'label' => 'Managament',
+            'icon' => 'bi-database',
             'items' => [
                 [
-                    'label' => 'Data sources',
+                    'label' => 'Databases',
                     'url' => route('tenant.operational-databases.index'),
                     'icon' => 'bi-database',
                     'routes' => ['tenant.operational-databases.*'],
-                ],
+                ],          
+            ],
+        ],
+        [
+            'label' => 'Operations',
+            'icon' => 'bi-box-seam',
+            'items' => [
+                
                 [
                     'label' => 'Materials',
                     'url' => route('tenant.materials.index'),
                     'icon' => 'bi-box-seam',
                     'routes' => ['tenant.materials.*'],
-                ],
-            ],
-        ],
-        [
-            'label' => 'Account',
-            'items' => [
-                [
-                    'label' => 'Profile',
-                    'url' => route('tenant.profile'),
-                    'icon' => 'bi-person',
-                    'routes' => ['tenant.profile'],
-                ],
-                [
-                    'label' => 'Settings',
-                    'url' => route('tenant.settings'),
-                    'icon' => 'bi-gear',
-                    'routes' => ['tenant.settings', 'tenant.settings.update'],
                 ],
             ],
         ],

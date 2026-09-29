@@ -37,17 +37,62 @@
         }
     }
 
+    // $searchItems = [];
+    // foreach ($navGroups as $group) {
+    //     foreach ($group['items'] as $item) {
+    //         if(isset($item['items'])){
+    //             foreach ($item['items'] as $subItem) {
+    //                 $searchItems[] = [
+    //                     'label' => $subItem['label'],
+    //                     'url' => $subItem['url'],
+    //                     'icon' => $subItem['icon'],
+    //                     'section' => (string) ($item['label'] ?? $brand['name']),
+    //                 ];
+    //             }
+    //             continue;
+    //         }
+    //         $searchItems[] = [
+    //             'label' => $item['label'],
+    //             'url' => $item['url'],
+    //             'icon' => $item['icon'],
+    //             'section' => (string) ($group['label'] ?? $brand['name']),
+    //         ];
+    //     }
+    // }
+
     $searchItems = [];
+    // Define the recursive flattener
+    $flattenNavItems = function (array $items, string $fallbackSection) use (&$flattenNavItems, &$searchItems, $brand) {
+        foreach ($items as $item) {
+            $hasSubmenu = !empty($item['items']);
+
+            if ($hasSubmenu) {
+                // Determine what the parent label context should be for items nested inside this submenu
+                // Use the current item's label, or fall back to the section context passed down from above
+                $nextSectionContext = (string) ($item['label'] ?? $fallbackSection);
+
+                // Recurse downwards to pluck children out of the nested array
+                $flattenNavItems($item['items'], $nextSectionContext);
+            } else {
+                // It's a terminal link; dump it into the flat search index array
+                $searchItems[] = [
+                    'label'   => $item['label'] ?? '',
+                    'url'     => $item['url'] ?? '#',
+                    'icon'    => $item['icon'] ?? 'bi-circle',
+                    'section' => $fallbackSection,
+                ];
+            }
+        }
+    };
+    // Execute the recursive tracking loop against your top-level layout groups
     foreach ($navGroups as $group) {
-        foreach ($group['items'] as $item) {
-            $searchItems[] = [
-                'label' => $item['label'],
-                'url' => $item['url'],
-                'icon' => $item['icon'],
-                'section' => (string) ($group['label'] ?? $brand['name']),
-            ];
+        $groupFallbackSection = (string) ($group['label'] ?? ($brand['name'] ?? 'General'));
+        
+        if (!empty($group['items'])) {
+            $flattenNavItems($group['items'], $groupFallbackSection);
         }
     }
+
 
     $dbChip = $context === 'tenant' ? operationalDatabase() : null;
 

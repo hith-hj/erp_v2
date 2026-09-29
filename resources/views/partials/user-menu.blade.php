@@ -54,8 +54,8 @@
                 aria-haspopup="menu"
                 aria-expanded="false"
                 aria-label="{{ $label ?? 'Account menu' }}"
-                class="user-menu-toggle">
-            <span class="user-avatar">{{ $initials }}</span>
+                class="user-menu-toggle group">
+            <span class="user-avatar group-hover:bg-primary/70">{{ $initials }}</span>
             @if ($showLabel ?? false)
                 <span class="hidden max-w-40 truncate text-sm font-medium sm:block">{{ $user->name }}</span>
                 <i class="bi bi-chevron-down hidden text-xs text-slate-400 sm:block" aria-hidden="true"></i>
