@@ -10,6 +10,7 @@ use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
 use App\Models\Primary\User;
 use App\Services\Auth\PlanLimitHttpGuard;
+use App\Services\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -68,7 +69,7 @@ final class RequireOperationalDatabase
 
     public function handle(Request $request, Closure $next): Response
     {
-        $tenant = IdentifyTenant::tenantFrom($request);
+        $tenant = app(TenantContext::class)->tenant();
 
         if ($tenant === null) {
             abort(503, 'Tenant context has not been resolved.');
