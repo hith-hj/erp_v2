@@ -2,9 +2,16 @@
 
 @section('title', 'Central dashboard')
 
-@section('content')
-    <h1 class="mb-6 text-xl font-semibold">Platform overview</h1>
+@section('heading', 'Platform overview')
 
+@section('actions')
+    <a href="{{ route('central.tenants.index') }}"
+       class="inline-flex items-center rounded bg-primary px-4 py-2 font-medium text-white hover:bg-primary/90">
+        Manage tenants
+    </a>
+@endsection
+
+@section('content')
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         @php
             $cards = [
@@ -23,12 +30,5 @@
                 <p class="mt-1 text-2xl font-semibold">{{ $card['value'] }}</p>
             </div>
         @endforeach
-    </div>
-
-    <div class="mt-6">
-        <a href="{{ route('central.tenants.index') }}"
-           class="inline-block rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
-            Manage tenants
-        </a>
     </div>
 @endsection

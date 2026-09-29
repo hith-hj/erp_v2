@@ -1,18 +1,20 @@
 @extends('layouts.central')
 
-@section('title', $tenant->name.' — databases')
+@section('heading', $tenant->name.' أ¢â‚¬â€‌ databases')
+
+@section('subtitle', "Registry rows for this tenant's primary and operational databases.")
+
+@section('crumbs')
+    <li><a href="{{ route('central.tenants.index') }}">Tenants</a></li>
+    <li><a href="{{ route('central.tenants.show', $tenant) }}">{{ $tenant->name }}</a></li>
+@endsection
+
+@section('actions')
+    <a href="{{ route('central.tenants.show', $tenant) }}"
+       class="rounded border border-slate-300 px-3 py-1.5 text-sm hover:bg-white">Back</a>
+@endsection
 
 @section('content')
-    <div class="mb-6 flex items-center justify-between">
-        <div>
-            <h1 class="text-xl font-semibold">{{ $tenant->name }} — databases</h1>
-            <p class="text-sm text-slate-500">Registry rows for this tenant's primary and operational databases.</p>
-        </div>
-
-        <a href="{{ route('central.tenants.show', $tenant) }}"
-           class="rounded border border-slate-300 px-3 py-1.5 text-sm hover:bg-white">Back</a>
-    </div>
-
     <div class="grid gap-6 lg:grid-cols-3">
         <div class="overflow-hidden rounded-lg bg-white shadow lg:col-span-2">
             <table class="min-w-full divide-y divide-slate-200 text-sm">

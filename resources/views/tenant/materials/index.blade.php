@@ -2,21 +2,20 @@
 
 @section('title', 'Materials')
 
+@section('heading', 'Materials')
+
+@section('subtitle')
+    Data source: <span class="font-mono">{{ $operationalDatabase?->name ?? 'none' }}</span>
+@endsection
+
+@section('actions')
+    <a href="{{ route('tenant.materials.create') }}"
+       class="rounded bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary/90">
+        New material
+    </a>
+@endsection
+
 @section('content')
-    <div class="mb-6 flex items-center justify-between">
-        <div>
-            <h1 class="text-xl font-semibold">Materials</h1>
-            <p class="text-sm text-slate-500">
-                Data source: <span class="font-mono">{{ $operationalDatabase?->name ?? 'none' }}</span>
-            </p>
-        </div>
-
-        <a href="{{ route('tenant.materials.create') }}"
-           class="rounded bg-indigo-700 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-600">
-            New material
-        </a>
-    </div>
-
     <div class="overflow-hidden rounded-lg bg-white shadow">
         <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">

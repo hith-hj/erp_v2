@@ -54,6 +54,7 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
             Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
             Route::get('/profile', [DashboardController::class, 'profile'])->name('profile');
             Route::get('/settings', [DashboardController::class, 'settings'])->name('settings');
+            Route::put('/settings', [DashboardController::class, 'updateSettings'])->name('settings.update');
 
             // Listing/selecting stays reachable even when the currently
             // selected operational database has become unavailable — that is exactly the

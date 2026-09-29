@@ -1,14 +1,10 @@
 @extends('layouts.tenant')
 
-@section('title', 'Data sources')
+@section('heading', 'Operational databases')
+
+@section('subtitle', 'Only databases you have been granted access to are listed. Selecting one changes which operational database this session reads and writes.')
 
 @section('content')
-    <h1 class="mb-2 text-xl font-semibold">Operational operational databases</h1>
-    <p class="mb-6 text-sm text-slate-500">
-        Only databases you have been granted access to are listed. Selecting one changes which operational database
-        this session reads and writes.
-    </p>
-
     <div class="overflow-hidden rounded-lg bg-white shadow">
         <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">

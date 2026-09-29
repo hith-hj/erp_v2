@@ -1,40 +1,31 @@
 @extends('layouts.central')
 
-@section('title', $tenant->name)
+@section('heading', $tenant->name)
+
+@section('subtitle', 'Status: '.$tenant->status->value.' ط¢آ· Plan: '.($plan?->name ?? 'none assigned'))
+
+@section('crumbs')
+    <li><a href="{{ route('central.tenants.index') }}">Tenants</a></li>
+@endsection
+
+@section('actions')
+    <a href="{{ route('central.tenants.index') }}"
+       class="rounded border border-slate-300 px-3 py-1.5 hover:bg-white">Back</a>
+    <a href="{{ route('central.tenants.databases.index', $tenant) }}"
+       class="rounded bg-slate-900 px-3 py-1.5 text-white hover:bg-slate-700">Databases</a>
+
+    @if ($tenant->canAuthenticate())
+        <form method="POST" action="{{ route('central.tenants.handoff', $tenant) }}">
+            @csrf
+            <button type="submit"
+                    class="rounded bg-primary px-3 py-1.5 text-white hover:bg-primary/90">
+                Enter tenant
+            </button>
+        </form>
+    @endif
+@endsection
 
 @section('content')
-    <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <h1 class="text-xl font-semibold">{{ $tenant->name }}</h1>
-            <p class="text-sm text-slate-500">
-                Status: {{ $tenant->status->value }} · Plan: {{ $plan?->name ?? 'none assigned' }}
-            </p>
-        </div>
-
-        <div class="flex gap-2 text-sm">
-            <a href="{{ route('central.tenants.index') }}"
-               class="rounded border border-slate-300 px-3 py-1.5 hover:bg-white">Back</a>
-            <a href="{{ route('central.tenants.databases.index', $tenant) }}"
-               class="rounded bg-slate-900 px-3 py-1.5 text-white hover:bg-slate-700">Databases</a>
-
-            @if ($tenant->canAuthenticate())
-                <form method="POST" action="{{ route('central.tenants.handoff', $tenant) }}">
-                    @csrf
-                    <button type="submit"
-                            class="rounded bg-indigo-600 px-3 py-1.5 text-white hover:bg-indigo-500">
-                        Enter tenant
-                    </button>
-                </form>
-            @endif
-        </div>
-    </div>
-
-    @if (session('error'))
-        <div class="mb-4 rounded border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
-            {{ session('error') }}
-        </div>
-    @endif
-
     <div class="grid gap-6 lg:grid-cols-2">
         <div class="rounded-lg bg-white p-6 shadow">
             <h2 class="mb-3 font-semibold">Plan usage</h2>

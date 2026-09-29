@@ -1,58 +1,73 @@
-<!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>@yield('title', 'Tenant')</title>
+@extends('layouts.app')
 
-        @include('partials.assets')
-        <script src="https://cdn.tailwindcss.com"></script>
-        <script>
-            tailwind.config = {
-                darkMode: 'class',
-                plugins: [
-                    function({ addVariant }) {
-                        addVariant('dark', '&:where(.dark, .dark *)');
-                    }
-                ]
-            }
-        </script>
-        <!-- bootstrap icons -->
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
-    </head>
-    <body class="min-h-screen bg-slate-100 font-sans text-slate-900 antialiased">
-        <header class="bg-indigo-900 text-indigo-50">
-            <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-                <a href="{{ route('tenant.dashboard') }}" class="font-semibold">
-                    {{ tenant()?->name ?? 'Tenant' }}
-                </a>
+{{--
+    Tenant shell. Supplies the layout config (including the variable primary
+    colour derived from the tenant's `primary_color` setting) and hands the
+    actual markup to the shared `layouts.app` shell.
+--}}
+@php
+    $context = 'tenant';
 
-                @auth('tenant')
-                    <nav class="flex items-center gap-4 text-sm">
-                        <a href="{{ route('tenant.dashboard') }}" class="hover:underline">Dashboard</a>
-                        <a href="{{ route('tenant.operational-databases.index') }}" class="hover:underline">Databases</a>
-                        <a href="{{ route('tenant.materials.index') }}" class="hover:underline">Materials</a>
-                        <a href="{{ route('tenant.settings') }}" class="hover:underline">Settings</a>
-                        <span class="text-indigo-300">{{ auth('tenant')->user()->email }}</span>
-                        <form method="POST" action="{{ route('tenant.logout') }}">
-                            @csrf
-                            <button type="submit" class="hover:underline">Log out</button>
-                        </form>
-                    </nav>
-                @endauth
-            </div>
-        </header>
+    $brand = [
+        'name' => tenant()?->name ?? 'Tenant',
+        'icon' => 'bi-buildings',
+        'url' => route('tenant.dashboard'),
+    ];
 
-        <main class="mx-auto max-w-6xl px-4 py-8">
-            @if (operationalDatabase())
-                <p class="mb-4 text-xs text-slate-500">
-                    Active operational database: <span class="font-mono">{{ operationalDatabase()->name }}</span>
-                </p>
-            @endif
+    // `tenant_primary_color()` returns a validated `#rrggbb` value; the shell
+    // consumes an "R G B" triplet for `rgb(var(--color-primary) / <alpha>)`.
+    $hex = tenant_primary_color();
+    $primary = implode(' ', [
+        (string) hexdec(substr($hex, 1, 2)),
+        (string) hexdec(substr($hex, 3, 2)),
+        (string) hexdec(substr($hex, 5, 2)),
+    ]);
 
-            @include('partials.flash')
-
-            @yield('content')
-        </main>
-    </body>
-</html>
+    $navGroups = [
+        [
+            'label' => null,
+            'items' => [
+                [
+                    'label' => 'Dashboard',
+                    'url' => route('tenant.dashboard'),
+                    'icon' => 'bi-speedometer2',
+                    'routes' => ['tenant.dashboard'],
+                ],
+            ],
+        ],
+        [
+            'label' => 'Operations',
+            'items' => [
+                [
+                    'label' => 'Data sources',
+                    'url' => route('tenant.operational-databases.index'),
+                    'icon' => 'bi-database',
+                    'routes' => ['tenant.operational-databases.*'],
+                ],
+                [
+                    'label' => 'Materials',
+                    'url' => route('tenant.materials.index'),
+                    'icon' => 'bi-box-seam',
+                    'routes' => ['tenant.materials.*'],
+                ],
+            ],
+        ],
+        [
+            'label' => 'Account',
+            'items' => [
+                [
+                    'label' => 'Profile',
+                    'url' => route('tenant.profile'),
+                    'icon' => 'bi-person',
+                    'routes' => ['tenant.profile'],
+                ],
+                [
+                    'label' => 'Settings',
+                    'url' => route('tenant.settings'),
+                    'icon' => 'bi-gear',
+                    'routes' => ['tenant.settings', 'tenant.settings.update'],
+                ],
+            ],
+        ],
+    ];
+@endphp

@@ -48,6 +48,8 @@ Route::middleware(CentralRouteServiceProvider::MIDDLEWARE)
             Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
             Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+            Route::get('/profile', [DashboardController::class, 'profile'])->name('profile');
+            Route::get('/settings', [DashboardController::class, 'settings'])->name('settings');
 
             Route::get('/tenants', [TenantController::class, 'index'])->name('tenants.index');
             Route::post('/tenants', [TenantController::class, 'store'])->name('tenants.store');

@@ -1,11 +1,11 @@
 @extends('layouts.tenant')
 
-@section('title', 'Profile')
+@section('heading', 'Profile')
+
+@section('subtitle', 'Your account in this workspace.')
 
 @section('content')
-    <h1 class="mb-6 text-xl font-semibold">Profile</h1>
-
-    <div class="rounded-lg bg-white p-6 shadow">
+    <div class="max-w-lg rounded-lg bg-white p-6 shadow">
         <dl class="space-y-2 text-sm">
             <div class="flex justify-between border-b border-slate-100 pb-2">
                 <dt class="text-slate-500">Name</dt>

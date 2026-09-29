@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Central\Plan;
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
@@ -31,6 +32,29 @@ final class DashboardController extends Controller
             'activeDatabaseCount' => TenantDatabase::query()
                 ->where('status', DatabaseStatus::ACTIVE)
                 ->count(),
+        ]);
+    }
+
+    /**
+     * The signed-in central administrator's own account screen.
+     */
+    public function profile(Request $request): View
+    {
+        return view('central.profile', [
+            'user' => $request->user('central'),
+        ]);
+    }
+
+    /**
+     * Central application settings. Appearance preferences (theme, direction,
+     * side-nav style) are stored per device in the browser, so this screen is
+     * informational.
+     */
+    public function settings(): View
+    {
+        return view('central.settings', [
+            'centralHost' => central_host(),
+            'locale' => (string) config('app.locale', 'en'),
         ]);
     }
 }

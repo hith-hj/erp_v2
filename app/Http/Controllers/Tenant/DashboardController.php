@@ -11,6 +11,7 @@ use App\Http\Middleware\RequireOperationalDatabase;
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
 use App\Models\Primary\TenantSetting;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -71,10 +72,37 @@ final class DashboardController extends Controller
 
     public function settings(): View
     {
+        $primaryColor = TenantSetting::query()->where('key', 'primary_color')->value('value');
+
         return view('tenant.settings', [
             'tenant' => tenant(),
             'settings' => TenantSetting::query()->orderBy('key')->get(),
+            'primaryColor' => is_string($primaryColor)
+                && preg_match('/^#[0-9A-Fa-f]{6}$/', $primaryColor) === 1
+                    ? $primaryColor
+                    : tenant_primary_color(),
         ]);
+    }
+
+    /**
+     * Persist the tenant's appearance settings (`primary_color`). The value is
+     * validated to a `#rrggbb` hex colour here and re-validated again by the
+     * `tenant_primary_color()` helper before it reaches the page's CSS.
+     */
+    public function updateSettings(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'primary_color' => ['required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+        ]);
+
+        TenantSetting::query()->updateOrCreate(
+            ['key' => 'primary_color'],
+            ['value' => $validated['primary_color']]
+        );
+
+        return redirect()
+            ->route('tenant.settings')
+            ->with('status', 'Appearance settings saved.');
     }
 
     /**

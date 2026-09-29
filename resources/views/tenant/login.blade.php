@@ -1,11 +1,10 @@
 @extends('layouts.tenant')
 
-@section('title', 'Sign in')
+@section('heading', 'Sign in')
 
 @section('content')
     <div class="mx-auto max-w-sm rounded-lg bg-white p-6 shadow">
-        <h1 class="mb-1 text-lg font-semibold">Sign in</h1>
-        <p class="mb-4 text-sm text-slate-500">{{ tenant()?->name }}</p>
+        <p class="mb-4 text-center text-sm text-slate-500">{{ tenant()?->name }}</p>
 
         <form method="POST" action="{{ route('tenant.login.attempt') }}" class="space-y-4">
             @csrf

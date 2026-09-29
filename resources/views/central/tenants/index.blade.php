@@ -1,10 +1,8 @@
 @extends('layouts.central')
 
-@section('title', 'Tenants')
+@section('heading', 'Tenants')
 
 @section('content')
-    <h1 class="mb-6 text-xl font-semibold">Tenants</h1>
-
     <div class="grid gap-6 lg:grid-cols-3">
         <div class="overflow-hidden rounded-lg bg-white shadow lg:col-span-2">
             <table class="min-w-full divide-y divide-slate-200 text-sm">

@@ -91,3 +91,34 @@ if (! function_exists('operationalDatabase')) {
         return app(OperationalDatabaseContext::class)->operationalDatabase();
     }
 }
+
+if (! function_exists('tenant_primary_color')) {
+    /**
+     * The tenant's configured primary colour as a `#rrggbb` hex string.
+     *
+     * Reads the `primary_color` key from the tenant's own `tenant_settings`
+     * table. Anything missing or malformed falls back to the default indigo so
+     * an invalid value can never reach the page's CSS custom property (the
+     * settings form validates the value on write as well).
+     */
+    function tenant_primary_color(string $fallback = '#4338ca'): string
+    {
+        if (tenant() === null) {
+            return $fallback;
+        }
+
+        try {
+            $value = App\Models\Primary\TenantSetting::query()
+                ->where('key', 'primary_color')
+                ->value('value');
+        } catch (Throwable) {
+            return $fallback;
+        }
+
+        if (is_string($value) && preg_match('/^#([0-9a-fA-F]{6})$/', trim($value)) === 1) {
+            return trim($value);
+        }
+
+        return $fallback;
+    }
+}

@@ -1,13 +1,16 @@
 @extends('layouts.tenant')
 
-@section('title', 'New material')
+@section('heading', 'New material')
+
+@section('subtitle')
+    Created in <span class="font-mono">{{ $operationalDatabase?->name ?? 'no operational database' }}</span>.
+@endsection
+
+@section('crumbs')
+    <li><a href="{{ route('tenant.materials.index') }}">Materials</a></li>
+@endsection
 
 @section('content')
-    <h1 class="mb-1 text-xl font-semibold">New material</h1>
-    <p class="mb-6 text-sm text-slate-500">
-        Created in <span class="font-mono">{{ $operationalDatabase?->name ?? 'no operational database' }}</span>.
-    </p>
-
     <form method="POST" action="{{ route('tenant.materials.store') }}" class="max-w-lg rounded-lg bg-white p-6 shadow">
         @csrf
 

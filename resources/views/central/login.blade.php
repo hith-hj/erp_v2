@@ -1,11 +1,9 @@
 @extends('layouts.central')
 
-@section('title', 'Central sign in')
+@section('heading', 'Central sign in')
 
 @section('content')
     <div class="mx-auto max-w-sm rounded-lg bg-white p-6 shadow">
-        <h1 class="mb-4 text-lg font-semibold">Central sign in</h1>
-
         <form method="POST" action="{{ route('central.login.attempt') }}" class="space-y-4">
             @csrf
 
