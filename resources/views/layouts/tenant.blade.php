@@ -25,8 +25,8 @@
 
     $navGroups = [
         [
+            // Unlabelled group: no divider is rendered, the item speaks for itself.
             'label' => null,
-            'icon' => 'bi-speedometer2',
             'items' => [
                 [
                     'label' => 'Dashboard',
@@ -37,22 +37,19 @@
             ],
         ],
         [
-            'label' => 'Managament',
-            'icon' => 'bi-database',
+            'label' => 'Management',
             'items' => [
                 [
                     'label' => 'Databases',
                     'url' => route('tenant.operational-databases.index'),
                     'icon' => 'bi-database',
                     'routes' => ['tenant.operational-databases.*'],
-                ],          
+                ],
             ],
         ],
         [
             'label' => 'Operations',
-            'icon' => 'bi-box-seam',
             'items' => [
-                
                 [
                     'label' => 'Materials',
                     'url' => route('tenant.materials.index'),

@@ -105,7 +105,7 @@
             'label' => 'Log out',
             'icon' => 'bi-box-arrow-right',
             'action' => $logoutUrl,
-            'class' => 'menu-item-danger',
+            'danger' => true,
         ],
     ]));
 @endphp
@@ -161,13 +161,20 @@
         })();
     </script>
 </head>
-<body class="min-h-screen bg-slate-100 font-sans text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
+{{-- One Alpine component owns the whole shell; see partials.scripts. --}}
+<body x-data="appShell"
+      x-on:keydown.escape.window="closeAll()"
+      class="min-h-screen bg-slate-100 font-sans text-slate-900 antialiased  dark:bg-slate-950 dark:text-slate-100 ">
     @if ($user !== null)
         {{-- Authenticated shell: side-nav + top-nav + page header + footer. --}}
         <div class="min-h-screen">
             @include('partials.sidenav')
 
-            <div class="shell-main">
+            {{-- Fixed column: its width and its off-canvas slide both read
+                 `--sidebar-offset` / `--drawer-off` (partials.styles); the
+                 `not(.is-open)` variant keeps the drawer hidden until
+                 `appShell.drawerOpen` turns it on below `lg`. --}}
+            <div class="ms-[var(--sidebar-offset)] flex min-h-screen min-w-0 flex-col ">
                 @include('partials.topnav')
 
                 <main class="flex-1 px-4 pt-6 pb-8 sm:px-6 lg:px-8">
@@ -195,7 +202,10 @@
                 @include('partials.footer')
             </div>
 
-            <div id="app-overlay" class="shell-overlay" aria-hidden="true"></div>
+            {{-- Drawer scrim: driven by `appShell.drawerOpen`. --}}
+            <div id="app-overlay" aria-hidden="true" x-on:click="closeDrawer()"
+                 :class="drawerOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'"
+                 class="fixed inset-0 z-[35] bg-slate-900/55 "></div>
         </div>
     @else
         {{-- Guest shell (login): minimal brand bar around the page content. --}}
@@ -210,14 +220,16 @@
                     <div class="flex-1"></div>
 
                     <button type="button"
-                            data-toggle="theme"
-                            aria-label="Switch to dark theme"
+                            x-on:click="toggleTheme()"
+                            x-bind:aria-label="themeLabel"
+                            x-bind:title="themeLabel"
                             class="grid h-9 w-9 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800">
-                        <i class="bi bi-moon-stars" aria-hidden="true"></i>
+                        <i class="bi" x-bind:class="themeIcon" aria-hidden="true"></i>
                     </button>
                     <button type="button"
-                            data-toggle="direction"
-                            aria-label="Switch to right-to-left layout"
+                            x-on:click="toggleDirection()"
+                            x-bind:aria-label="directionLabel"
+                            x-bind:title="directionLabel"
                             class="grid h-9 w-9 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800">
                         <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
                     </button>

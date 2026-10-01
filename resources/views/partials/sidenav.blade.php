@@ -5,8 +5,15 @@
       * $brand — ['name', 'icon', 'url']
       * $navGroups — [['label' => ?string, 'items' => [['label','url','icon','routes']]]]
 
+    A group `label` renders as a small text divider that doubles as the group
+    toggle. Groups without a label render no divider at all.
+
     The shell toggles between label and icon styles through the
-    `data-sidebar` attribute on <html> (see partials.styles).
+    `data-sidebar` attribute on <html>, which only changes `--sidebar-offset`
+    (see partials.styles). In the collapsed rail every divider is removed and
+    only the item icons remain, so a long nav stays short; groups are pinned
+    open there, since there is no room for a collapse control.
+    `appShell.drawerOpen` (partials.scripts) slides the drawer in below `lg`.
 --}}
 @php
     $isActiveNav = function (array $routes): bool {
@@ -26,12 +33,17 @@
     };
 @endphp
 
-<aside id="app-sidebar" class="app-sidebar" aria-label="Side navigation">
+<aside id="app-sidebar" x-bind:class="drawerOpen ? 'is-open' : ''"
+       class="fixed inset-y-0 start-0 z-40 flex w-[var(--sidebar-offset)] flex-col overflow-hidden border-e border-slate-200 bg-white max-lg:[&:not(.is-open)]:translate-x-[var(--drawer-off)] dark:border-slate-800 dark:bg-slate-900"
+       aria-label="Side navigation">
+    {{-- Brand mark: the icon is the only element that survives in the rail. --}}
     <div class="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 px-2 dark:border-slate-800">
-        <span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-white">
+        <a href="{{ $brand['url'] }}"
+           title="{{ $brand['name'] }}"
+           class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-white [html[data-sidebar=icons]_&]:mx-auto">
             <i class="bi {{ $brand['icon'] }}" aria-hidden="true"></i>
-        </span>
-        <a href="{{ $brand['url'] }}" class="sidenav-brand-text sidenav-label truncate text-sm font-semibold">
+        </a>
+        <a href="{{ $brand['url'] }}" class="truncate text-sm font-semibold [html[data-sidebar=icons]_&]:hidden">
             {{ $brand['name'] }}
         </a>
     </div>
@@ -47,30 +59,41 @@
                     return false;
                 };
                 $hasActiveChild = $isDeepChildActive($group['items'] ?? []);
+
+                $hasGroupLabel = ($group['label'] ?? '') !== '';
             @endphp
-    
+
             <!-- Top-Level Group Wrapper -->
-            <div x-data="{ isGroupOpen: {{ $hasActiveChild ? 'true' : 'false' }} }" class="mb-5 last:mb-0">
-                @if (($group['label'] ?? '') !== '')
-                    <button 
+            <div x-data="{ isGroupOpen: {{ $hasActiveChild ? 'true' : 'false' }} }"
+                 class="mb-4 last:mb-0 [html[data-sidebar=icons]_&]:mb-1.5">
+                {{-- The group label is a small text divider. It is hidden
+                     entirely in the rail so only item icons remain, and the
+                     tighter margin stops the collapsed groups drifting apart.
+                     In expanded mode it still toggles the group. --}}
+                @if ($hasGroupLabel)
+                    <button
                         type="button"
-                        @click="isGroupOpen = !isGroupOpen"
-                        class="w-full sidenav-group-label mb-1 px-3 flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors duration-150"
+                        x-on:click="isGroupOpen = ! isGroupOpen"
                         :aria-expanded="isGroupOpen.toString()"
-                    >
-                        <span>{{ $group['label'] }}</span>
-                        <i class="bi bi-chevron-down transition-transform duration-50 text-[1px]" 
-                           :class="isGroupOpen ? 'rotate-180' : 'rotate-0' "></i>
+                        title="{{ $group['label'] }}"
+                        class="mb-1 flex w-full items-center gap-2 px-3 [html[data-sidebar=icons]_&]:hidden">
+                        <span class="text-[.65rem] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">{{ $group['label'] }}</span>
+                        <span aria-hidden="true" class="h-px flex-1 bg-slate-200 dark:bg-slate-800"></span>
                     </button>
                 @endif
     
-                <ul x-show="isGroupOpen" x-collapse class="space-y-1" style="display: none;">
+                {{-- Always rendered: in the rail the group is pinned open, since collapsing
+                     it would hide the icons that the rail depends on. --}}
+                <ul x-show="isGroupOpen || iconsOnly"
+                    x-collapse
+                    x-cloak
+                    class="space-y-1">
                     @foreach ($group['items'] as $item)
                         @include('partials.nav-item', [
-                            'item' => $item, 
-                            'isActiveNav' => $isActiveNav, 
+                            'item' => $item,
+                            'isActiveNav' => $isActiveNav,
                             'isDeepChildActive' => $isDeepChildActive,
-                            'depth' => 0 // Start depth tracking at zero
+                            'depth' => 0
                         ])
                     @endforeach
                 </ul>
@@ -82,10 +105,11 @@
     <div class="shrink-0 border-t border-slate-200 p-1 dark:border-slate-800">
         <button type="button"
                 id="sidebar-style-toggle"
-                title="Minimize Side-nav"
-                class="sidenav-link flex w-full items-center gap-3 rounded-lg px-3 py-1 text-sm font-medium text-slate-500 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800">
+                x-on:click="toggleSidebarStyle()"
+                x-bind:title="sidebarStyleTitle"
+                class="flex w-full items-center gap-3 rounded-lg px-3 py-1 text-sm font-medium text-slate-500 transition hover:bg-slate-100 [html[data-sidebar=icons]_&]:justify-center [html[data-sidebar=icons]_&]:px-0 dark:text-slate-400 dark:hover:bg-slate-800">
             <i class="bi bi-layout-sidebar w-5 shrink-0 text-center text-base" aria-hidden="true"></i>
-            <span class="sidenav-label truncate" id="sidebar-style-label">Hide</span>
+            <span class="truncate [html[data-sidebar=icons]_&]:hidden" id="sidebar-style-label" x-text="sidebarStyleLabel">Hide</span>
         </button>
     </div>
 </aside>

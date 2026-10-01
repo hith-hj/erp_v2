@@ -11,14 +11,15 @@
                        Each entry is either
                          ['label' => '…', 'icon' => 'bi-…', 'url' => '…']                  (link)
                          ['label' => '…', 'icon' => 'bi-…', 'action' => '…',                (POST form)
-                          'method' => 'PUT', 'class' => 'menu-item-danger']                  (optional)
+                          'method' => 'PUT', 'danger' => true}                             (optional)
       $showIdentity  – optional (default true), shows the name/email header block
       $showLabel     – optional (default false), shows the name + caret next to
                        the avatar in the toggle
       $name          – optional, distinguishes several menus on the same page
 
-    The behaviour lives in partials.styles (.user-menu) and partials.scripts
-    (any `[data-user-menu]` element on the page).
+    The behaviour lives in the shared `appShell` Alpine component (see
+    partials.scripts); the toggle flips `menuOpen`, which the panel's
+    `x-show` reads.
 --}}
 @php
     $initials = $initials ?? (function (): string {
@@ -41,28 +42,48 @@
             'label' => 'Log out',
             'icon' => 'bi-box-arrow-right',
             'action' => $logoutUrl,
-            'class' => 'menu-item-danger',
+            'danger' => true,
         ] : null,
     ]));
+
+    // Shared row styling. The neutral and the danger variant set the same
+    // properties, so each row picks exactly one of them.
+    $menuItemBase = 'flex w-full items-center gap-[.65rem] rounded-md px-3 py-2 text-start text-sm no-underline';
+
+    $menuItemClass = fn (array $item): string => ! empty($item['danger'])
+        ? $menuItemBase.' text-red-600 hover:bg-red-600/10 hover:text-red-600'
+        : $menuItemBase.' text-slate-700 hover:bg-primary/[.12] hover:text-primary dark:text-slate-300';
 @endphp
 
 @if ($user !== null)
-    <div id="user-menu" data-user-menu="{{ $name ?? 'primary' }}" class="user-menu">
+    <div id="user-menu" data-user-menu="{{ $name ?? 'primary' }}"
+         x-on:click.outside="menuOpen = false"
+         class="relative">
         <button type="button"
                 data-user-menu-toggle
                 id="user-menu-toggle"
                 aria-haspopup="menu"
-                aria-expanded="false"
+                x-bind:aria-expanded="menuOpen ? 'true' : 'false'"
                 aria-label="{{ $label ?? 'Account menu' }}"
-                class="user-menu-toggle group">
-            <span class="user-avatar group-hover:bg-primary/70">{{ $initials }}</span>
+                x-on:click.stop="toggleMenu()"
+                class="group flex h-9 items-center gap-[.4rem] rounded-full transition-colors duration-150">
+            <span class="grid h-8 min-w-8 place-items-center rounded-full bg-primary px-[.2rem] text-[.72rem] font-semibold tracking-[.03em] text-white group-hover:bg-primary/70">{{ $initials }}</span>
             @if ($showLabel ?? false)
                 <span class="hidden max-w-40 truncate text-sm font-medium sm:block">{{ $user->name }}</span>
                 <i class="bi bi-chevron-down hidden text-xs text-slate-400 sm:block" aria-hidden="true"></i>
             @endif
         </button>
 
-        <div class="user-menu-panel" role="menu">
+        <div x-show="menuOpen"
+             x-cloak
+             x-transition:enter="transition ease-out duration-100"
+             x-transition:enter-start="transform opacity-0 scale-95"
+             x-transition:enter-end="transform opacity-100 scale-100"
+             x-transition:leave="transition ease-in duration-75"
+             x-transition:leave-start="transform opacity-100 scale-100"
+             x-transition:leave-end="transform opacity-0 scale-95"
+             class="absolute end-0 top-[calc(100%+.5rem)] z-[60] min-w-56 origin-top-right rounded-[.625rem] border border-slate-200 bg-white p-1 shadow-[0_10px_15px_-3px_rgb(0_0_0/.1),0_4px_6px_-4px_rgb(0_0_0/.1)] dark:border-slate-800 dark:bg-slate-900"
+             role="menu">
             @if ($showIdentity ?? true)
                 <div class="border-b border-slate-100 px-3.5 py-2.5 dark:border-slate-800">
                     <p class="truncate text-sm font-semibold">{{ $user->name }}</p>
@@ -73,7 +94,7 @@
             <div class="py-1">
                 @foreach ($items as $item)
                     @if (! empty($item['url']))
-                        <a href="{{ $item['url'] }}" role="menuitem" class="menu-item {{ $item['class'] ?? '' }}">
+                        <a href="{{ $item['url'] }}" role="menuitem" class="{{ $menuItemClass($item) }}">
                             <i class="bi {{ $item['icon'] ?? 'bi-dot' }}" aria-hidden="true"></i> {{ $item['label'] }}
                         </a>
                     @elseif (! empty($item['action']))
@@ -82,7 +103,7 @@
                             @isset($item['method'])
                                 @method($item['method'])
                             @endisset
-                            <button type="submit" role="menuitem" class="menu-item {{ $item['class'] ?? '' }}">
+                            <button type="submit" role="menuitem" class="{{ $menuItemClass($item) }}">
                                 <i class="bi {{ $item['icon'] ?? 'bi-dot' }}" aria-hidden="true"></i> {{ $item['label'] }}
                             </button>
                         </form>
