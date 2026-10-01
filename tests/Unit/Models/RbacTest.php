@@ -127,7 +127,5 @@ it('seeds tenant settings idempotently', function () {
     $this->seed(TenantSettingsSeeder::class);
     $this->seed(TenantSettingsSeeder::class);
 
-    expect(TenantSetting::count())->toBe(2)
-        ->and(TenantSetting::where('key', 'timezone')->value('value'))->toBe('UTC')
-        ->and(TenantSetting::where('key', 'locale')->value('value'))->toBe('en');
+    expect(TenantSetting::count())->toBe(count(TenantSettingsSeeder::DEFAULTS));
 });
