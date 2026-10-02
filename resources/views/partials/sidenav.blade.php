@@ -34,13 +34,13 @@
 @endphp
 
 <aside id="app-sidebar" x-bind:class="drawerOpen ? 'is-open' : ''"
-       class="fixed inset-y-0 start-0 z-40 flex w-[var(--sidebar-offset)] flex-col overflow-hidden border-e border-slate-200 bg-white max-lg:[&:not(.is-open)]:translate-x-[var(--drawer-off)] dark:border-slate-800 dark:bg-slate-900"
+       class="fixed inset-y-0 start-0 z-40 flex w-[var(--sidebar-offset)] flex-col overflow-hidden border-e border-slate-200 bg-white transition-transform duration-200 ease-out max-lg:w-[var(--drawer-w)] max-lg:[&:not(.is-open)]:translate-x-[var(--drawer-off)] dark:border-slate-800 dark:bg-slate-900"
        aria-label="Side navigation">
     {{-- Brand mark: the icon is the only element that survives in the rail. --}}
-    <div class="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 px-2 dark:border-slate-800">
+    <div class="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 px-1 dark:border-slate-800">
         <a href="{{ $brand['url'] }}"
            title="{{ $brand['name'] }}"
-           class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-white [html[data-sidebar=icons]_&]:mx-auto">
+           class="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-primary text-white [html[data-sidebar=icons]_&]:mx-auto">
             <i class="bi {{ $brand['icon'] }}" aria-hidden="true"></i>
         </a>
         <a href="{{ $brand['url'] }}" class="truncate text-sm font-semibold [html[data-sidebar=icons]_&]:hidden">
@@ -76,8 +76,10 @@
                         x-on:click="isGroupOpen = ! isGroupOpen"
                         :aria-expanded="isGroupOpen.toString()"
                         title="{{ $group['label'] }}"
-                        class="mb-1 flex w-full items-center gap-2 px-3 [html[data-sidebar=icons]_&]:hidden">
-                        <span class="text-[.65rem] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">{{ $group['label'] }}</span>
+                        class="mb-1 flex w-full items-center gap-2 px-2 [html[data-sidebar=icons]_&]:hidden">
+                        <span class="text-sm font-semibold text-slate-400 dark:text-slate-500">
+                            {{ $group['label'] }}
+                        </span>
                         <span aria-hidden="true" class="h-px flex-1 bg-slate-200 dark:bg-slate-800"></span>
                     </button>
                 @endif
@@ -102,12 +104,12 @@
     </nav>
         
 
-    <div class="shrink-0 border-t border-slate-200 p-1 dark:border-slate-800">
+    <div class="shrink-0 border-t border-slate-200  dark:border-slate-800">
         <button type="button"
                 id="sidebar-style-toggle"
                 x-on:click="toggleSidebarStyle()"
                 x-bind:title="sidebarStyleTitle"
-                class="flex w-full items-center gap-3 rounded-lg px-3 py-1 text-sm font-medium text-slate-500 transition hover:bg-slate-100 [html[data-sidebar=icons]_&]:justify-center [html[data-sidebar=icons]_&]:px-0 dark:text-slate-400 dark:hover:bg-slate-800">
+                class="flex w-full items-center gap-3  px-3 py-1 text-sm font-medium text-slate-500 transition hover:bg-slate-100 [html[data-sidebar=icons]_&]:justify-center [html[data-sidebar=icons]_&]:px-0 dark:text-slate-400 dark:hover:bg-slate-800">
             <i class="bi bi-layout-sidebar w-5 shrink-0 text-center text-base" aria-hidden="true"></i>
             <span class="truncate [html[data-sidebar=icons]_&]:hidden" id="sidebar-style-label" x-text="sidebarStyleLabel">Hide</span>
         </button>

@@ -37,28 +37,6 @@
         }
     }
 
-    // $searchItems = [];
-    // foreach ($navGroups as $group) {
-    //     foreach ($group['items'] as $item) {
-    //         if(isset($item['items'])){
-    //             foreach ($item['items'] as $subItem) {
-    //                 $searchItems[] = [
-    //                     'label' => $subItem['label'],
-    //                     'url' => $subItem['url'],
-    //                     'icon' => $subItem['icon'],
-    //                     'section' => (string) ($item['label'] ?? $brand['name']),
-    //                 ];
-    //             }
-    //             continue;
-    //         }
-    //         $searchItems[] = [
-    //             'label' => $item['label'],
-    //             'url' => $item['url'],
-    //             'icon' => $item['icon'],
-    //             'section' => (string) ($group['label'] ?? $brand['name']),
-    //         ];
-    //     }
-    // }
 
     $searchItems = [];
     // Define the recursive flattener
@@ -133,8 +111,6 @@
             },
         };
     </script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 
     @include('partials.styles')
 
@@ -205,7 +181,7 @@
             {{-- Drawer scrim: driven by `appShell.drawerOpen`. --}}
             <div id="app-overlay" aria-hidden="true" x-on:click="closeDrawer()"
                  :class="drawerOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'"
-                 class="fixed inset-0 z-[35] bg-slate-900/55 "></div>
+                 class="fixed inset-0 z-35 bg-slate-900/55 "></div>
         </div>
     @else
         {{-- Guest shell (login): minimal brand bar around the page content. --}}

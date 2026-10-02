@@ -11,6 +11,10 @@
       * `--sidebar-offset` — side-nav gutter shared by the nav and the main
         column. Collapses to the icon rail when the nav is minimised and to
         zero on the off-canvas (small screen) layout.
+      * `--drawer-w` — width of the off-canvas side-nav below `lg`. Kept
+        separate from `--sidebar-offset` because that variable is zeroed on
+        small screens to collapse the main column's gutter; sizing the drawer
+        from it too would leave the drawer zero-width and invisible.
       * `--drawer-off` — off-canvas offset of the side-nav, mirrored in RTL.
       * `--crumb-sep` — breadcrumb separator glyph, mirrored in RTL.
       * Dark-theme shims — the card/table colour utilities used by page
@@ -21,13 +25,16 @@
 <style>
     :root {
         --color-primary: {{ $primary ?? '67 56 202' }};
-        --sidebar-offset: 14rem;
+        --sidebar-offset: 12rem;
+        --drawer-w: 12rem;
         --drawer-off: -100%;
         --crumb-sep: "\203A";
     }
 
-    /* Side-nav minimised to its icon rail. */
-    html[data-sidebar="icons"] { --sidebar-offset: 3rem; }
+    /* Side-nav minimised to its icon rail. `--drawer-w` follows so the
+       off-canvas drawer below `lg` collapses to the rail too, instead of
+       keeping the full label-mode width. */
+    html[data-sidebar="icons"] { --sidebar-offset: 3rem; --drawer-w: 3rem; }
 
     /* Logical direction: mirror the values consumed above. */
     [dir="rtl"] {

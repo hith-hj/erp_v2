@@ -23,10 +23,7 @@
                 {{ $isSubmenuActive
                     ? 'text-slate-900 bg-slate-50/50 dark:text-slate-100 dark:bg-slate-800/30'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100' }}">
-            <i class="bi {{ $item['icon'] ?? 'bi-folder' }} w-5 shrink-0 text-center text-base" aria-hidden="true"></i>
             <span class="truncate text-xs [html[data-sidebar=icons]_&]:hidden">{{ $item['label'] }}</span>
-            <i class="bi bi-chevron-down ms-auto shrink-0 text-slate-400 transition-transform duration-200 [html[data-sidebar=icons]_&]:hidden"
-               :class="isSubOpen ? 'rotate-180' : 'rotate-0'"></i>
         </button>
 
             {{-- Nested items (recursive). The guide line is dropped in the rail, where
@@ -54,12 +51,14 @@
         <a href="{{ $item['url'] ?? '#' }}"
            title="{{ $item['label'] }}"
            @if ($isActive) aria-current="page" @endif
-           class="flex items-center gap-1 rounded-lg py-2 text-sm font-medium transition {{ $indentClass }} [html[data-sidebar=icons]_&]:justify-center [html[data-sidebar=icons]_&]:px-0
+           class="flex items-center gap-1 rounded-md py-2 text-sm font-medium transition {{ $indentClass }} [html[data-sidebar=icons]_&]:justify-center [html[data-sidebar=icons]_&]:px-0
                {{ $isActive
                    ? 'bg-primary text-white shadow-sm font-semibold'
                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100' }}">
             <i class="bi {{ $item['icon'] ?? 'bi-circle' }} w-5 shrink-0 text-center text-base" aria-hidden="true"></i>
-            <span class="truncate {{ $depth > 0 ? 'text-xs' : '' }} [html[data-sidebar=icons]_&]:hidden">{{ $item['label'] }}</span>
+            <span class="truncate {{ $depth > 0 ? 'text-xs' : '' }} [html[data-sidebar=icons]_&]:hidden">
+                {{ $item['label'] }}
+            </span>
         </a>
     @endif
 </li>
