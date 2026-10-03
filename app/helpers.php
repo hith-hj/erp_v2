@@ -122,3 +122,23 @@ if (! function_exists('tenant_primary_color')) {
         return $fallback;
     }
 }
+
+if (! function_exists('tenant_can')) {
+    /**
+     * Whether the signed-in tenant user holds the given ability.
+     *
+     * Blade's `@can` resolves the *default* guard, which is `central`, so it
+     * always reports false on tenant screens. This reads the tenant guard
+     * explicitly and delegates to the same `hasPermission()` the route's `can:`
+     * middleware uses, so a button and the route behind it can never disagree.
+     *
+     * The same expansion applies as for the Gate: a write verb satisfies its
+     * resource's read verb, and a wildcard covers the whole resource.
+     */
+    function tenant_can(string $ability): bool
+    {
+        $user = auth('tenant')->user();
+
+        return $user instanceof App\Models\Primary\User && $user->hasPermission($ability);
+    }
+}

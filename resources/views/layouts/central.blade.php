@@ -17,7 +17,7 @@
     $primary = '67 56 202';
 
     // Central users have no roles or permissions yet, so nothing is hidden today.
-    // The filter is applied anyway so that adding `'roles' => [...]` to an entry
-    // below is all that is needed once the console grows its own RBAC.
+    // The filter is applied anyway: once a central route declares `->can(...)`,
+    // its nav entry is hidden automatically — no key needed in the nav array.
     $navGroups = \App\Support\Navigation::forType('central', auth('central')->user());
 @endphp

@@ -9,10 +9,14 @@
        class="rounded bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary/90">
         Choose operational database
     </a>
-    <a href="{{ route('tenant.materials.index') }}"
-       class="rounded border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium hover:bg-white dark:hover:bg-slate-800">
-        Materials
-    </a>
+    {{-- Mirrors the side-nav: shown only when the user can open the materials
+         list, i.e. holds `materials.view` (which any write verb implies). --}}
+    @if (tenant_can('materials.view'))
+        <a href="{{ route('tenant.materials.index') }}"
+           class="rounded border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium hover:bg-white dark:hover:bg-slate-800">
+            Materials
+        </a>
+    @endif
 @endsection
 
 @section('content')

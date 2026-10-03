@@ -10,16 +10,18 @@ return [
                 'label' => 'Dashboard',
                 'url' => route('tenant.dashboard'),
                 'icon' => 'bi-speedometer2',
+                'route' => 'tenant.dashboard',
                 'routes' => ['tenant.dashboard'],
             ],
             [
                 'label' => 'Databases',
                 'url' => route('tenant.operational-databases.index'),
                 'icon' => 'bi-database',
+                'route' => 'tenant.operational-databases.index',
                 'routes' => ['tenant.operational-databases.*'],
-                // Same ability the Gate uses (TenancyServiceProvider), so the
-                // entry disappears for roles without `databases.*`.
-                'ability' => 'databases.*',
+                // Unguarded route ⇒ visible to every signed-in user, matching
+                // the selector itself (Spec §16). Visibility is derived from
+                // the route's `can:` middleware, never declared here.
             ],
         ],
     ],
@@ -30,8 +32,10 @@ return [
                 'label' => 'Materials',
                 'url' => route('tenant.materials.index'),
                 'icon' => 'bi-box-seam',
+                // Landing route — the screen this link opens. Its `can:materials.view`
+                // is what shows or hides the entry, so no ability is written here.
+                'route' => 'tenant.materials.index',
                 'routes' => ['tenant.materials.*'],
-                'ability' => 'databases.*',
             ],
         ],
     ],

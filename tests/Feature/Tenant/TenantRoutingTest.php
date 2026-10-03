@@ -9,8 +9,36 @@ declare(strict_types=1);
 */
 
 use App\Http\Middleware\RequireOperationalDatabase;
+use App\Models\Central\TenantDatabase;
 use App\Models\Operational\Material;
+use App\Models\Primary\Permission;
+use App\Models\Primary\Role;
+use App\Models\Primary\User as PrimaryUser;
 use App\Services\Database\TenantConnectionManager;
+use Database\Seeders\Primary\RbacSeeder;
+
+/**
+ * A tenant user granted exactly the named permissions, with access to the given
+ * operational database — the shape a narrowed-down role produces in production.
+ *
+ * @param  array<int, string>  $permissions
+ */
+function materials_user(string $role, array $permissions, TenantDatabase $operationalDatabase): PrimaryUser
+{
+    $user = create_tenant_user($role.'@acme.test');
+    grant_operational_database_access($user, $operationalDatabase);
+
+    $model = Role::firstOrCreate(['name' => $role]);
+    $model->permissions()->sync(
+        array_map(
+            static fn (string $name) => Permission::firstOrCreate(['name' => $name])->id,
+            $permissions
+        )
+    );
+    $user->roles()->sync([$model->id]);
+
+    return $user->fresh();
+}
 
 beforeEach(function () {
     $this->acme = create_tenant_with_domain('acme.localhost');
@@ -20,6 +48,11 @@ beforeEach(function () {
     $this->france = create_operational_database($this->acme, ['name' => 'france', 'is_default' => false]);
 
     $this->user = create_tenant_user();
+
+    // Materials is permission-gated on the route (`can:materials.*`), so seed
+    // the tenant's RBAC and give the user a role that holds the permission.
+    $this->seed(RbacSeeder::class);
+    $this->user->roles()->attach(Role::where('name', 'manager')->firstOrFail());
 
     grant_operational_database_access($this->user, $this->germany);
     grant_operational_database_access($this->user, $this->france);
@@ -205,9 +238,123 @@ it('fails closed on materials when the tenant has no operational database', func
     create_tenant_primary_database($bare);
     $bareUser = create_tenant_user('admin@bare.test');
 
+    // Route authorisation runs before the operational-database check, so the
+    // user needs the permission for the request to reach the fail-closed 409.
+    $this->seed(RbacSeeder::class);
+    $bareUser->roles()->attach(Role::where('name', 'manager')->firstOrFail());
+
     $this->actingAs($bareUser, 'tenant')
         ->get('http://bare.localhost/materials')
         ->assertStatus(409);
+});
+
+it('forbids materials without the materials permission', function () {
+    $noPermission = create_tenant_user('noperm@acme.test');
+    grant_operational_database_access($noPermission, $this->germany);
+
+    // A plain authenticated user holds no `materials.*` grant at all: the route
+    // (and its side-nav entry) is denied rather than merely hidden.
+    $this->actingAs($noPermission, 'tenant')
+        ->withSession($this->session)
+        ->get('http://acme.localhost/materials')
+        ->assertForbidden();
+});
+
+it('lets a read-only user list materials but not create them', function () {
+    $reader = materials_user('reader', ['materials.view'], $this->germany);
+
+    // The list renders, and the create button is not offered...
+    $this->actingAs($reader, 'tenant')
+        ->withSession($this->session)
+        ->get('http://acme.localhost/materials')
+        ->assertOk()
+        ->assertDontSee('New material');
+
+    // ...and reaching the screen by URL is refused too.
+    $this->actingAs($reader, 'tenant')
+        ->withSession($this->session)
+        ->get('http://acme.localhost/materials/create')
+        ->assertForbidden();
+});
+
+it('lets a create-only user list and create materials, because create implies view', function () {
+    $clerk = materials_user('clerk', ['materials.create'], $this->germany);
+
+    $this->actingAs($clerk, 'tenant')
+        ->withSession($this->session)
+        ->get('http://acme.localhost/materials')
+        ->assertOk()
+        ->assertSee('New material');
+
+    $this->actingAs($clerk, 'tenant')
+        ->withSession($this->session)
+        ->post('http://acme.localhost/materials', [
+            'name' => 'Copper Wire',
+            'description' => '1.5 mm',
+        ])->assertRedirect('http://acme.localhost/materials');
+
+    expect(Material::query()->where('name', 'Copper Wire')->exists())->toBeTrue();
+});
+
+it('denies update and delete to a read-only user', function () {
+    app(TenantConnectionManager::class)->initialize($this->germany);
+    $material = Material::create(['name' => 'Steel Plate']);
+
+    $reader = materials_user('reader2', ['materials.view'], $this->germany);
+
+    // The detail screen falls back to a read-only view: no edit form, no delete.
+    $this->actingAs($reader, 'tenant')
+        ->withSession($this->session)
+        ->get('http://acme.localhost/materials/'.$material->id)
+        ->assertOk()
+        ->assertSee('Steel Plate')
+        ->assertDontSee('Delete material')
+        ->assertDontSee('Save');
+
+    $this->actingAs($reader, 'tenant')
+        ->withSession($this->session)
+        ->put('http://acme.localhost/materials/'.$material->id, ['name' => 'Hacked'])
+        ->assertForbidden();
+
+    $this->actingAs($reader, 'tenant')
+        ->withSession($this->session)
+        ->delete('http://acme.localhost/materials/'.$material->id)
+        ->assertForbidden();
+
+    expect($material->fresh()->name)->toBe('Steel Plate');
+});
+
+it('lets an update-only user edit but not create or delete', function () {
+    app(TenantConnectionManager::class)->initialize($this->germany);
+    $material = Material::create(['name' => 'Steel Plate']);
+
+    $editor = materials_user('editor', ['materials.update'], $this->germany);
+
+    // update implies view, so the screen is reachable and the save form shown.
+    $this->actingAs($editor, 'tenant')
+        ->withSession($this->session)
+        ->get('http://acme.localhost/materials/'.$material->id)
+        ->assertOk()
+        ->assertSee('Save')
+        ->assertDontSee('Delete material');
+
+    $this->actingAs($editor, 'tenant')
+        ->withSession($this->session)
+        ->put('http://acme.localhost/materials/'.$material->id, ['name' => 'Steel Plate XL'])
+        ->assertRedirect('http://acme.localhost/materials/'.$material->id);
+
+    // No create, no delete.
+    $this->actingAs($editor, 'tenant')
+        ->withSession($this->session)
+        ->post('http://acme.localhost/materials', ['name' => 'Copper Wire'])
+        ->assertForbidden();
+
+    $this->actingAs($editor, 'tenant')
+        ->withSession($this->session)
+        ->delete('http://acme.localhost/materials/'.$material->id)
+        ->assertForbidden();
+
+    expect($material->fresh()->name)->toBe('Steel Plate XL');
 });
 
 it('is not reachable from the central host', function () {

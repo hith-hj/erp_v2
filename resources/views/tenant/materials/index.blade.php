@@ -9,10 +9,14 @@
 @endsection
 
 @section('actions')
-    <a href="{{ route('tenant.materials.create') }}"
-       class="rounded bg-primary px-2 py-2 text-sm font-medium text-white hover:bg-primary/90">
-        New material
-    </a>
+    {{-- Matches `can:materials.create` on the create/store routes, so the button
+         is never offered to a user who would be denied the screen. --}}
+    @if (tenant_can('materials.create'))
+        <a href="{{ route('tenant.materials.create') }}"
+           class="rounded bg-primary px-2 py-2 text-sm font-medium text-white hover:bg-primary/90">
+            New material
+        </a>
+    @endif
 @endsection
 
 @section('content')

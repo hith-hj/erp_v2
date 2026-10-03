@@ -20,6 +20,30 @@ use Illuminate\Support\Facades\Gate;
 
 uses(Tests\TestCase::class);
 
+/**
+ * A tenant user holding exactly the named role, granted exactly the named
+ * permissions and nothing else.
+ *
+ * Grants are synced rather than attached, so the result never depends on what
+ * the seeder (or another test) left on the shared role rows.
+ *
+ * @param  array<int, string>  $permissions
+ */
+function navRbacUser(string $role, array $permissions): User
+{
+    $user = create_tenant_user($role.'@acme.test');
+    $model = Role::firstOrCreate(['name' => $role]);
+    $model->permissions()->sync(
+        array_map(
+            static fn (string $name) => Permission::firstOrCreate(['name' => $name])->id,
+            $permissions
+        )
+    );
+    $user->roles()->sync([$model->id]);
+
+    return $user->fresh();
+}
+
 beforeEach(function () {
     $this->seed(RbacSeeder::class);
 });
@@ -41,18 +65,32 @@ it('seeds the tenant roles and permissions', function () {
     expect(Role::query()->orderBy('name')->pluck('name')->all())
         ->toBe(['admin', 'manager', 'user'])
         ->and(Permission::query()->orderBy('name')->pluck('name')->all())
-        ->toBe(['databases.*', 'users.*']);
+        ->toBe([
+            'databases.*',
+            'materials.create',
+            'materials.delete',
+            'materials.update',
+            'materials.view',
+            'users.*',
+        ]);
 });
 
-it('grants every permission to admin, database permissions to manager and none to user', function () {
+it('grants every permission to admin, database and material permissions to manager and none to user', function () {
     $admin = Role::where('name', 'admin')->firstOrFail();
     $manager = Role::where('name', 'manager')->firstOrFail();
     $user = Role::where('name', 'user')->firstOrFail();
 
     expect($admin->permissions()->pluck('name')->sort()->values()->all())
-        ->toBe(['databases.*', 'users.*'])
-        ->and($manager->permissions()->pluck('name')->all())
-        ->toBe(['databases.*'])
+        ->toBe([
+            'databases.*',
+            'materials.create',
+            'materials.delete',
+            'materials.update',
+            'materials.view',
+            'users.*',
+        ])
+        ->and($manager->permissions()->pluck('name')->sort()->values()->all())
+        ->toBe(['databases.*', 'materials.create', 'materials.delete', 'materials.update', 'materials.view'])
         ->and($user->permissions()->count())->toBe(0);
 });
 
@@ -60,7 +98,7 @@ it('seeds roles and permissions idempotently', function () {
     $this->seed(RbacSeeder::class);
 
     expect(Role::count())->toBe(3)
-        ->and(Permission::count())->toBe(2);
+        ->and(Permission::count())->toBe(6);
 });
 
 it('expands wildcard permissions when answering hasPermission', function () {
@@ -104,6 +142,59 @@ it('authorises administrative abilities through permissions and the admin role',
         ->and(Gate::forUser($manager)->allows('manage-users'))->toBeFalse()
         ->and(Gate::forUser($plain)->allows('manage-databases'))->toBeFalse()
         ->and(Gate::forUser($plain)->allows('manage-users'))->toBeFalse();
+});
+
+it('resolves a raw permission ability named by a can: middleware to the stored grant', function () {
+    // `Route::can('materials.view')` installs `can:materials.view`; the generic
+    // Gate::before maps that straight onto the permission, so a route (and the
+    // side-nav entry derived from it) follows the tenant's RBAC.
+    $manager = create_tenant_user('manager@acme.test');
+    $manager->roles()->attach(Role::where('name', 'manager')->firstOrFail()->id);
+
+    $plain = create_tenant_user('user@acme.test');
+    $plain->roles()->attach(Role::where('name', 'user')->firstOrFail()->id);
+
+    expect(Gate::forUser($manager)->allows('materials.view'))->toBeTrue()
+        ->and(Gate::forUser($manager)->allows('materials.create'))->toBeTrue()
+        ->and(Gate::forUser($manager)->allows('databases.*'))->toBeTrue()
+        ->and(Gate::forUser($plain)->allows('materials.view'))->toBeFalse()
+        ->and(Gate::forUser($plain)->allows('users.*'))->toBeFalse();
+});
+
+it('treats a write verb as implying the resource read verb, and only that way round', function () {
+    $writer = navRbacUser('writer', ['materials.create']);
+    $reader = navRbacUser('reader', ['materials.view']);
+
+    // create/update/delete/archive/restore all satisfy `materials.view`: acting
+    // on a record one may not view is never useful.
+    expect($writer->hasPermission('materials.view'))->toBeTrue()
+        ->and($writer->hasPermission('materials.create'))->toBeTrue();
+
+    // The implication is strictly one-directional — a reader never gains a
+    // write verb.
+    expect($reader->hasPermission('materials.view'))->toBeTrue()
+        ->and($reader->hasPermission('materials.create'))->toBeFalse()
+        ->and($reader->hasPermission('materials.update'))->toBeFalse()
+        ->and($reader->hasPermission('materials.delete'))->toBeFalse();
+});
+
+it('grants an ability from any ancestor wildcard', function () {
+    $deep = navRbacUser('deep', ['catalogue.materials.*']);
+
+    // `catalogue.materials.*` covers its own verbs, including ones the map only
+    // anticipates (archive), but reaches nothing outside its subtree.
+    expect($deep->hasPermission('catalogue.materials.view'))->toBeTrue()
+        ->and($deep->hasPermission('catalogue.materials.archive'))->toBeTrue()
+        ->and($deep->hasPermission('catalogue.materials.update'))->toBeTrue()
+        ->and($deep->hasPermission('catalogue.other.view'))->toBeFalse();
+});
+
+it('lets a top-level wildcard satisfy every ancestor ability of that resource', function () {
+    $broad = navRbacUser('broad', ['catalogue.*']);
+
+    expect($broad->hasPermission('catalogue.materials.view'))->toBeTrue()
+        ->and($broad->hasPermission('catalogue.materials.create'))->toBeTrue()
+        ->and($broad->hasPermission('catalogue.orders.view'))->toBeTrue();
 });
 
 it('never bypasses the explicit operational database grant, not even for admins', function () {

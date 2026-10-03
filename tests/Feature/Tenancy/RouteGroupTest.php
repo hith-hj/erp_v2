@@ -193,6 +193,37 @@ it('scopes operational routes to the operational database and re-scopes all thre
         ->and($authPosition)->toBeLessThan($operationalDatabasePosition);
 });
 
+it('gates each material route behind its own verb', function () {
+    // Each `can:` is the single source of truth: it authorises the request and
+    // supplies the ability the side-nav derives visibility from.
+    $abilities = [
+        'tenant.materials.index' => 'can:materials.view',
+        'tenant.materials.show' => 'can:materials.view',
+        'tenant.materials.create' => 'can:materials.create',
+        'tenant.materials.store' => 'can:materials.create',
+        'tenant.materials.update' => 'can:materials.update',
+        'tenant.materials.destroy' => 'can:materials.delete',
+    ];
+
+    foreach ($abilities as $name => $middleware) {
+        expect(Route::getRoutes()->getByName($name)->gatherMiddleware())
+            ->toContain($middleware);
+    }
+});
+
+it('leaves the operational database selector ungated so its nav entry mirrors reachability', function () {
+    // The selector carries no permission — every authenticated user may open it
+    // (it lists only granted databases) — so its nav entry stays visible to all.
+    foreach (['tenant.operational-databases.index', 'tenant.operational-databases.select'] as $name) {
+        $guarded = array_filter(
+            Route::getRoutes()->getByName($name)->gatherMiddleware(),
+            static fn ($middleware): bool => is_string($middleware) && str_starts_with($middleware, 'can:')
+        );
+
+        expect($guarded)->toBeEmpty();
+    }
+});
+
 it('keeps the operational database selector outside the operational database middleware', function () {
     // A user whose selected operational database just became unavailable must still be
     // able to reach the selector in order to switch away from it (Spec §16).

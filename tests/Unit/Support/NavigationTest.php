@@ -7,12 +7,29 @@ use App\Models\Primary\Role;
 use App\Models\Primary\User;
 use App\Support\Navigation;
 use Database\Seeders\Primary\RbacSeeder;
+use Illuminate\Support\Facades\Route;
 
 uses(Tests\TestCase::class);
 
 beforeEach(function () {
     $this->seed(RbacSeeder::class);
+
+    registerNavRoutes();
 });
+
+/**
+ * Register the routes the fixture points at, exactly as the app declares them:
+ * the authorization requirement lives on the route, not on the nav entry.
+ */
+function registerNavRoutes(): void
+{
+    Route::get('/_nav/dashboard', fn () => '')->name('nav.dashboard');
+    Route::get('/_nav/databases', fn () => '')->name('nav.databases.index');
+    Route::get('/_nav/databases/select', fn () => '')->name('nav.databases.select');
+    Route::get('/_nav/materials', fn () => '')->name('nav.materials.index')->can('materials.view');
+    Route::get('/_nav/materials/create', fn () => '')->name('nav.materials.create')->can('materials.create');
+    Route::get('/_nav/users', fn () => '')->name('nav.users.index')->can('users.view');
+}
 
 /**
  * A user holding exactly the named role, with exactly the named permissions.
@@ -36,8 +53,10 @@ function navUser(string $role, array $permissions = []): User
 }
 
 /**
- * Builds the shape the layouts hand to the shell: groups of items, where an
- * item may carry `roles` / `ability` constraints and nested `items`.
+ * The shape the layouts hand to the shell: groups of items where an item names
+ * the screen its link opens under `route`, and the route names it highlights
+ * for under `routes`. There is deliberately no `ability` or `roles` key —
+ * visibility is read from those routes.
  */
 function navFixture(): array
 {
@@ -45,14 +64,20 @@ function navFixture(): array
         [
             'label' => 'Management',
             'items' => [
-                ['label' => 'Dashboard', 'ability' => null],
-                ['label' => 'Databases', 'ability' => 'databases.*'],
+                ['label' => 'Dashboard', 'route' => 'nav.dashboard', 'routes' => ['nav.dashboard']],
+                ['label' => 'Databases', 'route' => 'nav.databases.index', 'routes' => ['nav.databases.*']],
             ],
         ],
         [
-            'label' => 'Admin only',
+            'label' => 'Operations',
             'items' => [
-                ['label' => 'Users', 'roles' => ['admin']],
+                ['label' => 'Materials', 'route' => 'nav.materials.index', 'routes' => ['nav.materials.*']],
+            ],
+        ],
+        [
+            'label' => 'Administration',
+            'items' => [
+                ['label' => 'Users', 'route' => 'nav.users.index', 'routes' => ['nav.users.*']],
             ],
         ],
         [
@@ -60,10 +85,11 @@ function navFixture(): array
             'items' => [
                 [
                     'label' => 'Parent',
-                    'ability' => 'databases.*',
+                    'route' => 'nav.materials.index',
+                    'routes' => ['nav.materials.*'],
                     'items' => [
-                        ['label' => 'Child open', 'ability' => null],
-                        ['label' => 'Child guarded', 'roles' => ['admin']],
+                        ['label' => 'Child open', 'route' => 'nav.dashboard', 'routes' => ['nav.dashboard']],
+                        ['label' => 'Child guarded', 'route' => 'nav.users.index', 'routes' => ['nav.users.*']],
                     ],
                 ],
             ],
@@ -97,36 +123,64 @@ function navLabels(array $groups): array
     return $labels;
 }
 
-it('keeps unconstrained entries and drops ones the role cannot reach', function () {
+it('keeps unguarded entries and drops ones the user cannot reach', function () {
     $groups = Navigation::visible(navFixture(), navUser('plain'));
 
-    expect(navLabels($groups))->toBe(['Dashboard']);
+    // Dashboard and Databases point at unguarded routes; Materials and Users
+    // are behind `can:` middleware the user has no grant for.
+    expect(navLabels($groups))->toBe(['Dashboard', 'Databases']);
 });
 
-it('shows wildcard-permission entries to a role that holds the grant', function () {
-    $groups = Navigation::visible(navFixture(), navUser('manager', ['databases.*']));
+it('shows a permission-gated entry to a holder of that permission', function () {
+    $groups = Navigation::visible(navFixture(), navUser('manager', ['materials.*']));
 
-    // `manager` holds `databases.*` but is not an admin, so the role-gated
-    // 'Users' entry and the nested 'Child guarded' both stay hidden.
-    expect(navLabels($groups))->toBe(['Dashboard', 'Databases', 'Parent', 'Child open']);
+    // `materials.*` reveals Materials and the nested `Parent` (plus its
+    // unguarded `Child open`); it says nothing about Users, so the
+    // `users.*`-gated entry and `Child guarded` stay hidden.
+    expect(navLabels($groups))->toBe(['Dashboard', 'Databases', 'Materials', 'Parent', 'Child open']);
 });
 
-it('shows role-gated entries to an admin', function () {
-    // Mirrors the seeded `admin` role, which holds every grant.
+it('shows a write-only grant because it implies the read verb', function () {
+    // The landing route asks for `materials.view`, which every write verb
+    // implies (HasRoles::IMPLIES) — a user who may create a material can also
+    // open the list, so the entry must be shown.
+    $groups = Navigation::visible(navFixture(), navUser('clerk', ['materials.create']));
+
+    expect(navLabels($groups))->toBe(['Dashboard', 'Databases', 'Materials', 'Parent', 'Child open']);
+});
+
+it('gates an entry on its landing route, not on every route it highlights', function () {
+    // The wider `routes` pattern also matches the unguarded dashboard, but the
+    // landing route is the screen the link opens — and the screen the user would
+    // be denied. The entry must therefore stay hidden.
+    $groups = Navigation::visible([
+        ['label' => 'G', 'items' => [
+            [
+                'label' => 'Landing gated',
+                'route' => 'nav.users.index',
+                'routes' => ['nav.users.*', 'nav.dashboard'],
+            ],
+        ]],
+    ], navUser('plain'));
+
+    expect($groups)->toBe([]);
+});
+
+it('shows every entry to an admin', function () {
     $labels = navLabels(Navigation::visible(
         navFixture(),
-        navUser('admin', ['databases.*', 'users.*'])
+        navUser('admin', ['materials.*', 'users.*'])
     ));
 
     expect($labels)->toBe([
-        'Dashboard', 'Databases', 'Users', 'Parent', 'Child open', 'Child guarded',
+        'Dashboard', 'Databases', 'Materials', 'Users', 'Parent', 'Child open', 'Child guarded',
     ]);
 });
 
 it('drops a group once its last item is filtered out', function () {
     $labels = array_column(Navigation::visible(navFixture(), navUser('plain')), 'label');
 
-    // 'Management' keeps Dashboard; 'Admin only' and 'Nested' go entirely.
+    // 'Management' keeps Dashboard + Databases; the other three groups go.
     expect($labels)->toBe(['Management']);
 });
 
@@ -135,39 +189,39 @@ it('prunes nested items and removes a parent left with no children', function ()
         ['label' => 'G', 'items' => [
             [
                 'label' => 'Parent',
-                'ability' => 'databases.*',
+                'route' => 'nav.materials.index',
+                'routes' => ['nav.materials.*'],
                 'items' => [
-                    ['label' => 'Kept', 'ability' => null],
-                    ['label' => 'Dropped', 'roles' => ['admin']],
+                    ['label' => 'Kept', 'route' => 'nav.dashboard', 'routes' => ['nav.dashboard']],
+                    ['label' => 'Dropped', 'route' => 'nav.users.index', 'routes' => ['nav.users.*']],
                 ],
             ],
         ]],
-    ], navUser('manager', ['databases.*']));
+    ], navUser('manager', ['materials.*']));
 
     expect(array_column($groups[0]['items'][0]['items'], 'label'))->toBe(['Kept']);
 
-    // A role that cannot see the parent at all takes the whole group with it,
-    // even though the child itself carries no constraint.
+    // A user who cannot reach the parent takes the whole group with it, even
+    // though the child itself carries no requirement.
     expect(Navigation::visible([
         ['label' => 'G', 'items' => [
-            ['label' => 'Parent', 'ability' => 'databases.*', 'items' => [
-                ['label' => 'Kept', 'ability' => null],
+            ['label' => 'Parent', 'route' => 'nav.materials.index', 'routes' => ['nav.materials.*'], 'items' => [
+                ['label' => 'Kept', 'route' => 'nav.dashboard', 'routes' => ['nav.dashboard']],
             ]],
         ]],
     ], navUser('plain')))->toBe([]);
 });
 
 it('fails closed for a user model without rbac methods', function () {
-    // Central users expose neither hasRole() nor hasPermission(). A constrained
-    // entry therefore cannot be proven visible, so it is hidden rather than
-    // shown on trust. Unconstrained entries are unaffected.
+    // Central users expose no RBAC. A permission-gated route therefore cannot
+    // be proven visible, so its entry is hidden; unguarded entries survive.
     $central = new App\Models\Central\User(['name' => 'Root']);
 
     expect(navLabels(Navigation::visible(navFixture(), $central)))
-        ->toBe(['Dashboard']);
+        ->toBe(['Dashboard', 'Databases']);
 });
 
 it('leaves the definition intact when there is no user', function () {
     expect(navLabels(Navigation::visible(navFixture(), null)))
-        ->toBe(['Dashboard', 'Databases', 'Users', 'Parent', 'Child open', 'Child guarded']);
+        ->toBe(['Dashboard', 'Databases', 'Materials', 'Users', 'Parent', 'Child open', 'Child guarded']);
 });

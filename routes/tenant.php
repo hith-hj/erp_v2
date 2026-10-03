@@ -65,6 +65,13 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
             // Re-scope all three managers once the operational database is resolved, so
             // cache keys, queue payloads and storage roots all include
             // `db:{operationalDatabaseUlid}` (Spec §36).
+            //
+            // Each route carries its own `can:` ability, and that ability is the
+            // single source of truth: it authorises the request *and* drives the
+            // side-nav entry, whose visibility is derived from this route rather
+            // than declared in the nav array. Reading routes ask for
+            // `materials.view`, which any write verb implies (HasRoles::IMPLIES)
+            // — so a user who may create or edit a material can also see it.
             Route::middleware([
                 'require-operational-database',
                 'open-operational-database',
@@ -72,12 +79,29 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                 'scoped-queue',
                 'scoped-storage',
             ])->group(function (): void {
-                Route::get('/materials', [MaterialController::class, 'index'])->name('materials.index');
-                Route::get('/materials/create', [MaterialController::class, 'create'])->name('materials.create');
-                Route::post('/materials', [MaterialController::class, 'store'])->name('materials.store');
-                Route::get('/materials/{material}', [MaterialController::class, 'show'])->name('materials.show');
-                Route::put('/materials/{material}', [MaterialController::class, 'update'])->name('materials.update');
-                Route::delete('/materials/{material}', [MaterialController::class, 'destroy'])->name('materials.destroy');
+                Route::get('/materials', [MaterialController::class, 'index'])
+                    ->name('materials.index')
+                    ->can('materials.view');
+
+                Route::get('/materials/create', [MaterialController::class, 'create'])
+                    ->name('materials.create')
+                    ->can('materials.create');
+
+                Route::post('/materials', [MaterialController::class, 'store'])
+                    ->name('materials.store')
+                    ->can('materials.create');
+
+                Route::get('/materials/{material}', [MaterialController::class, 'show'])
+                    ->name('materials.show')
+                    ->can('materials.view');
+
+                Route::put('/materials/{material}', [MaterialController::class, 'update'])
+                    ->name('materials.update')
+                    ->can('materials.update');
+
+                Route::delete('/materials/{material}', [MaterialController::class, 'destroy'])
+                    ->name('materials.destroy')
+                    ->can('materials.delete');
             });
         });
     });

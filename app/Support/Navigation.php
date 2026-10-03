@@ -5,7 +5,12 @@ declare(strict_types=1);
 namespace App\Support;
 
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Gate;
+// Aliased: the concrete Route class is imported above for the ability helper.
+use Illuminate\Support\Facades\Route as RouteFacade;
+use Illuminate\Support\Str;
 
 /**
  * Prunes the side-nav definition down to what the signed-in user may see.
@@ -13,18 +18,32 @@ use Illuminate\Support\Facades\File;
  * The layouts describe the whole navigation as plain arrays and hand the result
  * to the shell; this is the single place that decides which entries survive.
  *
- * Two optional keys drive the decision, and they are OR-ed together:
+ * Visibility is derived from the route an entry points at, never declared on
+ * the entry itself. Each entry names the screen its link opens under `route`
+ * (and the route names it highlights for under `routes`); this class reads the
+ * `can:` middleware — the one `Route::can('ability')` installs — off that route
+ * and asks the Gate whether the signed-in user holds the ability:
  *
- *   'roles'   => ['admin', 'manager']  — visible to any of these roles
- *   'ability' => 'databases.*'         — visible to holders of the permission
+ *   Route::get('/materials', ...)->can('materials.view');
  *
- * An item with neither key is visible to everyone. `ability` accepts the same
- * wildcard form as User::hasPermission(), so `databases.*` covers a specific
- * ability such as `databases.view`.
+ * Because the Gate resolves the ability against the user's roles and
+ * permissions at request time, a menu entry follows whatever RBAC the database
+ * currently holds; no role or permission is repeated in the nav array.
  *
- * This is presentation only — it hides links a user cannot use. It is NOT an
- * authorization boundary: every route behind a hidden entry must still be
- * protected by its own middleware / Gate.
+ *   * the landing route is the source of truth, so an entry is shown exactly
+ *     when the user can open the link — never a link that would 403;
+ *   * a write verb satisfies its resource's read verb (see HasRoles::IMPLIES),
+ *     so a user who may create or edit a material also sees the list;
+ *   * an entry whose route declares no `can:` ability is visible to every
+ *     authenticated user;
+ *   * an entry without a `route` falls back to the union of the abilities its
+ *     `routes` patterns require, satisfied by any one of them (OR);
+ *   * submenus recurse, and a parent or group is dropped once nothing it
+ *     contains survives.
+ *
+ * This is presentation only — it hides links a user cannot use. Access is
+ * enforced by the very `can:` middleware this filter mirrors, which is the
+ * source of truth it follows.
  */
 final class Navigation
 {
@@ -109,21 +128,128 @@ final class Navigation
             return true;
         }
 
-        $roles = $item['roles'] ?? [];
-        $ability = $item['ability'] ?? null;
+        $abilities = self::abilities($item);
 
-        if ($roles === [] && $ability === null) {
+        // A route with no authorization requirement is open to every
+        // authenticated user, so its entry stays visible.
+        if ($abilities === []) {
             return true;
         }
 
-        foreach ((array) $roles as $role) {
-            if (method_exists($user, 'hasRole') && $user->hasRole($role)) {
+        $gate = Gate::forUser($user);
+
+        foreach ($abilities as $ability) {
+            if ($gate->allows($ability)) {
                 return true;
             }
         }
 
-        return $ability !== null
-            && method_exists($user, 'hasPermission')
-            && $user->hasPermission($ability);
+        return false;
+    }
+
+    /**
+     * The Gate abilities that decide whether the entry can be reached.
+     *
+     * @param  array<string, mixed>  $item
+     * @return array<int, string>
+     */
+    private static function abilities(array $item): array
+    {
+        // The landing route is the screen this entry's link opens, so its
+        // requirement is the one that matters: reading only it guarantees the
+        // link is never shown to a user who would be denied the screen.
+        $landing = $item['route'] ?? null;
+
+        if (is_string($landing) && $landing !== '') {
+            $route = self::routeByName($landing);
+
+            return $route instanceof Route ? array_values(array_unique(self::abilitiesOf($route))) : [];
+        }
+
+        // Fallback for an entry without a landing route: the union of what every
+        // route under `routes` requires, satisfied by any one of them.
+        $patterns = $item['routes'] ?? null;
+
+        if ($patterns === null) {
+            return [];
+        }
+
+        $abilities = [];
+
+        foreach (RouteFacade::getRoutes()->getRoutes() as $route) {
+            $name = $route->getName();
+
+            if ($name === null || ! self::matches((array) $patterns, $name)) {
+                continue;
+            }
+
+            $abilities = array_merge($abilities, self::abilitiesOf($route));
+        }
+
+        return array_values(array_unique($abilities));
+    }
+
+    /**
+     * The registered route with the given name, or null.
+     *
+     * The collection's name lookup is only rebuilt once after the framework
+     * boots, so a route registered later (a package, or a route declared in a
+     * test) is not in it even though it carries the name. Falling back to a scan
+     * keeps the filter correct for those too — and an entry whose route cannot
+     * be found is treated as unguarded rather than silently denied.
+     */
+    private static function routeByName(string $name): ?Route
+    {
+        $route = RouteFacade::getRoutes()->getByName($name);
+
+        if ($route instanceof Route) {
+            return $route;
+        }
+
+        foreach (RouteFacade::getRoutes()->getRoutes() as $candidate) {
+            if ($candidate->getName() === $name) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The Gate abilities a route requires, read from the `can:` middleware
+     * Laravel's Route::can() installs.
+     *
+     * @return array<int, string>
+     */
+    private static function abilitiesOf(Route $route): array
+    {
+        $abilities = [];
+
+        foreach ($route->gatherMiddleware() as $middleware) {
+            if (is_string($middleware) && str_starts_with($middleware, 'can:')) {
+                // `can:<ability>` or `can:<ability>,<arguments…>`.
+                $ability = strtok(mb_substr($middleware, 4), ',');
+
+                if (is_string($ability) && $ability !== '') {
+                    $abilities[] = $ability;
+                }
+            }
+        }
+
+        return $abilities;
+    }
+
+    /**
+     * @param  array<int, string>  $patterns
+     */
+    private static function matches(array $patterns, string $name): bool
+    {
+        foreach ($patterns as $pattern) {
+            if (Str::is((string) $pattern, $name)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

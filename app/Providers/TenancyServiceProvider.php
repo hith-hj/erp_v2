@@ -178,6 +178,17 @@ final class TenancyServiceProvider extends ServiceProvider
             fn (PrimaryUser $user): bool => $user->hasPermission('users.*')
         );
 
+        // Any `can:<ability>` a route declares resolves against the tenant's
+        // RBAC, so a route (and the side-nav entry derived from it) follows the
+        // permissions stored in the database. An ability the user's roles grant
+        // is allowed outright; `null` leaves everything else to the definitions
+        // and the admin bypass below.
+        Gate::before(function (mixed $user, string $ability): ?bool {
+            return $user instanceof PrimaryUser && $user->hasPermission($ability)
+                ? true
+                : null;
+        });
+
         Gate::before(function (mixed $user, string $ability): ?bool {
             if ($user instanceof PrimaryUser
                 && str_starts_with($ability, 'manage-')
