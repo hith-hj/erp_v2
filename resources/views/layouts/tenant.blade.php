@@ -23,34 +23,5 @@
         (string) hexdec(substr($hex, 5, 2)),
     ]);
 
-    $navGroups = [
-        [
-            'label' => 'Management',
-            'items' => [
-                [
-                    'label' => 'Dashboard',
-                    'url' => route('tenant.dashboard'),
-                    'icon' => 'bi-speedometer2',
-                    'routes' => ['tenant.dashboard'],
-                ],
-                [
-                    'label' => 'Databases',
-                    'url' => route('tenant.operational-databases.index'),
-                    'icon' => 'bi-database',
-                    'routes' => ['tenant.operational-databases.*'],
-                ],
-            ],
-        ],
-        [
-            'label' => 'Operations',
-            'items' => [
-                [
-                    'label' => 'Materials',
-                    'url' => route('tenant.materials.index'),
-                    'icon' => 'bi-box-seam',
-                    'routes' => ['tenant.materials.*'],
-                ],
-            ],
-        ],
-    ];
+    $navGroups = \App\Support\Navigation::forType('tenant', auth('tenant')->user());
 @endphp

@@ -30,7 +30,7 @@
 
         <div class="mt-6 flex gap-2">
             <button type="submit"
-                    class="rounded bg-indigo-700 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-600">
+                    class="rounded bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary/70">
                 Create
             </button>
             <a href="{{ route('tenant.materials.index') }}"
