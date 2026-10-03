@@ -98,6 +98,22 @@ final class Tenant extends Model
         return $this->belongsTo(Plan::class, 'plan', 'id');
     }
 
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(TenantSubscription::class, 'tenant_id', 'id');
+    }
+
+    /**
+     * The subscription that currently binds this tenant, if any.
+     *
+     * A tenant may legitimately have none — the central dashboard must render a
+     * tenant before it has been subscribed, and backfill has not run yet.
+     */
+    public function currentSubscription(): ?TenantSubscription
+    {
+        return $this->subscriptions()->current()->latest('starts_at')->first();
+    }
+
     public function domains(): HasMany
     {
         return $this->hasMany(TenantDomain::class, 'tenant_id', 'id');

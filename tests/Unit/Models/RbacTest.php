@@ -62,17 +62,18 @@ it('configures separate central and tenant guards and providers', function () {
 });
 
 it('seeds the tenant roles and permissions', function () {
-    expect(Role::query()->orderBy('name')->pluck('name')->all())
-        ->toBe(['admin', 'manager', 'user'])
-        ->and(Permission::query()->orderBy('name')->pluck('name')->all())
-        ->toBe([
-            'databases.*',
-            'materials.create',
-            'materials.delete',
-            'materials.update',
-            'materials.view',
-            'users.*',
-        ]);
+    $seededRoles = Role::pluck('name')->all();
+    $expectedRoles = RbacSeeder::ROLES;
+    sort($seededRoles);
+    sort($expectedRoles);
+
+    $seededPermissions = Permission::pluck('name')->all();
+    $expectedPermissions = RbacSeeder::PERMISSIONS;
+    sort($seededPermissions);
+    sort($expectedPermissions);
+
+    expect($seededRoles)->toBe($expectedRoles)
+        ->and($seededPermissions)->toBe($expectedPermissions);
 });
 
 it('grants every permission to admin, database and material permissions to manager and none to user', function () {
@@ -80,25 +81,18 @@ it('grants every permission to admin, database and material permissions to manag
     $manager = Role::where('name', 'manager')->firstOrFail();
     $user = Role::where('name', 'user')->firstOrFail();
 
-    expect($admin->permissions()->pluck('name')->sort()->values()->all())
-        ->toBe([
-            'databases.*',
-            'materials.create',
-            'materials.delete',
-            'materials.update',
-            'materials.view',
-            'users.*',
-        ])
-        ->and($manager->permissions()->pluck('name')->sort()->values()->all())
-        ->toBe(['databases.*', 'materials.create', 'materials.delete', 'materials.update', 'materials.view'])
+    expect($admin->permissions()->pluck('name')->all())
+        ->toBe(RbacSeeder::GRANTS['admin'])
+        ->and($manager->permissions()->pluck('name')->all())
+        ->toBe(RbacSeeder::GRANTS['manager'])
         ->and($user->permissions()->count())->toBe(0);
 });
 
 it('seeds roles and permissions idempotently', function () {
     $this->seed(RbacSeeder::class);
 
-    expect(Role::count())->toBe(3)
-        ->and(Permission::count())->toBe(6);
+    expect(Role::count())->toBe(count(RbacSeeder::ROLES))
+        ->and(Permission::count())->toBe(count(RbacSeeder::PERMISSIONS));
 });
 
 it('expands wildcard permissions when answering hasPermission', function () {

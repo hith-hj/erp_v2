@@ -191,9 +191,15 @@ final class MigrateAllDatabasesCommand extends Command
 
         return [
             'plans' => $connection->table('plans')->get()->map(fn ($row): array => (array) $row)->all(),
+            'features' => $connection->table('features')->get()->map(fn ($row): array => (array) $row)->all(),
             'tenants' => $connection->table('tenants')->get()->map(fn ($row): array => (array) $row)->all(),
             'tenant_domains' => $connection->table('tenant_domains')->get()->map(fn ($row): array => (array) $row)->all(),
             'tenant_databases' => $connection->table('tenant_databases')->get()->map(fn ($row): array => (array) $row)->all(),
+            // Subscription history is real money data: a `migrate:fresh` that
+            // silently dropped it would erase every purchase this tenant ever
+            // made, so it is snapshotted and restored like the tenant itself.
+            'tenant_subscriptions' => $connection->table('tenant_subscriptions')->get()->map(fn ($row): array => (array) $row)->all(),
+            'subscription_extensions' => $connection->table('subscription_extensions')->get()->map(fn ($row): array => (array) $row)->all(),
         ];
     }
 

@@ -66,8 +66,15 @@ final class RbacSeeder extends Seeder
      * @var array<string, array<int, string>>
      */
     public const GRANTS = [
-        'admin' => ['users.*', 'databases.*', 'materials.view', 'materials.create', 'materials.update', 'materials.delete'],
-        'manager' => ['databases.*', 'materials.view', 'materials.create', 'materials.update', 'materials.delete'],
+        'admin' => [
+            'users.*',
+            'databases.*',
+            'materials.*',
+        ],
+        'manager' => [
+            'databases.*',
+            'materials.*',
+        ],
         'user' => [],
     ];
 
@@ -89,7 +96,7 @@ final class RbacSeeder extends Seeder
 
         foreach (self::GRANTS as $role => $names) {
             $ids = array_map(
-                static fn(string $name): string => (string) $permissions[$name]->id,
+                static fn (string $name): string => (string) $permissions[$name]->id,
                 $names
             );
 
