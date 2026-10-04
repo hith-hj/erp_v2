@@ -30,6 +30,13 @@ use Illuminate\Support\Facades\Route;
 | source: ownership, type, status, plan, user grant) and
 | `open-operational-database` (configure + publish the connection).
 |
+| A route may additionally gate on a *feature* with `feature:reporting.export`
+| (or `feature:a,b` when all of them are required). The gate reads the tenant's
+| resolved plan — template, overrides and live extensions — so a capability
+| bought as an extension opens the route without the tenant leaving its plan.
+| The matching `@feature(...)` Blade directive drives the UI from the same
+| answer, so a button and the route behind it can never disagree.
+|
 */
 
 Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)

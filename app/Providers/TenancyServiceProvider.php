@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Http\Middleware\ClearTenancyContext;
 use App\Http\Middleware\ConnectOperationalDatabase;
 use App\Http\Middleware\EnsureCentralHost;
+use App\Http\Middleware\EnsureFeature;
 use App\Http\Middleware\EnsureTenantHost;
 use App\Http\Middleware\IdentifyTenant;
 use App\Http\Middleware\InitializePrimaryDatabase;
@@ -18,6 +19,9 @@ use App\Models\Central\TenantDatabase;
 use App\Models\Primary\User as PrimaryUser;
 use App\Services\Database\TenantConnectionFactory;
 use App\Services\Database\TenantConnectionManager;
+use App\Services\Plans\FeatureChecker;
+use App\Services\Plans\PlanResolver;
+use App\Services\Plans\SubscriptionManager;
 use App\Services\Tenancy\OperationalDatabaseContext;
 use App\Services\Tenancy\TenantAwareCacheManager;
 use App\Services\Tenancy\TenantAwareQueue;
@@ -59,6 +63,10 @@ final class TenancyServiceProvider extends ServiceProvider
         'scoped-storage' => InitializeTenantScopedStorage::class,
         'require-operational-database' => RequireOperationalDatabase::class,
         'open-operational-database' => ConnectOperationalDatabase::class,
+        // `feature:reporting.export` gates a route on the tenant's resolved
+        // plan (template + overrides + live extensions), so a capability can
+        // open a route without the tenant leaving its plan.
+        'feature' => EnsureFeature::class,
     ];
 
     /**
@@ -102,6 +110,17 @@ final class TenancyServiceProvider extends ServiceProvider
         // resolves the request-scoped contexts lazily on every access so a
         // long-lived worker can never reuse a previous job's tenant.
         $this->app->singleton(TenantAwareQueue::class, fn ($app) => new TenantAwareQueue($app, $app['queue']));
+
+        // Plan resolution is request-scoped: the resolver memoises each tenant's
+        // effective plan for the life of the request, and a long-lived worker
+        // must not carry one tenant's resolved limits into the next request.
+        $this->app->scoped(PlanResolver::class);
+        $this->app->scoped(SubscriptionManager::class);
+
+        // Feature gating is request-scoped for the same reason: it holds the
+        // resolver, and sharing it keeps route middleware and Blade reading one
+        // memo rather than two independently-built plans.
+        $this->app->scoped(FeatureChecker::class);
     }
 
     /**

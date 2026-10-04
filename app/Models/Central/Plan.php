@@ -6,6 +6,7 @@ namespace App\Models\Central;
 
 use App\Enums\PlanLimit;
 use App\Models\Concerns\HasVersion;
+use App\Services\Plans\PlanResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -66,6 +67,24 @@ final class Plan extends Model
     ];
 
     /**
+     * Editing a template drops every memoised effective plan.
+     *
+     * A template change reprices every tenant bound to it *and* every tenant
+     * bound to one of its descendants, so the affected set is not knowable from
+     * this row alone. Flushing the whole request-scoped memo is exact where an
+     * attempt to narrow it could leave a stale entitlement behind.
+     */
+    protected static function booted(): void
+    {
+        $flush = static function (): void {
+            app(PlanResolver::class)->flush();
+        };
+
+        self::saved($flush);
+        self::deleted($flush);
+    }
+
+    /**
      * Every subscription ever made against this template, including ended and
      * superseded ones.
      *
@@ -108,7 +127,7 @@ final class Plan extends Model
     /**
      * This template's own declared limits, before inheritance.
      *
-     * {@see \App\Services\Plans\PlanResolver} layers the parent chain, the
+     * {@see PlanResolver} layers the parent chain, the
      * subscription overrides and the active extensions on top of these.
      *
      * @return array<string, mixed>
@@ -151,6 +170,35 @@ final class Plan extends Model
         }
 
         return false;
+    }
+
+    /**
+     * Every feature key this template resolves to, including inherited ones.
+     *
+     * The nearest declaration wins, so a child that denies a feature its parent
+     * grants is honoured, while a child that stays silent inherits it.
+     *
+     * @return array<string, bool>
+     */
+    public function grantsAll(): array
+    {
+        $features = [];
+
+        foreach ($this->features() as $key => $definition) {
+            $features[$key] = (bool) ($definition['enabled'] ?? false);
+        }
+
+        // Ancestors are applied root-first and never overwrite a key that a
+        // nearer template already decided, in either direction.
+        foreach (array_reverse($this->inheritanceChain()) as $ancestor) {
+            foreach ($ancestor->features() as $key => $definition) {
+                if (! array_key_exists($key, $features)) {
+                    $features[$key] = (bool) ($definition['enabled'] ?? false);
+                }
+            }
+        }
+
+        return $features;
     }
 
     /**

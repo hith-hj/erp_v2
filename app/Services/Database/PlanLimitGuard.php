@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Services\Database;
 
+use App\Domain\Plans\EffectivePlan;
 use App\Enums\PlanLimit;
 use App\Exceptions\PlanLimitExceededException;
 use App\Exceptions\TenantException;
 use App\Models\Central\Plan;
 use App\Models\Central\Tenant;
-use App\Models\Central\TenantSubscription;
+use App\Services\Plans\PlanResolver;
 
 /**
  * The single authority on "may this tenant do that with its databases?".
@@ -24,9 +25,17 @@ use App\Models\Central\TenantSubscription;
  *  - {@see assertUsageWithinLimits()} — runtime, for databases that already
  *    exist. Only the size cap applies: re-applying the count cap would reject
  *    a tenant that is legitimately *at* its cap.
+ *
+ * Every limit comes from {@see PlanResolver}, so a per-tenant override, a live
+ * extension and the subscription term are all honoured here. Reading the plan
+ * template directly would silently ignore all three.
  */
 final class PlanLimitGuard
 {
+    public function __construct(
+        private PlanResolver $resolver,
+    ) {}
+
     /**
      * Verify the tenant's plan can accommodate one more operational database.
      *
@@ -39,9 +48,18 @@ final class PlanLimitGuard
      */
     public function assertCanProvision(Tenant $tenant, ?float $projectedSizeMb = null): void
     {
-        $plan = $this->planFor($tenant);
+        $effective = $this->effectivePlanFor($tenant);
 
-        $countCap = $plan->limit(PlanLimit::MAX_OPERATIONAL_DATABASES);
+        // An expired tenant is read-only before any limit is even consulted: a
+        // tenant whose term lapsed gets no cap reached, it simply cannot write.
+        if (! $effective->allowsWrite()) {
+            throw new PlanLimitExceededException(
+                'Subscription '.$this->expiryReason($effective)
+                .': the tenant cannot provision anything new.'
+            );
+        }
+
+        $countCap = $effective->limit(PlanLimit::MAX_OPERATIONAL_DATABASES);
 
         if ($countCap !== null
             && $this->activeOperationalCount($tenant) >= $countCap) {
@@ -51,7 +69,10 @@ final class PlanLimitGuard
             );
         }
 
-        $this->assertSizeWithinLimit($plan, $this->totalOperationalSizeMb($tenant) + ($projectedSizeMb ?? 0.0));
+        $this->assertSizeWithinLimit(
+            $effective->limit(PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB),
+            $this->totalOperationalSizeMb($tenant) + ($projectedSizeMb ?? 0.0),
+        );
     }
 
     /**
@@ -63,7 +84,7 @@ final class PlanLimitGuard
     public function assertUsageWithinLimits(Tenant $tenant): void
     {
         $this->assertSizeWithinLimit(
-            $this->planFor($tenant),
+            $this->effectivePlanFor($tenant)->limit(PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB),
             $this->totalOperationalSizeMb($tenant),
         );
     }
@@ -88,12 +109,13 @@ final class PlanLimitGuard
     }
 
     /**
-     * The tenant's current plan, failing closed when it has no subscription.
+     * The tenant's current plan template, failing closed when it has none.
      *
-     * Resolved through the tenant's current {@see TenantSubscription} rather than a
-     * denormalised `tenants.plan` column. That column also shadowed a same-named
-     * relation, so `$tenant->plan` returned a raw ULID while `$tenant->plan()`
-     * returned a model — and it could drift from the subscription it mirrored.
+     * Kept for callers that genuinely need the template itself. Enforcement
+     * should use {@see effectivePlanFor()}, which folds in the per-tenant
+     * overrides and extensions a template alone does not know about.
+     *
+     * @throws TenantException when the tenant has no subscription
      */
     public function planFor(Tenant $tenant): Plan
     {
@@ -106,10 +128,53 @@ final class PlanLimitGuard
         return $plan;
     }
 
-    private function assertSizeWithinLimit(Plan $plan, float $usedMb): void
+    /**
+     * The tenant's fully resolved entitlements: template, overrides, live
+     * extensions and term in one value.
+     *
+     * @throws TenantException when the tenant has no subscription (fail closed)
+     */
+    public function effectivePlanFor(Tenant $tenant): EffectivePlan
     {
-        $sizeCap = $plan->limit(PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB);
+        $effective = $this->resolver->resolve($tenant);
 
+        // Unsubscribed is a distinct failure from "at the cap": the first means
+        // there is nothing to enforce against, the second means there is.
+        if (! $effective->isSubscribed()) {
+            throw new TenantException('No plan assigned to tenant ['.$tenant->id.']');
+        }
+
+        return $effective;
+    }
+
+    /**
+     * Whether a tenant is entitled to a feature.
+     *
+     * @throws TenantException when the tenant has no subscription (fail closed)
+     */
+    public function grantsFeature(Tenant $tenant, string $featureKey): bool
+    {
+        return $this->effectivePlanFor($tenant)->grants($featureKey);
+    }
+
+    /**
+     * A short phrase explaining why the tenant cannot write, for the message.
+     */
+    private function expiryReason(EffectivePlan $effective): string
+    {
+        if ($effective->isInGrace()) {
+            return 'in its grace period';
+        }
+
+        if ($effective->isExpired()) {
+            return 'expired on '.($effective->expiresAt()?->toDateString() ?? 'an unknown date');
+        }
+
+        return 'is not active';
+    }
+
+    private function assertSizeWithinLimit(int|float|null $sizeCap, float $usedMb): void
+    {
         if ($sizeCap === null) {
             return;
         }

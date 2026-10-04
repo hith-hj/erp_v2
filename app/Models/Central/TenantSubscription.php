@@ -7,6 +7,7 @@ namespace App\Models\Central;
 use App\Enums\ExtensionKind;
 use App\Enums\PlanLimit;
 use App\Enums\SubscriptionStatus;
+use App\Services\Plans\PlanResolver;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -65,6 +66,34 @@ final class TenantSubscription extends Model
         'feature_overrides_json' => 'array',
     ];
 
+    /**
+     * Any write to a subscription drops the tenant's memoised effective plan.
+     *
+     * {@see SubscriptionManager} already forgets it, and this does not replace
+     * that — it backstops it. The manager's call is a convention every *new*
+     * caller has to remember; the model event is a property of the row itself,
+     * so a direct `update()`, a factory in a test, or a caller that never heard
+     * of the manager cannot leave a stale entitlement behind for the rest of
+     * the request.
+     *
+     * Both the current and the original `tenant_id` are forgotten, so a row
+     * repointed between tenants clears the one it left as well as the one it
+     * joined.
+     */
+    protected static function booted(): void
+    {
+        $forget = static function (self $subscription): void {
+            foreach ([$subscription->tenant_id, $subscription->getOriginal('tenant_id')] as $tenantId) {
+                if (is_string($tenantId) && $tenantId !== '') {
+                    app(PlanResolver::class)->forget($tenantId);
+                }
+            }
+        };
+
+        self::saved($forget);
+        self::deleted($forget);
+    }
+
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
@@ -116,43 +145,22 @@ final class TenantSubscription extends Model
     }
 
     /**
-     * The limits in force for this tenant: the template's, with this
-     * subscription's overrides applied on top.
+     * The limits in force for this tenant, resolved through the full stack.
      *
-     * A key the override blob omits is inherited; a key it contains replaces
-     * the template's value. Returns `[]` when there is no plan bound, so a
-     * caller rendering a limit gets nothing rather than a silent zero.
+     * A thin delegate to {@see PlanResolver} rather than a
+     * second implementation here: extensions and template inheritance must be
+     * folded in too, and two copies of that layering would drift.
      *
      * @return array<string, int|float>
      */
     public function effectiveLimits(): array
     {
-        $plan = $this->plan;
-
-        if ($plan === null) {
-            return [];
-        }
-
-        $limits = [];
-
-        foreach (array_keys($plan->limits()) as $key) {
-            $value = $plan->limit($key);
-
-            if ($value !== null) {
-                $limits[$key] = $value;
-            }
-        }
-
-        foreach ($this->overrides_json ?? [] as $key => $value) {
-            $limits[$key] = PlanLimit::coerceNumber($value);
-        }
-
-        return $limits;
+        return app(PlanResolver::class)->resolve($this->tenant)->limits();
     }
 
     /**
-     * One effective limit, or null when neither the template nor the overrides
-     * declare it.
+     * One effective limit, or null when nothing sets one — which means
+     * unbounded, not zero.
      */
     public function limit(PlanLimit|string $key): int|float|null
     {

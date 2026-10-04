@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models\Central;
 
 use App\Enums\ExtensionKind;
+use App\Services\Plans\PlanResolver;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -51,6 +52,42 @@ final class SubscriptionExtension extends Model
         'starts_at' => 'immutable_datetime',
         'ends_at' => 'immutable_datetime',
     ];
+
+    /**
+     * Any write to an extension drops the memoised effective plan of the
+     * subscription's tenant.
+     *
+     * An extension carries no `tenant_id` of its own, so the tenant is reached
+     * through the subscription it hangs off — and through the one it *used* to
+     * hang off, so a repointed row clears both tenants. Like the matching hook
+     * on {@see TenantSubscription}, this exists so the invariant survives a
+     * write that never goes through {@see \App\Services\Plans\SubscriptionManager}.
+     */
+    protected static function booted(): void
+    {
+        $forget = static function (self $extension): void {
+            $subscriptionIds = array_values(array_unique(array_filter([
+                $extension->subscription_id,
+                $extension->getOriginal('subscription_id'),
+            ], static fn (mixed $id): bool => is_string($id) && $id !== '')));
+
+            if ($subscriptionIds === []) {
+                return;
+            }
+
+            TenantSubscription::query()
+                ->whereIn('id', $subscriptionIds)
+                ->pluck('tenant_id')
+                ->each(static function (mixed $tenantId): void {
+                    if (is_string($tenantId) && $tenantId !== '') {
+                        app(PlanResolver::class)->forget($tenantId);
+                    }
+                });
+        };
+
+        self::saved($forget);
+        self::deleted($forget);
+    }
 
     public function subscription(): BelongsTo
     {

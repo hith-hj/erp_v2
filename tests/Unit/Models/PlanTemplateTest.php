@@ -16,6 +16,7 @@ declare(strict_types=1);
 use App\Enums\PlanLimit;
 use App\Exceptions\StaleRecordException;
 use App\Models\Central\Plan;
+use App\Models\Central\Tenant;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Builder as SchemaBuilder;
 use Illuminate\Support\Facades\DB;
@@ -179,4 +180,73 @@ it('returns the default for a limit nobody in the chain declares', function () {
     $plan = Plan::factory()->create();
 
     expect($plan->limit('nonexistent_limit', 42))->toBe(42);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Stage 5 — the legacy columns are gone, and must stay gone
+|--------------------------------------------------------------------------
+|
+| This stage removes `plans.max_*` and the `tenants.plan` pointer. It was not
+| executed as a drop migration: the project is pre-release, so the two base
+| migrations were rewritten to author the schema in its final form and the
+| never-written `plan_tenant` migration was deleted rather than created and
+| dropped.
+|
+| That is the stronger outcome - a fresh install never has the columns - and
+| the harder one to review, because no `dropColumn()` appears anywhere for a
+| reviewer to notice. The absence is therefore asserted rather than assumed.
+|
+*/
+
+it('has no per-limit columns on plans, only the json blobs', function () {
+    // The three names survive as *JSON keys*, which is why this list is written
+    // in terms of the enum: a rename that broke the JSON contract would fail
+    // here as well, in the same place.
+    foreach ([
+        PlanLimit::MAX_OPERATIONAL_DATABASES,
+        PlanLimit::MAX_DATABASE_SIZE_MB,
+        PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB,
+    ] as $limit) {
+        expect(central_schema()->hasColumn('plans', $limit->value))->toBeFalse();
+    }
+
+    expect(central_schema()->hasColumn('plans', 'limits_json'))->toBeTrue()
+        ->and(central_schema()->hasColumn('plans', 'features_json'))->toBeTrue();
+});
+
+it('still enforces a limit whose column no longer exists', function () {
+    // Removing the columns is only safe because the value *moved* rather than
+    // vanished: the template declares it in JSON and Plan::limit() reads it
+    // from there.
+    $plan = Plan::factory()->create([
+        'limits_json' => [PlanLimit::MAX_OPERATIONAL_DATABASES->value => 3],
+    ]);
+
+    expect(array_key_exists(PlanLimit::MAX_OPERATIONAL_DATABASES->value, $plan->getAttributes()))
+        ->toBeFalse()
+        ->and($plan->limit(PlanLimit::MAX_OPERATIONAL_DATABASES))->toBe(3);
+});
+
+it('has no plan pointer on tenants, only the subscription', function () {
+    // `tenants.plan` shadowed the `plan()` relation: `$tenant->plan` returned a
+    // raw ULID while `$tenant->plan()` returned a model. Column and accessor
+    // are both gone, so the subscription is the only route to a plan.
+    $plan = Plan::factory()->create();
+    $tenant = Tenant::factory()->subscribed($plan)->create();
+
+    expect(central_schema()->hasColumn('tenants', 'plan'))->toBeFalse()
+        ->and(method_exists(Tenant::class, 'plan'))->toBeFalse()
+        ->and(array_key_exists('plan', $tenant->getAttributes()))->toBeFalse()
+        ->and($tenant->currentPlan()?->id)->toBe($plan->id);
+});
+
+it('answers an unsubscribed tenant with no plan rather than a fallback', function () {
+    // Without the column there is no stale pointer left to misread, so the only
+    // answer available for a tenant nobody subscribed is "no plan" - which the
+    // guards then treat as fail-closed.
+    $tenant = Tenant::factory()->unsubscribed()->create();
+
+    expect($tenant->currentSubscription())->toBeNull()
+        ->and($tenant->currentPlan())->toBeNull();
 });

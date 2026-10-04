@@ -19,20 +19,27 @@ use Illuminate\Support\Facades\DB;
  * The single writer of a tenant's subscription state.
  *
  * Every path that binds, rebinds, extends or ends a subscription goes through
- * here, so the two invariants that matter are enforced in exactly one place
+ * here, so the one invariant that matters is enforced in exactly one place
  * rather than being re-implemented per call site:
  *
- *  1. **A tenant has at most one binding subscription.** Assigning supersedes
- *     the previous one instead of adding a second row, so
- *     {@see Tenant::currentSubscription()} is unambiguous.
- *  2. **`tenants.plan` always points at the current subscription's plan.** It
- *     is a denormalised pointer, and the existing `Tenant::plan()` relation,
- *     the central dashboard and {@see \App\Services\Database\PlanLimitGuard}
- *     all still read it. Letting the two drift is the failure this class
- *     exists to prevent.
+ *  - **A tenant has at most one binding subscription.** Assigning supersedes
+ *    the previous one instead of adding a second row, so
+ *    {@see Tenant::currentSubscription()} is unambiguous.
+ *
+ * Every write also forgets the tenant's memoised {@see EffectivePlan}, so a
+ * caller that changes a plan mid-request sees the change immediately rather than
+ * a stale resolution. That call is kept even though `TenantSubscription`'s and
+ * `SubscriptionExtension`'s own `saved` / `deleted` hooks now do the same thing:
+ * the hooks make the invariant a property of the row (so a direct write cannot
+ * bypass it), and this makes the manager's intent legible without having to go
+ * and read them.
  */
 final class SubscriptionManager
 {
+    public function __construct(
+        private PlanResolver $resolver,
+    ) {}
+
     /**
      * Bind a tenant to a plan, superseding whatever it was bound to.
      *
@@ -84,6 +91,8 @@ final class SubscriptionManager
 
             $previous?->update(['status' => SubscriptionStatus::SUPERSEDED]);
 
+            $this->resolver->forget($locked);
+
             return $subscription;
         });
     }
@@ -123,6 +132,8 @@ final class SubscriptionManager
             'status' => SubscriptionStatus::CANCELLED,
             'ends_at' => $endsAt ?? $current->ends_at,
         ]);
+
+        $this->resolver->forget($tenant);
 
         return $current->fresh();
     }
@@ -243,6 +254,8 @@ final class SubscriptionManager
         ]);
 
         $extension->save();
+
+        $this->resolver->forget($tenant);
 
         return $extension;
     }

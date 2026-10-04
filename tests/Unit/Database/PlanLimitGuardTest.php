@@ -16,7 +16,9 @@ use App\Exceptions\TenantException;
 use App\Models\Central\Plan;
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
+use App\Models\Central\TenantSubscription;
 use App\Services\Database\PlanLimitGuard;
+use App\Services\Plans\SubscriptionManager;
 
 uses(Tests\TestCase::class);
 
@@ -59,6 +61,84 @@ it('fails closed when the tenant has no subscription', function () {
 // ─────────────────────────────────────────────────────────────────────────────
 //  assertCanProvision() — creation time: count AND size
 // ─────────────────────────────────────────────────────────────────────────────
+
+it('enforces an overridden limit rather than the template default', function () {
+    // The point of the resolver: enforcement must read the *effective* plan, so
+    // a tenant who negotiated a higher cap is actually allowed to use it.
+    $plan = Plan::factory()->create([
+        'limits_json' => [PlanLimit::MAX_OPERATIONAL_DATABASES->value => 1],
+    ]);
+
+    $tenant = Tenant::factory()->create();
+    TenantSubscription::factory()->onPlan($plan)->forTenant($tenant)->create([
+        'overrides_json' => [PlanLimit::MAX_OPERATIONAL_DATABASES->value => 3],
+    ]);
+
+    $tenant = $tenant->fresh();
+    active_operational($tenant);
+    active_operational($tenant);
+
+    // Two active databases against a template cap of 1, but an override of 3.
+    expect(fn () => app(PlanLimitGuard::class)->assertCanProvision($tenant))
+        ->not->toThrow(PlanLimitExceededException::class);
+
+    active_operational($tenant);
+
+    expect(fn () => app(PlanLimitGuard::class)->assertCanProvision($tenant->fresh()))
+        ->toThrow(PlanLimitExceededException::class, 'maximum 3');
+});
+
+it('counts a live limit extension toward the cap', function () {
+    $tenant = tenant_with_plan(1);
+    active_operational($tenant);
+
+    // At the cap of 1 with one database in use.
+    expect(fn () => app(PlanLimitGuard::class)->assertCanProvision($tenant))
+        ->toThrow(PlanLimitExceededException::class);
+
+    // Through the manager, not a bare factory write: the manager is what
+    // invalidates the resolver's memo, and a direct write would leave a stale
+    // plan in place for the rest of the request.
+    app(SubscriptionManager::class)->extendLimit(
+        $tenant,
+        PlanLimit::MAX_OPERATIONAL_DATABASES->value,
+        2,
+    );
+
+    expect(fn () => app(PlanLimitGuard::class)->assertCanProvision($tenant))
+        ->not->toThrow(PlanLimitExceededException::class);
+});
+
+it('refuses to provision for an expired subscription', function () {
+    $tenant = tenant_with_plan(10);
+    $tenant->currentSubscription()->update([
+        'ends_at' => now()->subDay(),
+        'grace_ends_at' => null,
+    ]);
+
+    expect(fn () => app(PlanLimitGuard::class)->assertCanProvision($tenant->fresh()))
+        ->toThrow(PlanLimitExceededException::class, 'expired');
+});
+
+it('still provisions inside a grace window', function () {
+    $tenant = tenant_with_plan(10);
+    $tenant->currentSubscription()->update([
+        'ends_at' => now()->subDay(),
+        'grace_ends_at' => now()->addDays(3),
+    ]);
+
+    expect(fn () => app(PlanLimitGuard::class)->assertCanProvision($tenant->fresh()))
+        ->not->toThrow(PlanLimitExceededException::class);
+});
+
+it('reports a feature granted through an extension', function () {
+    $tenant = tenant_with_plan(5);
+    expect(app(PlanLimitGuard::class)->grantsFeature($tenant, 'reporting.export'))->toBeFalse();
+
+    app(SubscriptionManager::class)->extendFeature($tenant, 'reporting.export');
+
+    expect(app(PlanLimitGuard::class)->grantsFeature($tenant, 'reporting.export'))->toBeTrue();
+});
 
 it('allows a new database while the plan has room', function () {
     $tenant = tenant_with_plan(2);
