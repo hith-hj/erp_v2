@@ -19,9 +19,22 @@ return new class extends Migration
             $table->ulid('id')->primary();
             $table->string('name');
             $table->string('status')->default('provisioning');
-            $table->foreignUlid('plan')->nullable()->constrained('plans')->nullOnDelete();
             $table->timestamps();
 
+            // There is deliberately NO `plan` column here.
+            //
+            // A tenant's plan lives on its `tenant_subscriptions` row, which also
+            // carries the term and the per-tenant overrides. A denormalised
+            // `plan` FK here used to mirror that pointer, but it had two costs
+            // that outweighed the saved join:
+            //
+            //  - the column name shadowed the `plan()` relation, so `$tenant->plan`
+            //    silently returned a raw ULID string while `$tenant->plan()`
+            //    returned a model — a trap for every future caller;
+            //  - it could drift from the subscription it claimed to mirror.
+            //
+            // The subscription is now the single source of truth, and the extra
+            // query it costs is already being paid by the limit checks anyway.
             $table->index('status');
         });
     }

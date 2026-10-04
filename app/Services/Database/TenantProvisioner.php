@@ -49,7 +49,7 @@ final class TenantProvisioner
     public function provision(Tenant $tenant, CreateTenantDTO $dto): void
     {
         try {
-            // The plan is resolved (and fails closed if missing) before any
+            // The subscription is resolved (and fails closed if missing) before any
             // resource is created.
             $this->limits->planFor($tenant);
             $this->limits->assertCanProvision($tenant, self::PROJECTED_OPERATIONAL_SIZE_MB);

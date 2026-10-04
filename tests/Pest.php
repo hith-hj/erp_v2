@@ -7,12 +7,14 @@ use App\Enums\DatabaseStatus;
 use App\Enums\DatabaseType;
 use App\Enums\TenantStatus;
 use App\Http\Middleware\RequireOperationalDatabase;
+use App\Models\Central\Plan;
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
 use App\Models\Central\User as CentralUser;
 use App\Models\Primary\User as PrimaryUser;
 use App\Models\Primary\UserDatabaseAccess;
 use App\Services\Database\DatabaseMigrator;
+use App\Services\Plans\SubscriptionManager;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -75,19 +77,61 @@ if (! function_exists('create_tenant_with_domain')) {
     /**
      * Create a tenant (active by default, so tenant middleware actually serves
      * it) together with its primary domain.
+     *
+     * Subscribes the tenant to a fresh plan unless told otherwise, because a
+     * tenant with no subscription fails closed and most tests here are not
+     * about that. Pass `'plan' => $plan` to control the limits, or
+     * `'plan' => false` for a deliberately unsubscribed tenant.
+     *
+     * @param  array{plan?: Plan|string|false}  $overrides
      */
     function create_tenant_with_domain(string $host, array $overrides = []): Tenant
     {
+        // Not a column: `tenants` has no `plan` field. `false` opts out.
+        $plan = array_key_exists('plan', $overrides) ? $overrides['plan'] : null;
+        unset($overrides['plan']);
+
         $tenant = Tenant::factory()->create(array_merge([
             'status' => TenantStatus::ACTIVE,
         ], $overrides));
 
-        $domain = $tenant->domains()->create([
+        $tenant->domains()->create([
             'domain' => normalize_host($host),
             'is_primary' => true,
         ]);
 
-        return $tenant;
+        if ($plan !== false) {
+            app(SubscriptionManager::class)->assign(
+                $tenant,
+                match (true) {
+                    $plan instanceof Plan => $plan,
+                    is_string($plan) => Plan::query()->findOrFail($plan),
+                    default => Plan::factory()->create(),
+                },
+            );
+        }
+
+        return $tenant->fresh();
+    }
+}
+
+if (! function_exists('create_tenant_on_plan')) {
+    /**
+     * A tenant bound to a freshly built plan with the given limits.
+     *
+     * The common case in the limit tests: build a plan and a subscribed tenant
+     * in one call.
+     *
+     * @param  array<string, int|float>  $limits
+     */
+    function create_tenant_on_plan(string $host, array $limits = [], string $status = 'active'): Tenant
+    {
+        $plan = Plan::factory()->create(['limits_json' => $limits]);
+
+        return create_tenant_with_domain($host, [
+            'status' => $status,
+            'plan' => $plan,
+        ]);
     }
 }
 

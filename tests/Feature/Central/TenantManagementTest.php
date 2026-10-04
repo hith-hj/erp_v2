@@ -9,6 +9,7 @@ declare(strict_types=1);
 */
 
 use App\Enums\DatabaseStatus;
+use App\Enums\PlanLimit;
 use App\Enums\TenantStatus;
 use App\Models\Central\Plan;
 use App\Models\Central\Tenant;
@@ -73,8 +74,10 @@ it('lists tenants on the central index', function () {
 
 it('shows a tenant with its domains, databases and plan usage', function () {
     $plan = Plan::factory()->create([
-        'max_operational_databases' => 3,
-        'max_total_database_size_mb' => 250,
+        'limits_json' => [
+            PlanLimit::MAX_OPERATIONAL_DATABASES->value => 3,
+            PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->value => 250,
+        ],
     ]);
 
     $tenant = create_tenant_with_domain('acme.localhost', ['name' => 'ACME GmbH', 'plan' => $plan->id]);
@@ -93,8 +96,10 @@ it('shows a tenant with its domains, databases and plan usage', function () {
 
 it('provisions a tenant from the central UI', function () {
     $plan = Plan::factory()->create([
-        'max_operational_databases' => 2,
-        'max_total_database_size_mb' => 100,
+        'limits_json' => [
+            PlanLimit::MAX_OPERATIONAL_DATABASES->value => 2,
+            PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->value => 100,
+        ],
     ]);
 
     $response = $this->actingAs($this->admin, 'central')
@@ -122,8 +127,10 @@ it('provisions a tenant from the central UI', function () {
 it('reports provisioning failures instead of a 500', function () {
     // Plan that permits no operational database at all: provisioning must abort.
     $plan = Plan::factory()->create([
-        'max_operational_databases' => 0,
-        'max_total_database_size_mb' => 100,
+        'limits_json' => [
+            PlanLimit::MAX_OPERATIONAL_DATABASES->value => 0,
+            PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->value => 100,
+        ],
     ]);
 
     $this->actingAs($this->admin, 'central')
@@ -199,8 +206,10 @@ it('keeps at most one default operational database per tenant', function () {
 
 it('refuses to add a database beyond the plan cap', function () {
     $plan = Plan::factory()->create([
-        'max_operational_databases' => 1,
-        'max_total_database_size_mb' => 100,
+        'limits_json' => [
+            PlanLimit::MAX_OPERATIONAL_DATABASES->value => 1,
+            PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->value => 100,
+        ],
     ]);
 
     $tenant = create_tenant_with_domain('acme.localhost', ['plan' => $plan->id]);

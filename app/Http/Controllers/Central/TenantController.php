@@ -9,6 +9,7 @@ use App\DTO\CreateTenantDTO;
 use App\Enums\DatabaseDriver;
 use App\Enums\DatabaseStatus;
 use App\Enums\DatabaseType;
+use App\Enums\PlanLimit;
 use App\Exceptions\TenantException;
 use App\Http\Controllers\Controller;
 use App\Models\Central\Plan;
@@ -37,7 +38,7 @@ final class TenantController extends Controller
                 ->withCount('databases')
                 ->orderByDesc('created_at')
                 ->paginate(20),
-            'plans' => Plan::query()->orderBy('name')->get(),
+            'plans' => Plan::query()->assignable()->orderBy('name')->get(),
         ]);
     }
 
@@ -45,7 +46,9 @@ final class TenantController extends Controller
     {
         $tenant = Tenant::query()->findOrFail($tenant);
 
-        $plan = $tenant->plan()->first();
+        $subscription = $tenant->currentSubscription();
+
+        $plan = $subscription?->plan;
 
         $operationalDatabases = $tenant->databases()
             ->where('type', DatabaseType::OPERATIONAL)
@@ -54,7 +57,14 @@ final class TenantController extends Controller
 
         return view('central.tenants.show', [
             'tenant' => $tenant,
+            'subscription' => $subscription,
             'plan' => $plan,
+            // The effective ceilings, resolved from the subscription: a
+            // per-tenant override wins over the template, so the view must not
+            // read the template's limits directly or it would under-report what
+            // the tenant is actually allowed.
+            'maxOperationalDatabases' => $subscription?->effectiveLimits()[PlanLimit::MAX_OPERATIONAL_DATABASES->value] ?? $plan?->limit(PlanLimit::MAX_OPERATIONAL_DATABASES),
+            'maxTotalSizeMb' => $subscription?->effectiveLimits()[PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->value] ?? $plan?->limit(PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB),
             'domains' => $tenant->domains()->orderByDesc('is_primary')->get(),
             'databases' => $tenant->databases()->orderBy('type')->orderBy('name')->get(),
             // Central visibility of plan usage (Spec §35).

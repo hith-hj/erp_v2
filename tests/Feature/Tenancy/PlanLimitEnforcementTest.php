@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 use App\Actions\Databases\AddOperationalDatabase;
 use App\Enums\DatabaseDriver;
+use App\Enums\PlanLimit;
 use App\Exceptions\PlanLimitExceededException;
 use App\Http\Middleware\RequireOperationalDatabase;
 use App\Models\Central\Plan;
@@ -23,8 +24,10 @@ use App\Services\Database\TenantConnectionManager;
 
 it('rejects the third operational database on a plan capped at two', function () {
     $plan = Plan::factory()->create([
-        'max_operational_databases' => 2,
-        'max_total_database_size_mb' => 250,
+        'limits_json' => [
+            PlanLimit::MAX_OPERATIONAL_DATABASES->value => 2,
+            PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->value => 250,
+        ],
     ]);
 
     $tenant = create_tenant_with_domain('acme.localhost', ['plan' => $plan->id]);
@@ -49,8 +52,10 @@ it('rejects the third operational database on a plan capped at two', function ()
 
 it('rejects further operational writes once the size cap is exceeded', function () {
     $plan = Plan::factory()->create([
-        'max_operational_databases' => 5,
-        'max_total_database_size_mb' => 1,
+        'limits_json' => [
+            PlanLimit::MAX_OPERATIONAL_DATABASES->value => 5,
+            PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->value => 1,
+        ],
     ]);
 
     $acme = create_tenant_with_domain('acme.localhost', ['plan' => $plan->id]);

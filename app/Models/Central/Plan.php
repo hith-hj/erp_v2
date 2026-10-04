@@ -28,10 +28,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *  - `parent_id` chains templates, so a regional or tiered variant inherits
  *    rather than restating its parent's limits and features.
  *
- * `max_operational_databases` / `max_database_size_mb` /
- * `max_total_database_size_mb` are superseded by `limits_json` and are kept
- * readable until {@see \App\Services\Database\PlanLimitGuard} is switched over
- * to the resolver. New writes go to `limits_json` only.
+ * Limits and features live in `limits_json` / `features_json`, never in
+ * per-limit columns, so adding a limit is a {@see PlanLimit} case rather than a
+ * migration.
  */
 final class Plan extends Model
 {
@@ -49,9 +48,6 @@ final class Plan extends Model
         'limits_json',
         'features_json',
         'is_active',
-        'max_operational_databases',
-        'max_database_size_mb',
-        'max_total_database_size_mb',
         'is_system_default',
     ];
 
@@ -59,9 +55,6 @@ final class Plan extends Model
         'limits_json' => '{}',
         'features_json' => '{}',
         'is_active' => true,
-        'max_operational_databases' => 0,
-        'max_database_size_mb' => 0,
-        'max_total_database_size_mb' => 0,
         'is_system_default' => false,
     ];
 
@@ -70,28 +63,18 @@ final class Plan extends Model
         'features_json' => 'array',
         'is_active' => 'boolean',
         'is_system_default' => 'boolean',
-        'max_operational_databases' => 'integer',
-        'max_database_size_mb' => 'integer',
-        'max_total_database_size_mb' => 'integer',
     ];
-
-    /**
-     * Tenants whose *current* subscription points at this template.
-     *
-     * Deliberately reads `tenants.plan`, the denormalised pointer, so it
-     * reflects who is bound now rather than who ever was. Use
-     * {@see subscriptions()} for the full history.
-     */
-    public function tenants(): HasMany
-    {
-        return $this->hasMany(Tenant::class, 'plan', 'id');
-    }
 
     /**
      * Every subscription ever made against this template, including ended and
      * superseded ones.
      *
-     * Replaces the empty `plan_tenant` pivot this relation used to point at.
+     * Replaces the empty `plan_tenant` pivot this relation used to point at, and
+     * the `tenants` relation that read the denormalised `plan` column. There is
+     * no separate `tenants()` relation: a tenant *is* a subscription, so
+     * filtering this by {@see TenantSubscription::scopeCurrent()} answers
+     * "who is bound to this template now" without pretending a subscription row
+     * is a tenant.
      */
     public function subscriptions(): HasMany
     {
@@ -214,8 +197,10 @@ final class Plan extends Model
      * The nearest declaration wins, so a child that overrides one key still
      * inherits every key it stays silent about.
      */
-    public function limit(string $key, int|float|null $default = null): int|float|null
+    public function limit(PlanLimit|string $key, int|float|null $default = null): int|float|null
     {
+        $key = $key instanceof PlanLimit ? $key->value : $key;
+
         $own = $this->limits();
 
         if (array_key_exists($key, $own)) {

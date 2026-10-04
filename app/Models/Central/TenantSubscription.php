@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models\Central;
 
 use App\Enums\ExtensionKind;
+use App\Enums\PlanLimit;
 use App\Enums\SubscriptionStatus;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -112,6 +113,50 @@ final class TenantSubscription extends Model
     public function scopeForTenant(Builder $query, string $tenantId): Builder
     {
         return $query->where('tenant_id', $tenantId);
+    }
+
+    /**
+     * The limits in force for this tenant: the template's, with this
+     * subscription's overrides applied on top.
+     *
+     * A key the override blob omits is inherited; a key it contains replaces
+     * the template's value. Returns `[]` when there is no plan bound, so a
+     * caller rendering a limit gets nothing rather than a silent zero.
+     *
+     * @return array<string, int|float>
+     */
+    public function effectiveLimits(): array
+    {
+        $plan = $this->plan;
+
+        if ($plan === null) {
+            return [];
+        }
+
+        $limits = [];
+
+        foreach (array_keys($plan->limits()) as $key) {
+            $value = $plan->limit($key);
+
+            if ($value !== null) {
+                $limits[$key] = $value;
+            }
+        }
+
+        foreach ($this->overrides_json ?? [] as $key => $value) {
+            $limits[$key] = PlanLimit::coerceNumber($value);
+        }
+
+        return $limits;
+    }
+
+    /**
+     * One effective limit, or null when neither the template nor the overrides
+     * declare it.
+     */
+    public function limit(PlanLimit|string $key): int|float|null
+    {
+        return $this->effectiveLimits()[$key instanceof PlanLimit ? $key->value : $key] ?? null;
     }
 
     /**

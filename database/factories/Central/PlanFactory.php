@@ -25,11 +25,6 @@ final class PlanFactory extends Factory
             ],
             'features_json' => [],
             'is_active' => true,
-            // Mirrors `limits_json` so the pre-resolver PlanLimitGuard — which
-            // still reads the legacy columns — behaves identically in tests.
-            'max_operational_databases' => 2,
-            'max_database_size_mb' => 25,
-            'max_total_database_size_mb' => 100,
             'is_system_default' => false,
         ];
     }

@@ -34,8 +34,8 @@
                     <dt class="text-slate-500 dark:text-slate-400">Operational databases</dt>
                     <dd>
                         {{ $usedDatabaseCount }}
-                        @if ($plan)
-                            / {{ $plan->max_operational_databases }}
+                        @if ($maxOperationalDatabases !== null)
+                            / {{ $maxOperationalDatabases }}
                         @endif
                     </dd>
                 </div>
@@ -43,8 +43,8 @@
                     <dt class="text-slate-500 dark:text-slate-400">Storage used</dt>
                     <dd>
                         {{ number_format($usedSizeBytes / 1048576, 2) }} MB
-                        @if ($plan)
-                            / {{ $plan->max_total_database_size_mb }} MB
+                        @if ($maxTotalSizeMb !== null)
+                            / {{ $maxTotalSizeMb }} MB
                         @endif
                     </dd>
                 </div>

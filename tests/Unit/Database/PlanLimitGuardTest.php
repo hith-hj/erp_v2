@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 use App\Enums\DatabaseStatus;
 use App\Enums\DatabaseType;
+use App\Enums\PlanLimit;
 use App\Exceptions\PlanLimitExceededException;
 use App\Exceptions\TenantException;
 use App\Models\Central\Plan;
@@ -25,11 +26,13 @@ uses(Tests\TestCase::class);
 function tenant_with_plan(?int $count, int $sizeMb = 1000): Tenant
 {
     $plan = Plan::factory()->create([
-        'max_operational_databases' => $count,
-        'max_total_database_size_mb' => $sizeMb,
+        'limits_json' => [
+            PlanLimit::MAX_OPERATIONAL_DATABASES->value => $count,
+            PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->value => $sizeMb,
+        ],
     ]);
 
-    return Tenant::factory()->create(['plan' => $plan->id]);
+    return Tenant::factory()->subscribed($plan)->create();
 }
 
 function active_operational(Tenant $tenant, int $sizeMb = 0): TenantDatabase
@@ -46,8 +49,8 @@ function active_operational(Tenant $tenant, int $sizeMb = 0): TenantDatabase
 //  planFor()
 // ─────────────────────────────────────────────────────────────────────────────
 
-it('fails closed when the tenant has no plan assigned', function () {
-    $tenant = Tenant::factory()->create(['plan' => null]);
+it('fails closed when the tenant has no subscription', function () {
+    $tenant = Tenant::factory()->create();
 
     expect(fn () => app(PlanLimitGuard::class)->planFor($tenant))
         ->toThrow(TenantException::class, 'No plan assigned');

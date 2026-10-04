@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Services\Database;
 
+use App\Enums\PlanLimit;
 use App\Exceptions\PlanLimitExceededException;
 use App\Exceptions\TenantException;
 use App\Models\Central\Plan;
 use App\Models\Central\Tenant;
+use App\Models\Central\TenantSubscription;
 
 /**
  * The single authority on "may this tenant do that with its databases?".
@@ -33,16 +35,18 @@ final class PlanLimitGuard
      *                                       the size check.
      *
      * @throws PlanLimitExceededException
-     * @throws TenantException when no plan is assigned (fail closed)
+     * @throws TenantException when the tenant has no subscription (fail closed)
      */
     public function assertCanProvision(Tenant $tenant, ?float $projectedSizeMb = null): void
     {
         $plan = $this->planFor($tenant);
 
-        if ($plan->max_operational_databases !== null
-            && $this->activeOperationalCount($tenant) >= $plan->max_operational_databases) {
+        $countCap = $plan->limit(PlanLimit::MAX_OPERATIONAL_DATABASES);
+
+        if ($countCap !== null
+            && $this->activeOperationalCount($tenant) >= $countCap) {
             throw new PlanLimitExceededException(
-                'Plan limit reached: maximum '.$plan->max_operational_databases
+                'Plan limit reached: maximum '.$countCap
                 .' operational databases allowed.'
             );
         }
@@ -54,7 +58,7 @@ final class PlanLimitGuard
      * Re-check the size cap for databases the tenant is already using.
      *
      * @throws PlanLimitExceededException
-     * @throws TenantException when no plan is assigned (fail closed)
+     * @throws TenantException when the tenant has no subscription (fail closed)
      */
     public function assertUsageWithinLimits(Tenant $tenant): void
     {
@@ -84,14 +88,16 @@ final class PlanLimitGuard
     }
 
     /**
-     * The tenant's current plan, failing closed when none is assigned.
+     * The tenant's current plan, failing closed when it has no subscription.
+     *
+     * Resolved through the tenant's current {@see TenantSubscription} rather than a
+     * denormalised `tenants.plan` column. That column also shadowed a same-named
+     * relation, so `$tenant->plan` returned a raw ULID while `$tenant->plan()`
+     * returned a model — and it could drift from the subscription it mirrored.
      */
     public function planFor(Tenant $tenant): Plan
     {
-        // `plan` is a real column (the current plan's ULID) whose value shadows
-        // the same-named belongsTo relation on attribute reads, so the related
-        // Plan is resolved explicitly through the relation builder.
-        $plan = $tenant->plan()->first();
+        $plan = $tenant->currentPlan();
 
         if ($plan === null) {
             throw new TenantException('No plan assigned to tenant ['.$tenant->id.']');
@@ -102,15 +108,17 @@ final class PlanLimitGuard
 
     private function assertSizeWithinLimit(Plan $plan, float $usedMb): void
     {
-        if ($plan->max_total_database_size_mb === null) {
+        $sizeCap = $plan->limit(PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB);
+
+        if ($sizeCap === null) {
             return;
         }
 
-        if ($usedMb > $plan->max_total_database_size_mb) {
+        if ($usedMb > $sizeCap) {
             throw new PlanLimitExceededException(
                 'Plan limit reached: total operational database size ('
                 .(round($usedMb, 2)).' MB) exceeds the maximum of '
-                .$plan->max_total_database_size_mb.' MB.'
+                .$sizeCap.' MB.'
             );
         }
     }

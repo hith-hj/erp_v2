@@ -46,13 +46,9 @@ return new class extends Migration
             $table->boolean('is_system_default')->default(false);
             $table->timestamps();
 
-            // The three limits `PlanLimitGuard` still reads from columns. They
-            // are superseded by `limits_json` and are dropped once the guard is
-            // switched over to the resolver — kept here because that guard is
-            // the current authority and must not change behaviour.
-            $table->unsignedInteger('max_operational_databases')->default(0);
-            $table->unsignedInteger('max_database_size_mb')->default(0);
-            $table->unsignedInteger('max_total_database_size_mb')->default(0);
+            // There are no per-limit columns. `PlanLimitGuard` reads the three
+            // limit keys straight out of `limits_json`, so adding a limit is a
+            // `PlanLimit` case, never a migration.
 
             $table->foreign('parent_id')
                 ->references('id')

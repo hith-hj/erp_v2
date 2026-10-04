@@ -43,6 +43,10 @@ enum PlanLimit: string
      */
     case MAX_TOTAL_DATABASE_SIZE_MB = 'max_total_database_size_mb';
 
+    /**
+     * Per-tenant domains count.
+     * this limit the number of domains a tenant can have.
+     */
     case MAX_DOMAINS_COUNT = 'max_domains_count';
 
     /**
@@ -53,7 +57,7 @@ enum PlanLimit: string
     public static function keys(): array
     {
         return array_map(
-            static fn(self $limit): string => $limit->value,
+            static fn (self $limit): string => $limit->value,
             self::cases(),
         );
     }
@@ -67,7 +71,7 @@ enum PlanLimit: string
     {
         return self::tryFrom($key)
             ?? throw new InvalidArgumentException(
-                'Unknown plan limit [' . $key . ']. Expected one of: ' . implode(', ', self::keys()) . '.'
+                'Unknown plan limit ['.$key.']. Expected one of: '.implode(', ', self::keys()).'.'
             );
     }
 
@@ -88,8 +92,8 @@ enum PlanLimit: string
         }
 
         throw new InvalidArgumentException(
-            'Unknown plan limit(s): ' . implode(', ', $unknown)
-                . '. Expected one of: ' . implode(', ', self::keys()) . '.'
+            'Unknown plan limit(s): '.implode(', ', $unknown)
+                .'. Expected one of: '.implode(', ', self::keys()).'.'
         );
     }
 

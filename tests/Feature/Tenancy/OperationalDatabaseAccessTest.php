@@ -9,6 +9,7 @@ declare(strict_types=1);
 */
 
 use App\Enums\DatabaseStatus;
+use App\Enums\PlanLimit;
 use App\Http\Middleware\RequireOperationalDatabase;
 use App\Models\Central\Plan;
 
@@ -139,8 +140,10 @@ it('allows a user granted access to the selected operational database only', fun
 
 it('rejects requests once the tenant exceeds its plan size cap', function () {
     $plan = Plan::factory()->create([
-        'max_operational_databases' => 5,
-        'max_total_database_size_mb' => 1,
+        'limits_json' => [
+            PlanLimit::MAX_OPERATIONAL_DATABASES->value => 5,
+            PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->value => 1,
+        ],
     ]);
 
     $acme = create_tenant_with_domain('acme.localhost', ['plan' => $plan->id]);
@@ -155,8 +158,8 @@ it('rejects requests once the tenant exceeds its plan size cap', function () {
         ->assertForbidden();
 });
 
-it('fails closed when the tenant has no plan', function () {
-    $acme = create_tenant_with_domain('acme.localhost', ['plan' => null]);
+it('fails closed when the tenant has no subscription', function () {
+    $acme = create_tenant_with_domain('acme.localhost', ['plan' => false]);
     create_tenant_primary_database($acme);
 
     $operationalDatabase = create_operational_database($acme);

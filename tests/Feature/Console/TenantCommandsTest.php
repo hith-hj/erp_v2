@@ -11,6 +11,7 @@ declare(strict_types=1);
 use App\Actions\Tenants\ProvisionTenant;
 use App\DTO\CreateTenantDTO;
 use App\Enums\DatabaseType;
+use App\Enums\PlanLimit;
 use App\Enums\TenantStatus;
 use App\Models\Central\Plan;
 use App\Models\Central\Tenant;
@@ -18,8 +19,10 @@ use Illuminate\Support\Facades\Schema;
 
 beforeEach(function () {
     $this->plan = Plan::factory()->create([
-        'max_operational_databases' => 3,
-        'max_total_database_size_mb' => 100,
+        'limits_json' => [
+            PlanLimit::MAX_OPERATIONAL_DATABASES->value => 3,
+            PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->value => 100,
+        ],
         'is_system_default' => true,
     ]);
 
@@ -73,7 +76,7 @@ it('assigns the system-default plan in tenant:create', function () {
         '--admin-password' => 'super-secret-password',
     ])->assertExitCode(0);
 
-    expect(Tenant::query()->sole()->plan)->toBe($this->plan->id);
+    expect(Tenant::query()->sole()->currentPlan()?->id)->toBe($this->plan->id);
 });
 
 it('rejects invalid input in tenant:create without provisioning', function () {
@@ -196,8 +199,10 @@ it('adds an operational database with tenant:database:add', function () {
 
 it('enforces the plan cap in tenant:database:add', function () {
     $capped = Plan::factory()->create([
-        'max_operational_databases' => 1,
-        'max_total_database_size_mb' => 100,
+        'limits_json' => [
+            PlanLimit::MAX_OPERATIONAL_DATABASES->value => 1,
+            PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->value => 100,
+        ],
     ]);
 
     $tenant = app(ProvisionTenant::class)->handle(

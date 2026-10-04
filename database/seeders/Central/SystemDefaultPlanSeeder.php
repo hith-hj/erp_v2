@@ -34,12 +34,6 @@ final class SystemDefaultPlanSeeder extends Seeder
                 ],
                 'features_json' => [],
                 'is_system_default' => true,
-                // Mirrored into the legacy columns that PlanLimitGuard still
-                // reads, so a freshly seeded install is capped identically
-                // whichever path enforces it.
-                'max_operational_databases' => 1,
-                'max_database_size_mb' => 25,
-                'max_total_database_size_mb' => 25,
             ]
         );
     }

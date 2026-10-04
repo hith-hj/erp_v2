@@ -22,6 +22,7 @@ use App\DTO\CreateTenantDTO;
 use App\Enums\DatabaseDriver;
 use App\Enums\DatabaseStatus;
 use App\Enums\DatabaseType;
+use App\Enums\PlanLimit;
 use App\Enums\TenantStatus;
 use App\Exceptions\PlanLimitExceededException;
 use App\Exceptions\TenantException;
@@ -40,9 +41,11 @@ use Illuminate\Support\Facades\Schema;
 
 beforeEach(function () {
     $this->plan = Plan::factory()->create([
-        'max_operational_databases' => 5,
-        'max_database_size_mb' => 100,
-        'max_total_database_size_mb' => 500,
+        'limits_json' => [
+            PlanLimit::MAX_OPERATIONAL_DATABASES->value => 5,
+            PlanLimit::MAX_DATABASE_SIZE_MB->value => 100,
+            PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->value => 500,
+        ],
     ]);
 });
 
@@ -88,7 +91,7 @@ it('CreateTenant creates a provisioning tenant with its primary domain', functio
     );
 
     expect($tenant->status)->toBe(TenantStatus::PROVISIONING)
-        ->and($tenant->plan()->first()->id)->toBe($this->plan->id)
+        ->and($tenant->currentPlan()?->id)->toBe($this->plan->id)
         ->and($tenant->domains()->count())->toBe(1)
         ->and($tenant->domains()->first()->domain)->toBe('acme.localhost')
         ->and($tenant->domains()->first()->is_primary)->toBeTrue();
@@ -151,9 +154,11 @@ it('ProvisionTenant marks the tenant failed instead of active on failure', funct
 
 it('rejects provisioning when the plan permits no operational database', function () {
     $emptyPlan = Plan::factory()->create([
-        'max_operational_databases' => 0,
-        'max_database_size_mb' => 100,
-        'max_total_database_size_mb' => 100,
+        'limits_json' => [
+            PlanLimit::MAX_OPERATIONAL_DATABASES->value => 0,
+            PlanLimit::MAX_DATABASE_SIZE_MB->value => 100,
+            PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->value => 100,
+        ],
     ]);
 
     $tenant = app(CreateTenant::class)->handle(provisioning_dto(['planId' => $emptyPlan->id]));
@@ -166,8 +171,8 @@ it('rejects provisioning when the plan permits no operational database', functio
     expect($tenant->refresh()->status)->toBe(TenantStatus::FAILED);
 });
 
-it('fails closed when the tenant has no plan at all', function () {
-    $tenant = Tenant::factory()->create(['plan' => null, 'status' => TenantStatus::PROVISIONING]);
+it('fails closed when the tenant has no subscription', function () {
+    $tenant = Tenant::factory()->unsubscribed()->create(['status' => TenantStatus::PROVISIONING]);
 
     expect(fn () => app(TenantProvisioner::class)->provision($tenant, provisioning_dto()))
         ->toThrow(TenantException::class, 'No plan assigned');
@@ -183,10 +188,7 @@ it('fails closed when the tenant has no plan at all', function () {
 // ─────────────────────────────────────────────────────────────────────────────
 
 it('ProvisionTenantDatabase provisions either type through one code path', function () {
-    $tenant = Tenant::factory()->create([
-        'status' => TenantStatus::ACTIVE,
-        'plan' => $this->plan->id,
-    ]);
+    $tenant = Tenant::factory()->subscribed($this->plan->id)->create(['status' => TenantStatus::ACTIVE]);
 
     $primary = app(ProvisionTenantDatabase::class)->handle($tenant, DatabaseType::PRIMARY);
     $operational = app(ProvisionTenantDatabase::class)->handle($tenant, DatabaseType::OPERATIONAL);
@@ -206,7 +208,7 @@ it('ProvisionTenantDatabase provisions either type through one code path', funct
 });
 
 it('ProvisionTenantDatabase names the tenant default operational database "default"', function () {
-    $tenant = Tenant::factory()->create(['status' => TenantStatus::ACTIVE, 'plan' => $this->plan->id]);
+    $tenant = Tenant::factory()->subscribed($this->plan->id)->create(['status' => TenantStatus::ACTIVE]);
 
     $default = app(ProvisionTenantDatabase::class)->handle(
         $tenant,
@@ -251,8 +253,10 @@ it('AddOperationalDatabase provisions, migrates, seeds and grants access', funct
 
 it('AddOperationalDatabase enforces the plan cap before creating anything', function () {
     $capped = Plan::factory()->create([
-        'max_operational_databases' => 1,
-        'max_total_database_size_mb' => 500,
+        'limits_json' => [
+            PlanLimit::MAX_OPERATIONAL_DATABASES->value => 1,
+            PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->value => 500,
+        ],
     ]);
 
     $tenant = app(ProvisionTenant::class)->handle(provisioning_dto(['planId' => $capped->id]));
@@ -321,7 +325,7 @@ it('AddOperationalDatabase refuses to grant access to a user of another tenant',
 });
 
 it('AddOperationalDatabase refuses to grant access without an active primary database', function () {
-    $tenant = Tenant::factory()->create(['status' => TenantStatus::ACTIVE, 'plan' => $this->plan->id]);
+    $tenant = Tenant::factory()->subscribed($this->plan->id)->create(['status' => TenantStatus::ACTIVE]);
 
     expect(fn () => app(AddOperationalDatabase::class)->handle(
         $tenant,
@@ -362,8 +366,8 @@ it('never auto-selects a suspended default', function () {
 });
 
 it('refuses to promote a database that belongs to another tenant', function () {
-    $acme = Tenant::factory()->create(['status' => TenantStatus::ACTIVE, 'plan' => $this->plan->id]);
-    $globex = Tenant::factory()->create(['status' => TenantStatus::ACTIVE, 'plan' => $this->plan->id]);
+    $acme = Tenant::factory()->subscribed($this->plan->id)->create(['status' => TenantStatus::ACTIVE]);
+    $globex = Tenant::factory()->subscribed($this->plan->id)->create(['status' => TenantStatus::ACTIVE]);
 
     $foreign = create_tenant_sqlite_database($globex, DatabaseType::OPERATIONAL, ['is_default' => true]);
 
@@ -372,7 +376,7 @@ it('refuses to promote a database that belongs to another tenant', function () {
 });
 
 it('refuses to promote a primary database to default', function () {
-    $tenant = Tenant::factory()->create(['status' => TenantStatus::ACTIVE, 'plan' => $this->plan->id]);
+    $tenant = Tenant::factory()->subscribed($this->plan->id)->create(['status' => TenantStatus::ACTIVE]);
 
     $primary = create_tenant_sqlite_database($tenant, DatabaseType::PRIMARY);
 
@@ -457,11 +461,13 @@ it('ProvisionTenantDatabase performs no plan-limit check of its own', function (
     // knows *why* the database is being created. A tenant at its cap can still
     // be handed to the primitive directly.
     $capped = Plan::factory()->create([
-        'max_operational_databases' => 0,
-        'max_total_database_size_mb' => 1,
+        'limits_json' => [
+            PlanLimit::MAX_OPERATIONAL_DATABASES->value => 0,
+            PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->value => 1,
+        ],
     ]);
 
-    $tenant = Tenant::factory()->create(['status' => TenantStatus::ACTIVE, 'plan' => $capped->id]);
+    $tenant = Tenant::factory()->subscribed($capped->id)->create(['status' => TenantStatus::ACTIVE]);
 
     $database = app(ProvisionTenantDatabase::class)->handle($tenant, DatabaseType::OPERATIONAL);
 

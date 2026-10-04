@@ -8,6 +8,7 @@ declare(strict_types=1);
 |--------------------------------------------------------------------------
 */
 
+use App\Enums\PlanLimit;
 use App\Models\Central\Plan;
 use App\Models\Central\TenantHandoff;
 use App\Models\Primary\Role;
@@ -19,8 +20,10 @@ beforeEach(function () {
     $this->admin = create_central_user();
     $this->baseUrl = 'http://'.central_host();
     $this->plan = Plan::factory()->create([
-        'max_operational_databases' => 3,
-        'max_total_database_size_mb' => 100,
+        'limits_json' => [
+            PlanLimit::MAX_OPERATIONAL_DATABASES->value => 3,
+            PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->value => 100,
+        ],
     ]);
 });
 

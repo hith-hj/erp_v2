@@ -12,16 +12,21 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Central tenant registry (Spec §5).
  *
- * `plan` is the ULID of the tenant's current plan (FK → plans.id). Because the
- * column name shadows the `plan()` relation on attribute reads, always resolve
- * the related Plan through the relation builder (`$tenant->plan()->first()`),
- * never through `$tenant->plan` (which returns the raw ULID string).
+ * A tenant has no plan of its own. Which plan it is on, for how long, and with
+ * what departures from that plan all live on its current
+ * {@see TenantSubscription} — resolve them through
+ * {@see currentSubscription()} or {@see subscriptions()}.
+ *
+ * There is deliberately no `plan` column and no `plan()` relation here. The
+ * pair used to coexist, and the column shadowed the relation, so `$tenant->plan`
+ * returned a raw ULID string while `$tenant->plan()` returned a model. Two
+ * similarly-named accessors meaning different things is a trap that pays for
+ * itself many times over, so both are gone.
  */
 final class Tenant extends Model
 {
@@ -33,7 +38,6 @@ final class Tenant extends Model
     protected $fillable = [
         'name',
         'status',
-        'plan',
     ];
 
     protected $attributes = [
@@ -93,11 +97,6 @@ final class Tenant extends Model
         return in_array($this->status, TenantStatus::authenticatable(), true);
     }
 
-    public function plan(): BelongsTo
-    {
-        return $this->belongsTo(Plan::class, 'plan', 'id');
-    }
-
     public function subscriptions(): HasMany
     {
         return $this->hasMany(TenantSubscription::class, 'tenant_id', 'id');
@@ -106,12 +105,24 @@ final class Tenant extends Model
     /**
      * The subscription that currently binds this tenant, if any.
      *
-     * A tenant may legitimately have none — the central dashboard must render a
-     * tenant before it has been subscribed, and backfill has not run yet.
+     * The single place a tenant's plan is resolved from. A tenant may
+     * legitimately have none — it then fails closed on its first write rather
+     * than being granted unrestricted access.
      */
     public function currentSubscription(): ?TenantSubscription
     {
         return $this->subscriptions()->current()->latest('starts_at')->first();
+    }
+
+    /**
+     * The plan this tenant is currently bound to.
+     *
+     * A convenience over {@see currentSubscription()} for callers that only
+     * need the template, not the term or the overrides.
+     */
+    public function currentPlan(): ?Plan
+    {
+        return $this->currentSubscription()?->plan;
     }
 
     public function domains(): HasMany
