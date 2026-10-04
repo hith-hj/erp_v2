@@ -1,25 +1,25 @@
 {{--
     Flash + validation feedback. Included by both layouts so every form gets
     consistent error rendering.
+
+    One component per case rather than three hand-rolled divs: `x-ui.alert`
+    owns the tone, the icon, the ring and the ARIA role, so feedback looks the
+    same everywhere and cannot drift between screens.
 --}}
 @if (session('status'))
-    <div class="mb-4 rounded border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
-        {{ session('status') }}
-    </div>
+    <x-ui.alert type="success" class="mb-4">{{ session('status') }}</x-ui.alert>
 @endif
 
 @if (session('error'))
-    <div class="mb-4 rounded border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950/60 dark:text-red-200">
-        {{ session('error') }}
-    </div>
+    <x-ui.alert type="danger" class="mb-4">{{ session('error') }}</x-ui.alert>
 @endif
 
 @if ($errors->any())
-    <div class="mb-4 rounded border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950/60 dark:text-red-200">
+    <x-ui.alert type="danger" class="mb-4">
         <ul class="list-disc space-y-1 pl-5">
             @foreach ($errors->all() as $error)
                 <li>{{ $error }}</li>
             @endforeach
         </ul>
-    </div>
+    </x-ui.alert>
 @endif

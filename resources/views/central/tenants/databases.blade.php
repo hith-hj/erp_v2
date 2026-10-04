@@ -10,76 +10,71 @@
 @endsection
 
 @section('actions')
-    <a href="{{ route('central.tenants.show', $tenant) }}"
-       class="rounded border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm hover:bg-white dark:hover:bg-slate-800">Back</a>
+    <x-ui.button :href="route('central.tenants.show', $tenant)" variant="secondary" icon="arrow-left">
+        Back
+    </x-ui.button>
 @endsection
 
 @section('content')
     <div class="grid gap-6 lg:grid-cols-3">
-        <div class="overflow-hidden rounded-lg bg-white dark:bg-slate-900 shadow lg:col-span-2">
-            <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700 text-sm">
-                <thead class="bg-slate-50 dark:bg-slate-800 text-start text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        <div class="lg:col-span-2">
+            <x-ui.table>
+                <x-slot:head>
                     <tr>
-                        <th class="px-4 py-3">Name</th>
-                        <th class="px-4 py-3">Type</th>
-                        <th class="px-4 py-3">Driver</th>
-                        <th class="px-4 py-3">Status</th>
-                        <th class="px-4 py-3">Size</th>
+                        <x-ui.table.heading>Name</x-ui.table.heading>
+                        <x-ui.table.heading>Type</x-ui.table.heading>
+                        <x-ui.table.heading>Driver</x-ui.table.heading>
+                        <x-ui.table.heading>Status</x-ui.table.heading>
+                        <x-ui.table.heading>Size</x-ui.table.heading>
                     </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                    @forelse ($databases as $database)
-                        <tr>
-                            <td class="px-4 py-3 font-medium">
-                                {{ $database->name }}
-                                @if ($database->is_default)
-                                    <span class="ms-1 rounded bg-indigo-100 px-2 py-0.5 text-xs text-indigo-800">default</span>
-                                @endif
-                            </td>
-                            <td class="px-4 py-3">{{ $database->type->value }}</td>
-                            <td class="px-4 py-3">{{ $database->driver->value }}</td>
-                            <td class="px-4 py-3">{{ $database->status->value }}</td>
-                            <td class="px-4 py-3">{{ number_format($database->size_bytes / 1048576, 2) }} MB</td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="5" class="px-4 py-6 text-center text-slate-500 dark:text-slate-400">No databases.</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
+                </x-slot:head>
+
+                @forelse ($databases as $database)
+                    <x-ui.table.row>
+                        <x-ui.table.cell class="font-medium">
+                            {{ $database->name }}
+
+                            @if ($database->is_default)
+                                <x-ui.badge tone="info" class="ms-1">default</x-ui.badge>
+                            @endif
+                        </x-ui.table.cell>
+
+                        <x-ui.table.cell>{{ $database->type->value }}</x-ui.table.cell>
+                        <x-ui.table.cell>{{ $database->driver->value }}</x-ui.table.cell>
+
+                        <x-ui.table.cell>
+                            <x-ui.badge :tone="$database->status->value === 'active' ? 'success' : 'warning'">
+                                {{ $database->status->value }}
+                            </x-ui.badge>
+                        </x-ui.table.cell>
+
+                        <x-ui.table.cell numeric>
+                            {{ number_format($database->size_bytes / 1048576, 2) }} MB
+                        </x-ui.table.cell>
+                    </x-ui.table.row>
+                @empty
+                    <x-ui.table.row>
+                        <x-ui.table.cell colspan="5">
+                            <x-ui.empty-state icon="hdd-stack" title="No databases." compact />
+                        </x-ui.table.cell>
+                    </x-ui.table.row>
+                @endforelse
+            </x-ui.table>
         </div>
 
-        <div class="rounded-lg bg-white dark:bg-slate-900 p-6 shadow">
-            <h2 class="mb-4 font-semibold">Add operational database</h2>
-
-            <form method="POST" action="{{ route('central.tenants.databases.store', $tenant) }}" class="space-y-3 text-sm">
+        <x-ui.card title="Add operational database">
+            <form method="POST" action="{{ route('central.tenants.databases.store', $tenant) }}" class="space-y-3">
                 @csrf
 
-                <div>
-                    <label for="name" class="mb-1 block font-medium">Name</label>
-                    <input id="name" name="name" type="text" value="{{ old('name') }}" placeholder="germany"
-                           class="w-full rounded border border-slate-300 dark:border-slate-600 px-3 py-2">
-                </div>
+                <x-ui.input name="name" label="Name" icon="hdd" :value="old('name')" placeholder="germany" />
 
-                <div>
-                    <label for="driver" class="mb-1 block font-medium">Driver</label>
-                    <select id="driver" name="driver" class="w-full rounded border border-slate-300 dark:border-slate-600 px-3 py-2">
-                        <option value="sqlite" @selected(old('driver') === 'sqlite')>sqlite</option>
-                        <option value="mysql" @selected(old('driver') === 'mysql')>mysql</option>
-                    </select>
-                </div>
+                <x-ui.select name="driver" label="Driver" :selected="old('driver', 'sqlite')"
+                             :options="['sqlite' => 'sqlite', 'mysql' => 'mysql']" />
 
-                <label class="flex items-center gap-2">
-                    <input type="checkbox" name="is_default" value="1" class="rounded border-slate-300 dark:border-slate-600">
-                    Make default
-                </label>
+                <x-ui.checkbox name="is_default" value="1" label="Make default" />
 
-                <button type="submit"
-                        class="w-full rounded bg-slate-900 dark:bg-slate-700 px-4 py-2 font-medium text-white hover:bg-slate-700">
-                    Provision database
-                </button>
+                <x-ui.button type="submit" variant="secondary" class="w-full">Provision database</x-ui.button>
             </form>
-        </div>
+        </x-ui.card>
     </div>
 @endsection

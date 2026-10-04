@@ -12,47 +12,55 @@
     {{-- Matches `can:materials.create` on the create/store routes, so the button
          is never offered to a user who would be denied the screen. --}}
     @if (tenant_can('materials.create'))
-        <a href="{{ route('tenant.materials.create') }}"
-           class="rounded bg-primary px-2 py-2 text-sm font-medium text-white hover:bg-primary/90">
-            New material
-        </a>
+        <x-ui.button :href="route('tenant.materials.create')" icon="plus-lg">New material</x-ui.button>
     @endif
 @endsection
 
 @section('content')
-    <div class="overflow-hidden rounded-lg bg-white dark:bg-slate-900 shadow">
-        <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700 text-sm text-center">
-            <thead class="bg-slate-50 dark:bg-slate-800 text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+    <div class="space-y-3">
+        <x-ui.table>
+            <x-slot:head>
                 <tr>
-                    <th class="px-4 py-3">Name</th>
-                    <th class="px-4 py-3">Description</th>
-                    <th class="px-4 py-3">Created</th>
-                    <th class="px-4 py-3"></th>
+                    <x-ui.table.heading>Name</x-ui.table.heading>
+                    <x-ui.table.heading>Description</x-ui.table.heading>
+                    <x-ui.table.heading>Created</x-ui.table.heading>
+                    <x-ui.table.heading><span class="sr-only">Actions</span></x-ui.table.heading>
                 </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                @forelse ($materials as $material)
-                    <tr>
-                        <td class="px-4 py-3 font-medium">{{ $material->name }}</td>
-                        <td class="px-4 py-3 text-slate-600 dark:text-slate-300">{{ $material->description }}</td>
-                        <td class="px-4 py-3 text-slate-500 dark:text-slate-400">{{ $material->created_at?->toDateString() }}</td>
-                        <td class="px-4 py-3 text-end">
-                            <a href="{{ route('tenant.materials.show', $material) }}"
-                               class="text-primary/70 hover:underline">
-                            <i class="bi bi-eye"></i>
-                            </a>
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="4" class="px-4 py-6 text-center text-slate-500 dark:text-slate-400">No materials yet.</td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
+            </x-slot:head>
 
-        <div class="border-t border-slate-100 dark:border-slate-800 px-4 py-3 text-sm">
-            {{ $materials->links() }}
-        </div>
+            @forelse ($materials as $material)
+                <x-ui.table.row>
+                    <x-ui.table.cell class="font-medium">{{ $material->name }}</x-ui.table.cell>
+                    <x-ui.table.cell muted>{{ $material->description }}</x-ui.table.cell>
+                    <x-ui.table.cell muted>{{ $material->created_at?->toDateString() }}</x-ui.table.cell>
+                    <x-ui.table.cell class="text-end">
+                        <x-ui.button :href="route('tenant.materials.show', $material)"
+                                     variant="ghost" size="sm" icon="eye">
+                            View
+                        </x-ui.button>
+                    </x-ui.table.cell>
+                </x-ui.table.row>
+            @empty
+                <x-ui.table.row>
+                    <x-ui.table.cell colspan="4">
+                        <x-ui.empty-state
+                            icon="box-seam"
+                            title="No materials yet."
+                            compact
+                        >
+                            <x-slot:action>
+                                @if (tenant_can('materials.create'))
+                                    <x-ui.button :href="route('tenant.materials.create')" icon="plus-lg" size="sm">
+                                        New material
+                                    </x-ui.button>
+                                @endif
+                            </x-slot:action>
+                        </x-ui.empty-state>
+                    </x-ui.table.cell>
+                </x-ui.table.row>
+            @endforelse
+        </x-ui.table>
+
+        <div class="text-sm">{{ $materials->links() }}</div>
     </div>
 @endsection

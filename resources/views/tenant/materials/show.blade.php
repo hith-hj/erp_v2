@@ -20,66 +20,53 @@
         $canDelete = tenant_can('materials.delete');
     @endphp
 
-    @if ($canUpdate)
-        <form method="POST" action="{{ route('tenant.materials.update', $material) }}"
-              class="max-w-lg rounded-lg bg-white dark:bg-slate-900 p-6 shadow">
-            @csrf
-            @method('PUT')
+    <div class="max-w-lg space-y-4">
+        @if ($canUpdate)
+            <x-ui.card title="Edit material" subtitle="Changes land in {{ $operationalDatabase?->name ?? 'the selected database' }}.">
+                <form method="POST" action="{{ route('tenant.materials.update', $material) }}" class="space-y-4">
+                    @csrf
+                    @method('PUT')
 
-            <div class="space-y-4 text-sm">
-                <div>
-                    <label for="name" class="mb-1 block font-medium">Name</label>
-                    <input id="name" name="name" type="text" value="{{ old('name', $material->name) }}" required
-                           class="w-full rounded border border-slate-300 dark:border-slate-600 px-3 py-2">
+                    <x-ui.input name="name" label="Name" icon="box-seam"
+                                :value="old('name', $material->name)" required />
+
+                    <x-ui.textarea name="description" label="Description"
+                                   :value="old('description', $material->description)" rows="4" />
+
+                    <div class="flex gap-2 pt-2">
+                        <x-ui.button type="submit" icon="check-lg">Save</x-ui.button>
+                        <x-ui.button :href="route('tenant.materials.index')" variant="secondary">Back</x-ui.button>
+                    </div>
+                </form>
+            </x-ui.card>
+        @else
+            {{-- Read-only: the user holds `materials.view` but not `materials.update`. --}}
+            <x-ui.card title="Material">
+                <dl class="space-y-4 text-sm">
+                    <div>
+                        <dt class="mb-1 font-medium">Name</dt>
+                        <dd>{{ $material->name }}</dd>
+                    </div>
+
+                    <div>
+                        <dt class="mb-1 font-medium">Description</dt>
+                        <dd>{{ $material->description ?: '—' }}</dd>
+                    </div>
+                </dl>
+
+                <div class="mt-6">
+                    <x-ui.button :href="route('tenant.materials.index')" variant="secondary">Back</x-ui.button>
                 </div>
+            </x-ui.card>
+        @endif
 
-                <div>
-                    <label for="description" class="mb-1 block font-medium">Description</label>
-                    <textarea id="description" name="description" rows="4"
-                              class="w-full rounded border border-slate-300 dark:border-slate-600 px-3 py-2">{{ old('description', $material->description) }}</textarea>
-                </div>
-            </div>
+        @if ($canDelete)
+            <form method="POST" action="{{ route('tenant.materials.destroy', $material) }}">
+                @csrf
+                @method('DELETE')
 
-            <div class="mt-6 flex gap-2">
-                <button type="submit"
-                        class="rounded bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary/70">
-                    Save
-                </button>
-                <a href="{{ route('tenant.materials.index') }}"
-                   class="rounded border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800">Back</a>
-            </div>
-        </form>
-    @else
-        {{-- Read-only: the user holds `materials.view` but not `materials.update`. --}}
-        <div class="max-w-lg rounded-lg bg-white dark:bg-slate-900 p-6 shadow">
-            <dl class="space-y-4 text-sm">
-                <div>
-                    <dt class="mb-1 font-medium">Name</dt>
-                    <dd>{{ $material->name }}</dd>
-                </div>
-
-                <div>
-                    <dt class="mb-1 font-medium">Description</dt>
-                    <dd>{{ $material->description ?: '—' }}</dd>
-                </div>
-            </dl>
-
-            <div class="mt-6">
-                <a href="{{ route('tenant.materials.index') }}"
-                   class="rounded border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800">Back</a>
-            </div>
-        </div>
-    @endif
-
-    @if ($canDelete)
-        <form method="POST" action="{{ route('tenant.materials.destroy', $material) }}" class="mt-4 max-w-lg">
-            @csrf
-            @method('DELETE')
-
-            <button type="submit"
-                    class="rounded border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50">
-                Delete material
-            </button>
-        </form>
-    @endif
+                <x-ui.button type="submit" variant="outline-danger" icon="trash">Delete material</x-ui.button>
+            </form>
+        @endif
+    </div>
 @endsection

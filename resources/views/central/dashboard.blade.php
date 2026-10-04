@@ -5,10 +5,7 @@
 @section('heading', 'Platform overview')
 
 @section('actions')
-    <a href="{{ route('central.tenants.index') }}"
-       class="inline-flex items-center rounded bg-primary px-4 py-2 font-medium text-white hover:bg-primary/90">
-        Manage tenants
-    </a>
+    <x-ui.button :href="route('central.tenants.index')">Manage tenants</x-ui.button>
 @endsection
 
 @section('content')
@@ -25,10 +22,10 @@
         @endphp
 
         @foreach ($cards as $card)
-            <div class="rounded-lg bg-white dark:bg-slate-900 p-5 shadow">
+            <x-ui.card>
                 <p class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ $card['label'] }}</p>
                 <p class="mt-1 text-2xl font-semibold">{{ $card['value'] }}</p>
-            </div>
+            </x-ui.card>
         @endforeach
     </div>
 @endsection

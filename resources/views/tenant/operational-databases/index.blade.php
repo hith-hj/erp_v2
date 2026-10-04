@@ -5,51 +5,63 @@
 @section('subtitle', 'Only databases you have been granted access to are listed. Selecting one changes which operational database this session reads and writes.')
 
 @section('content')
-    <div class="overflow-hidden rounded-lg bg-white dark:bg-slate-900 shadow">
-        <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700 text-sm">
-            <thead class="bg-slate-50 dark:bg-slate-800 text-start text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+    <div class="space-y-3">
+        <x-ui.table>
+            <x-slot:head>
                 <tr>
-                    <th class="px-4 py-3">Name</th>
-                    <th class="px-4 py-3">Driver</th>
-                    <th class="px-4 py-3">Size</th>
-                    <th class="px-4 py-3">Status</th>
-                    <th class="px-4 py-3"></th>
+                    <x-ui.table.heading>Name</x-ui.table.heading>
+                    <x-ui.table.heading>Driver</x-ui.table.heading>
+                    <x-ui.table.heading>Size</x-ui.table.heading>
+                    <x-ui.table.heading>Status</x-ui.table.heading>
+                    <x-ui.table.heading><span class="sr-only">Actions</span></x-ui.table.heading>
                 </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                @forelse ($operationalDatabases as $operationalDatabase)
-                    <tr>
-                        <td class="px-4 py-3 font-medium">
-                            {{ $operationalDatabase->name }}
-                            @if ($operationalDatabase->is_default)
-                                <span class="ms-1 rounded bg-indigo-100 px-2 py-0.5 text-xs text-indigo-800">default</span>
-                            @endif
-                            @if ($operationalDatabase->id === $selectedId)
-                                <span class="ms-1 rounded bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800">selected</span>
-                            @endif
-                        </td>
-                        <td class="px-4 py-3">{{ $operationalDatabase->driver->value }}</td>
-                        <td class="px-4 py-3">{{ number_format($operationalDatabase->size_bytes / 1048576, 2) }} MB</td>
-                        <td class="px-4 py-3">{{ $operationalDatabase->status->value }}</td>
-                        <td class="px-4 py-3 text-end">
-                            <form method="POST" action="{{ route('tenant.operational-databases.select') }}">
-                                @csrf
-                                <input type="hidden" name="database" value="{{ $operationalDatabase->id }}">
-                                <button type="submit"
-                                        class="rounded bg-primary px-3 py-1.5 text-xs font-medium text-white hover:bg-primary/80">
-                                    Select
-                                </button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="5" class="px-4 py-6 text-center text-slate-500 dark:text-slate-400">
-                            No operational databases have been granted to you yet.
-                        </td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
+            </x-slot:head>
+
+            @forelse ($operationalDatabases as $operationalDatabase)
+                <x-ui.table.row>
+                    <x-ui.table.cell class="font-medium">
+                        {{ $operationalDatabase->name }}
+
+                        @if ($operationalDatabase->is_default)
+                            <x-ui.badge tone="info" class="ms-1">default</x-ui.badge>
+                        @endif
+
+                        @if ($operationalDatabase->id === $selectedId)
+                            <x-ui.badge tone="success" class="ms-1">selected</x-ui.badge>
+                        @endif
+                    </x-ui.table.cell>
+
+                    <x-ui.table.cell>{{ $operationalDatabase->driver->value }}</x-ui.table.cell>
+
+                    <x-ui.table.cell numeric>
+                        {{ number_format($operationalDatabase->size_bytes / 1048576, 2) }} MB
+                    </x-ui.table.cell>
+
+                    <x-ui.table.cell>
+                        <x-ui.badge :tone="$operationalDatabase->status->value === 'active' ? 'success' : 'warning'">
+                            {{ $operationalDatabase->status->value }}
+                        </x-ui.badge>
+                    </x-ui.table.cell>
+
+                    <x-ui.table.cell class="text-end">
+                        <form method="POST" action="{{ route('tenant.operational-databases.select') }}">
+                            @csrf
+                            <input type="hidden" name="database" value="{{ $operationalDatabase->id }}">
+                            <x-ui.button type="submit" size="sm">Select</x-ui.button>
+                        </form>
+                    </x-ui.table.cell>
+                </x-ui.table.row>
+            @empty
+                <x-ui.table.row>
+                    <x-ui.table.cell colspan="5">
+                        <x-ui.empty-state
+                            icon="hdd-stack"
+                            title="No operational databases have been granted to you yet."
+                            compact
+                        />
+                    </x-ui.table.cell>
+                </x-ui.table.row>
+            @endforelse
+        </x-ui.table>
     </div>
 @endsection

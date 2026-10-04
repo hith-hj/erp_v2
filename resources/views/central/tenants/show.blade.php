@@ -9,94 +9,117 @@
 @endsection
 
 @section('actions')
-    <a href="{{ route('central.tenants.index') }}"
-       class="rounded border border-slate-300 dark:border-slate-600 px-3 py-1.5 hover:bg-white dark:hover:bg-slate-800">Back</a>
-    <a href="{{ route('central.tenants.databases.index', $tenant) }}"
-       class="rounded bg-slate-900 dark:bg-slate-700 px-3 py-1.5 text-white hover:bg-slate-700">Databases</a>
+    <x-ui.button :href="route('central.tenants.index')" variant="secondary" icon="arrow-left">
+        Back
+    </x-ui.button>
+
+    <x-ui.button :href="route('central.tenants.databases.index', $tenant)" variant="secondary" icon="hdd-stack">
+        Databases
+    </x-ui.button>
 
     @if ($tenant->canAuthenticate())
         <form method="POST" action="{{ route('central.tenants.handoff', $tenant) }}">
             @csrf
-            <button type="submit"
-                    class="rounded bg-primary px-3 py-1.5 text-white hover:bg-primary/90">
-                Enter tenant
-            </button>
+            <x-ui.button type="submit" icon="box-arrow-in-right">Enter tenant</x-ui.button>
         </form>
     @endif
 @endsection
 
 @section('content')
     <div class="grid gap-6 lg:grid-cols-2">
-        <div class="rounded-lg bg-white dark:bg-slate-900 p-6 shadow">
-            <h2 class="mb-3 font-semibold">Plan usage</h2>
-            <dl class="space-y-2 text-sm">
-                <div class="flex justify-between">
-                    <dt class="text-slate-500 dark:text-slate-400">Operational databases</dt>
-                    <dd>
-                        {{ $usedDatabaseCount }}
-                        @if ($maxOperationalDatabases !== null)
-                            / {{ $maxOperationalDatabases }}
-                        @endif
-                    </dd>
+        <x-ui.card title="Plan usage" subtitle="Against the plan this tenant is subscribed to.">
+            <dl class="space-y-4 text-sm">
+                <div>
+                    <div class="flex justify-between">
+                        <dt class="text-slate-500 dark:text-slate-400">Operational databases</dt>
+                        <dd class="tabular-nums">
+                            {{ $usedDatabaseCount }}@if ($maxOperationalDatabases !== null) / {{ $maxOperationalDatabases }}@endif
+                        </dd>
+                    </div>
+
+                    {{-- No bar without a cap: an unbounded plan would otherwise
+                         render as "100% used", which is the opposite of true. --}}
+                    @if ($maxOperationalDatabases !== null)
+                        <x-ui.progress class="mt-1" :value="$usedDatabaseCount" :max="$maxOperationalDatabases" :show-value="false" />
+                    @endif
                 </div>
-                <div class="flex justify-between">
-                    <dt class="text-slate-500 dark:text-slate-400">Storage used</dt>
-                    <dd>
-                        {{ number_format($usedSizeBytes / 1048576, 2) }} MB
-                        @if ($maxTotalSizeMb !== null)
-                            / {{ $maxTotalSizeMb }} MB
-                        @endif
-                    </dd>
+
+                <div>
+                    <div class="flex justify-between">
+                        <dt class="text-slate-500 dark:text-slate-400">Storage used</dt>
+                        <dd class="tabular-nums">
+                            {{ number_format($usedSizeBytes / 1048576, 2) }} MB
+                            @if ($maxTotalSizeMb !== null)
+                                / {{ $maxTotalSizeMb }} MB
+                            @endif
+                        </dd>
+                    </div>
+
+                    @if ($maxTotalSizeMb !== null)
+                        <x-ui.progress class="mt-1" :value="$usedSizeBytes / 1048576" :max="$maxTotalSizeMb" :show-value="false" />
+                    @endif
                 </div>
             </dl>
-        </div>
+        </x-ui.card>
 
-        <div class="rounded-lg bg-white dark:bg-slate-900 p-6 shadow">
-            <h2 class="mb-3 font-semibold">Domains</h2>
+        <x-ui.card title="Domains">
             <ul class="space-y-1 text-sm">
                 @forelse ($domains as $domain)
-                    <li class="flex items-center justify-between">
+                    <li class="flex items-center justify-between gap-3">
                         <span class="font-mono">{{ $domain->domain }}</span>
                         @if ($domain->is_primary)
-                            <span class="rounded bg-indigo-100 px-2 py-0.5 text-xs text-indigo-800">primary</span>
+                            <x-ui.badge tone="primary">primary</x-ui.badge>
                         @endif
                     </li>
                 @empty
                     <li class="text-slate-500 dark:text-slate-400">No domain registered.</li>
                 @endforelse
             </ul>
-        </div>
+        </x-ui.card>
 
-        <div class="rounded-lg bg-white dark:bg-slate-900 p-6 shadow lg:col-span-2">
-            <h2 class="mb-3 font-semibold">Databases</h2>
-            <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700 text-sm">
-                <thead class="bg-slate-50 dark:bg-slate-800 text-start text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        <div class="lg:col-span-2">
+            <x-ui.table>
+                <x-slot:head>
                     <tr>
-                        <th class="px-3 py-2">Name</th>
-                        <th class="px-3 py-2">Type</th>
-                        <th class="px-3 py-2">Driver</th>
-                        <th class="px-3 py-2">Status</th>
-                        <th class="px-3 py-2">Size</th>
-                        <th class="px-3 py-2">Default</th>
+                        <x-ui.table.heading>Name</x-ui.table.heading>
+                        <x-ui.table.heading>Type</x-ui.table.heading>
+                        <x-ui.table.heading>Driver</x-ui.table.heading>
+                        <x-ui.table.heading>Status</x-ui.table.heading>
+                        <x-ui.table.heading>Size</x-ui.table.heading>
+                        <x-ui.table.heading>Default</x-ui.table.heading>
                     </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                    @forelse ($databases as $database)
-                        <tr>
-                            <td class="px-3 py-2 font-medium">{{ $database->name }}</td>
-                            <td class="px-3 py-2">{{ $database->type->value }}</td>
-                            <td class="px-3 py-2">{{ $database->driver->value }}</td>
-                            <td class="px-3 py-2">{{ $database->status->value }}</td>
-                            <td class="px-3 py-2">{{ number_format($database->size_bytes / 1048576, 2) }} MB</td>
-                            <td class="px-3 py-2">{{ $database->is_default ? 'yes' : 'no' }}</td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6" class="px-3 py-6 text-center text-slate-500 dark:text-slate-400">No databases.</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
+                </x-slot:head>
+
+                @forelse ($databases as $database)
+                    <x-ui.table.row>
+                        <x-ui.table.cell class="font-medium">{{ $database->name }}</x-ui.table.cell>
+                        <x-ui.table.cell>{{ $database->type->value }}</x-ui.table.cell>
+                        <x-ui.table.cell>{{ $database->driver->value }}</x-ui.table.cell>
+
+                        <x-ui.table.cell>
+                            <x-ui.badge :tone="$database->status->value === 'active' ? 'success' : 'warning'">
+                                {{ $database->status->value }}
+                            </x-ui.badge>
+                        </x-ui.table.cell>
+
+                        <x-ui.table.cell numeric>{{ number_format($database->size_bytes / 1048576, 2) }} MB</x-ui.table.cell>
+
+                        <x-ui.table.cell>
+                            @if ($database->is_default)
+                                <x-ui.badge tone="info">yes</x-ui.badge>
+                            @else
+                                <span class="text-slate-500 dark:text-slate-400">no</span>
+                            @endif
+                        </x-ui.table.cell>
+                    </x-ui.table.row>
+                @empty
+                    <x-ui.table.row>
+                        <x-ui.table.cell colspan="6">
+                            <x-ui.empty-state icon="hdd-stack" title="No databases." compact />
+                        </x-ui.table.cell>
+                    </x-ui.table.row>
+                @endforelse
+            </x-ui.table>
         </div>
     </div>
 @endsection

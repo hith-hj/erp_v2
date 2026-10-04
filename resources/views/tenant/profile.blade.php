@@ -5,26 +5,133 @@
 @section('subtitle', 'Your account in this workspace.')
 
 @section('content')
-    <div class="max-w-lg rounded-lg bg-white dark:bg-slate-900 p-6 shadow">
-        <dl class="space-y-2 text-sm">
-            <div class="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-                <dt class="text-slate-500 dark:text-slate-400">Name</dt>
-                <dd class="font-medium">{{ $user?->name }}</dd>
-            </div>
-            <div class="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-                <dt class="text-slate-500 dark:text-slate-400">Email</dt>
-                <dd class="font-medium">{{ $user?->email }}</dd>
-            </div>
-            <div class="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-                <dt class="text-slate-500 dark:text-slate-400">Tenant</dt>
-                <dd class="font-medium">{{ $tenant?->name }}</dd>
-            </div>
-            <div class="flex justify-between">
-                <dt class="text-slate-500 dark:text-slate-400">Roles</dt>
-                <dd class="font-medium">
-                    {{ $user?->roles()->pluck('name')->implode(', ') ?: 'none' }}
-                </dd>
-            </div>
-        </dl>
+    @php
+        // One query serves both uses below: the role list this page displays,
+        // and the admin test that gates the subscription panel.
+        $roles = $user?->roles()->pluck('name') ?? collect();
+        $isAdmin = $roles->contains('admin');
+
+        // Loaded only for the role that gets to see it — a reader must not pay
+        // for a query whose result is never rendered.
+        $subscription = $isAdmin ? $tenant?->currentSubscription() : null;
+        $plan = $subscription?->plan;
+
+        $statusTone = match ($subscription?->status?->value) {
+            'active' => 'success',
+            'grace' => 'warning',
+            'expired' => 'danger',
+            default => 'neutral',
+        };
+
+        $limits = $subscription?->effectiveLimits() ?? [];
+
+        $limitRows = [
+            'Operational databases' => $limits[\App\Enums\PlanLimit::MAX_OPERATIONAL_DATABASES->value] ?? null,
+            'Storage (MB)' => $limits[\App\Enums\PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->value] ?? null,
+            'Domains' => $limits[\App\Enums\PlanLimit::MAX_DOMAINS_COUNT->value] ?? null,
+        ];
+    @endphp
+
+    <div class="max-w-lg space-y-4">
+        <x-ui.card title="Account" subtitle="Your identity in this workspace.">
+            <dl class="space-y-2 text-sm">
+                <div class="flex justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
+                    <dt class="text-slate-500 dark:text-slate-400">Name</dt>
+                    <dd class="font-medium">{{ $user?->name }}</dd>
+                </div>
+
+                <div class="flex justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
+                    <dt class="text-slate-500 dark:text-slate-400">Email</dt>
+                    <dd class="font-medium">{{ $user?->email }}</dd>
+                </div>
+
+                <div class="flex justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
+                    <dt class="text-slate-500 dark:text-slate-400">Tenant</dt>
+                    <dd class="font-medium">{{ $tenant?->name }}</dd>
+                </div>
+
+                <div class="flex justify-between">
+                    <dt class="text-slate-500 dark:text-slate-400">Roles</dt>
+                    <dd class="font-medium">{{ $roles->implode(', ') ?: 'none' }}</dd>
+                </div>
+            </dl>
+        </x-ui.card>
+
+        {{--
+            What this workspace is subscribed to is billing-shaped information,
+            so it is shown only to the role that may act on it. Everyone else
+            gets no panel at all rather than one that says "not permitted" —
+            that wording would confirm the subscription exists.
+        --}}
+        @if ($isAdmin)
+            <x-ui.card title="Subscription" subtitle="The plan this workspace is currently on.">
+                @if ($subscription === null || $plan === null)
+                    <x-ui.alert type="warning">
+                        No plan is assigned to this workspace yet, so nothing can be provisioned.
+                    </x-ui.alert>
+                @else
+                    <dl class="space-y-2 text-sm">
+                        <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 dark:border-slate-800">
+                            <dt class="text-slate-500 dark:text-slate-400">Plan</dt>
+                            <dd class="text-end font-medium">
+                                {{ $plan->name }}
+                                <span class="ml-2 font-mono text-xs text-slate-500 dark:text-slate-400">{{ $plan->slug }}</span>
+                            </dd>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 dark:border-slate-800">
+                            <dt class="text-slate-500 dark:text-slate-400">Status</dt>
+                            <dd><x-ui.badge :tone="$statusTone">{{ $subscription->status->value }}</x-ui.badge></dd>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 dark:border-slate-800">
+                            <dt class="text-slate-500 dark:text-slate-400">Term</dt>
+                            <dd class="text-end font-medium">
+                                {{ $subscription->starts_at?->toFormattedDateString() ?? '—' }}
+                                <span class="mx-1 text-slate-400">→</span>
+                                {{ $subscription->ends_at?->toFormattedDateString() ?? 'Perpetual' }}
+                            </dd>
+                        </div>
+
+                        @if ($subscription->grace_ends_at !== null)
+                            <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 dark:border-slate-800">
+                                <dt class="text-slate-500 dark:text-slate-400">Grace until</dt>
+                                <dd class="font-medium">{{ $subscription->grace_ends_at->toFormattedDateString() }}</dd>
+                            </div>
+                        @endif
+
+                        <div class="flex justify-between">
+                            <dt class="text-slate-500 dark:text-slate-400">Writes</dt>
+                            <dd class="font-medium">
+                                @if ($subscription->allowsWrite())
+                                    <x-ui.badge tone="success">allowed</x-ui.badge>
+                                @else
+                                    <x-ui.badge tone="danger">read-only</x-ui.badge>
+                                @endif
+                            </dd>
+                        </div>
+                    </dl>
+
+                    @if (array_filter($limitRows, static fn ($value): bool => $value !== null) !== [])
+                        <div class="mt-4 space-y-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+                            <p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                Included limits
+                            </p>
+
+                            <dl class="space-y-1.5 text-sm">
+                                @foreach ($limitRows as $label => $limit)
+                                    @if ($limit !== null)
+                                        <div class="flex items-center justify-between gap-3">
+                                            <dt class="text-slate-500 dark:text-slate-400">{{ $label }}</dt>
+                                            <dd class="tabular-nums font-medium">{{ $limit }}</dd>
+                                        </div>
+                                    @endif
+                                @endforeach
+                            </dl>
+                        </div>
+                    @endif
+                @endif
+            </x-ui.card>
+        @endif
     </div>
 @endsection
