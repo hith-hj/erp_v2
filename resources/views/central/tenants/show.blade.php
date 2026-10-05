@@ -2,7 +2,7 @@
 
 @section('heading', $tenant->name)
 
-@section('subtitle', 'Status: '.$tenant->status->value.' ط·آ¢ط¢آ· Plan: '.($plan?->name ?? 'none assigned'))
+@section('subtitle', 'Status: '.$tenant->status->value.'. Plan: '.($plan?->name ?? 'none assigned'))
 
 @section('crumbs')
     <li><a href="{{ route('central.tenants.index') }}">Tenants</a></li>
@@ -15,6 +15,10 @@
 
     <x-ui.button :href="route('central.tenants.databases.index', $tenant)" variant="secondary" icon="hdd-stack">
         Databases
+    </x-ui.button>
+
+    <x-ui.button :href="route('central.subscriptions.show', $tenant)" icon="credit-card">
+        Subscription
     </x-ui.button>
 
     @if ($tenant->canAuthenticate())

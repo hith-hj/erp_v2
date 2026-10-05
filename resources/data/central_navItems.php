@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 return [
     [
-        'label' => null,
+        'label' => 'Administration',
         'items' => [
             [
                 'label' => 'Dashboard',
@@ -12,16 +12,28 @@ return [
                 'icon' => 'bi-speedometer2',
                 'routes' => ['central.dashboard'],
             ],
-        ],
-    ],
-    [
-        'label' => 'Administration',
-        'items' => [
             [
                 'label' => 'Tenants',
                 'url' => route('central.tenants.index'),
                 'icon' => 'bi-buildings',
-                'routes' => ['central.tenants.index', 'central.tenants.show', 'central.tenants.databases.index'],
+                'routes' => [
+                    'central.tenants.index',
+                    'central.tenants.show',
+                    'central.tenants.databases.index',
+                    'central.subscriptions.show',
+                ],
+            ],
+            [
+                'label' => 'Plans',
+                'url' => route('central.plans.index'),
+                'icon' => 'bi-card-checklist',
+                'routes' => ['central.plans.index', 'central.plans.create', 'central.plans.edit'],
+            ],
+            [
+                'label' => 'Features',
+                'url' => route('central.features.index'),
+                'icon' => 'bi-puzzle',
+                'routes' => ['central.features.index', 'central.features.create', 'central.features.edit'],
             ],
         ],
     ],

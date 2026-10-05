@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Central\AuthController;
 use App\Http\Controllers\Central\DashboardController;
+use App\Http\Controllers\Central\FeatureController;
+use App\Http\Controllers\Central\PlanController;
+use App\Http\Controllers\Central\SubscriptionController;
 use App\Http\Controllers\Central\TenantController;
 use App\Http\Controllers\Central\TenantDatabaseController;
 use App\Providers\CentralRouteServiceProvider;
@@ -47,21 +50,63 @@ Route::middleware(CentralRouteServiceProvider::MIDDLEWARE)
         Route::middleware('auth:central')->group(function (): void {
             Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-            Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
-            Route::get('/profile', [DashboardController::class, 'profile'])->name('profile');
-            Route::get('/settings', [DashboardController::class, 'settings'])->name('settings');
+            Route::controller(DashboardController::class)->group(function () {
+                Route::get('/dashboard', 'index')->name('dashboard');
+                Route::get('/profile', 'profile')->name('profile');
+                Route::get('/settings', 'settings')->name('settings');
+            });
 
-            Route::get('/tenants', [TenantController::class, 'index'])->name('tenants.index');
-            Route::post('/tenants', [TenantController::class, 'store'])->name('tenants.store');
-            Route::get('/tenants/{tenant}', [TenantController::class, 'show'])->name('tenants.show');
+            Route::name('tenants.')->group(function () {
+                Route::controller(TenantController::class)->group(function () {
+                    Route::get('/tenants', 'index')->name('index');
+                    Route::post('/tenants', 'store')->name('store');
+                    Route::get('/tenants/{tenant}', 'show')->name('show');
+                    Route::post('/tenants/{tenant}/handoff', 'handoff')->name('handoff');
+                });
 
-            // Phase 14 — central-to-tenant handoff ("Enter tenant").
-            Route::post('/tenants/{tenant}/handoff', [TenantController::class, 'handoff'])
-                ->name('tenants.handoff');
+                Route::controller(TenantDatabaseController::class)->group(function () {
+                    Route::get('/tenants/{tenant}/databases', 'index')->name('databases.index');
+                    Route::post('/tenants/{tenant}/databases', 'store')->name('databases.store');
+                });
+            });
 
-            Route::get('/tenants/{tenant}/databases', [TenantDatabaseController::class, 'index'])
-                ->name('tenants.databases.index');
-            Route::post('/tenants/{tenant}/databases', [TenantDatabaseController::class, 'store'])
-                ->name('tenants.databases.store');
+            // Plan catalogue (Spec §5, §28).
+            //
+            // `/plans/create` and `/features/create` are declared *before* the
+            // `{plan}` / `{feature}` patterns: a literal segment placed after a
+            // parameter of the same name is never reached, because the
+            // parameter matches first.
+            Route::controller(PlanController::class)->name('plans.')->group(function () {
+                Route::get('/plans', 'index')->name('index');
+                Route::get('/plans/create', 'create')->name('create');
+                Route::post('/plans', 'store')->name('store');
+                Route::get('/plans/{plan}', 'edit')->name('edit');
+                Route::match(['put', 'patch'], '/plans/{plan}', 'update')->name('update');
+                Route::post('/plans/{plan}/fork', 'fork')->name('fork');
+                Route::post('/plans/{plan}/retire', 'retire')->name('retire');
+                Route::post('/plans/{plan}/restore', 'restore')->name('restore');
+            });
+
+            // Feature catalogue — what a plan may grant.
+            Route::controller(FeatureController::class)->name('features.')->group(function () {
+                Route::get('/features', 'index')->name('index');
+                Route::get('/features/create', 'create')->name('create');
+                Route::post('/features', 'store')->name('store');
+                Route::get('/features/{feature}', 'edit')->name('edit');
+                Route::match(['put', 'patch'], '/features/{feature}', 'update')->name('update');
+                Route::delete('/features/{feature}', 'destroy')->name('destroy');
+            });
+
+            // Tenant subscriptions (Spec §35): bind, extend and end one tenant's
+            // entitlement. Every write here goes through SubscriptionManager.
+            // Feature catalogue — what a plan may grant.
+            Route::controller(SubscriptionController::class)->name('subscriptions.')->group(function () {
+                Route::get('/tenants/{tenant}/subscription', 'show')->name('show');
+                Route::post('/tenants/{tenant}/subscription', 'store')->name('store');
+                Route::post('/tenants/{tenant}/subscription/extend-time', 'extendTime')->name('extend-time');
+                Route::post('/tenants/{tenant}/subscription/extend-feature', 'extendFeature')->name('extend-feature');
+                Route::post('/tenants/{tenant}/subscription/extend-limit', 'extendLimit')->name('extend-limit');
+                Route::post('/tenants/{tenant}/subscription/cancel', 'cancel')->name('cancel');
+            });
         });
     });

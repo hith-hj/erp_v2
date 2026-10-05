@@ -58,16 +58,20 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
         Route::middleware('auth:tenant')->group(function (): void {
             Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-            Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
-            Route::get('/profile', [DashboardController::class, 'profile'])->name('profile');
-            Route::get('/settings', [DashboardController::class, 'settings'])->name('settings');
-            Route::put('/settings', [DashboardController::class, 'updateSettings'])->name('settings.update');
+            Route::controller(DashboardController::class)->group(function () {
+                Route::get('/dashboard', 'index')->name('dashboard');
+                Route::get('/profile', 'profile')->name('profile');
+                Route::get('/settings', 'settings')->name('settings');
+                Route::put('/settings', 'updateSettings')->name('settings.update');
+            });
 
             // Listing/selecting stays reachable even when the currently
             // selected operational database has become unavailable — that is exactly the
             // screen a user needs in order to switch away from it (Spec §16).
-            Route::get('/databases', [OperationalDatabaseController::class, 'index'])->name('operational-databases.index');
-            Route::post('/databases/select', [OperationalDatabaseController::class, 'select'])->name('operational-databases.select');
+            Route::controller(OperationalDatabaseController::class)->name('operational-databases.')->group(function () {
+                Route::get('/databases', 'index')->name('index');
+                Route::post('/databases/select', 'select')->name('select');
+            });
 
             // Re-scope all three managers once the operational database is resolved, so
             // cache keys, queue payloads and storage roots all include
@@ -85,30 +89,16 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                 'scoped-cache',
                 'scoped-queue',
                 'scoped-storage',
-            ])->group(function (): void {
-                Route::get('/materials', [MaterialController::class, 'index'])
-                    ->name('materials.index')
-                    ->can('materials.view');
-
-                Route::get('/materials/create', [MaterialController::class, 'create'])
-                    ->name('materials.create')
-                    ->can('materials.create');
-
-                Route::post('/materials', [MaterialController::class, 'store'])
-                    ->name('materials.store')
-                    ->can('materials.create');
-
-                Route::get('/materials/{material}', [MaterialController::class, 'show'])
-                    ->name('materials.show')
-                    ->can('materials.view');
-
-                Route::put('/materials/{material}', [MaterialController::class, 'update'])
-                    ->name('materials.update')
-                    ->can('materials.update');
-
-                Route::delete('/materials/{material}', [MaterialController::class, 'destroy'])
-                    ->name('materials.destroy')
-                    ->can('materials.delete');
-            });
+            ])
+                ->controller(MaterialController::class)
+                ->name('materials.')
+                ->group(function (): void {
+                    Route::get('/materials', 'index')->name('index')->can('materials.view');
+                    Route::get('/materials/{material}', 'show')->name('show')->can('materials.view');
+                    Route::get('/materials/create', 'create')->name('create')->can('materials.create');
+                    Route::post('/materials', 'store')->name('store')->can('materials.create');
+                    Route::put('/materials/{material}', 'update')->name('update')->can('materials.update');
+                    Route::delete('/materials/{material}', 'destroy')->name('destroy')->can('materials.delete');
+                });
         });
     });

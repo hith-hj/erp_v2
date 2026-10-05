@@ -6,7 +6,7 @@
 
 @section('crumbs')
     <li><a href="{{ route('central.tenants.index') }}">Tenants</a></li>
-    <li><a href="{{ route('central.tenants.show', $tenant) }}">{{ $tenant->name }}</a></li>
+    <li><a href="{{ route('central.tenants.show', $tenant) }}">{{ $tenant->name }} Databases</a></li>
 @endsection
 
 @section('actions')
