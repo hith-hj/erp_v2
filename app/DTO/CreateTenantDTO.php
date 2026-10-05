@@ -21,6 +21,23 @@ final class CreateTenantDTO
         public readonly ?string $planId = null,
         public readonly string $primaryDriver = 'sqlite',
         public readonly string $operationalDriver = 'sqlite',
+        /**
+         * The subscription's term, as `Y-m-d` strings.
+         *
+         * Null starts the term now; a null end is perpetual. Kept as strings so
+         * this stays a plain carrier — the action layer owns parsing, so a bad
+         * date is reported once, in one place, for both the UI and the CLI.
+         */
+        public readonly ?string $planStartsAt = null,
+        public readonly ?string $planEndsAt = null,
+        /**
+         * Negotiated departures from the plan, applied to this tenant only.
+         *
+         * @param  array<string, int|float>  $planOverrides
+         * @param  array<string, bool>  $planFeatureOverrides
+         */
+        public readonly array $planOverrides = [],
+        public readonly array $planFeatureOverrides = [],
     ) {}
 
     /**
@@ -46,6 +63,14 @@ final class CreateTenantDTO
 
         if (trim($this->domain) === '') {
             $errors['domain'] = 'Domain is required.';
+        }
+
+        // A term that ends before it starts is the kind of thing that otherwise
+        // surfaces weeks later as a tenant that "never expires".
+        if ($this->planStartsAt !== null
+            && $this->planEndsAt !== null
+            && $this->planEndsAt < $this->planStartsAt) {
+            $errors['planEndsAt'] = 'The plan term cannot end before it starts.';
         }
 
         return $errors;

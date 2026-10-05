@@ -31,6 +31,8 @@ final class TenantCreateCommand extends Command
         {--admin-email= : Email address of the tenant admin}
         {--admin-password= : Password for the tenant admin (min. 8 characters)}
         {--plan= : Plan ULID to assign (defaults to the system-default plan)}
+        {--term-starts= : Subscription start date, YYYY-MM-DD (default: today)}
+        {--term-ends= : Subscription end date, YYYY-MM-DD (default: perpetual)}
         {--driver=sqlite : Database driver for both tenant databases}';
 
     /**
@@ -64,6 +66,10 @@ final class TenantCreateCommand extends Command
             planId: $planId,
             primaryDriver: $driver,
             operationalDriver: $driver,
+            // The same term the central form accepts, so a tenant created from
+            // a shell is not a second-class one.
+            planStartsAt: $this->optionalDate('term-starts'),
+            planEndsAt: $this->optionalDate('term-ends'),
         );
 
         if (! $dto->isValid()) {
@@ -93,6 +99,21 @@ final class TenantCreateCommand extends Command
     /**
      * Resolve the requested plan, defaulting to the seeded system plan.
      */
+    /**
+     * An optional `--option` read as a `Y-m-d` date, or null when it was not
+     * passed.
+     *
+     * An omitted option and an empty one mean the same thing here — "no bound"
+     * — so this returns null rather than an empty string the DTO would have to
+     * re-interpret.
+     */
+    private function optionalDate(string $option): ?string
+    {
+        $value = $this->option($option);
+
+        return is_string($value) && trim($value) !== '' ? trim($value) : null;
+    }
+
     private function resolvePlanId(): ?string
     {
         $planId = $this->option('plan');

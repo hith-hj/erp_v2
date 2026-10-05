@@ -62,6 +62,12 @@ Route::middleware(CentralRouteServiceProvider::MIDDLEWARE)
                     Route::post('/tenants', 'store')->name('store');
                     Route::get('/tenants/{tenant}', 'show')->name('show');
                     Route::post('/tenants/{tenant}/handoff', 'handoff')->name('handoff');
+
+                    // Operator lifecycle. Both are one-way switches guarded by
+                    // `TenantStatus::transitionsFrom()`, so posting here can
+                    // never bring a deleted tenant back.
+                    Route::post('/tenants/{tenant}/suspend', 'suspend')->name('suspend');
+                    Route::post('/tenants/{tenant}/activate', 'activate')->name('activate');
                 });
 
                 Route::controller(TenantDatabaseController::class)->group(function () {
@@ -99,7 +105,6 @@ Route::middleware(CentralRouteServiceProvider::MIDDLEWARE)
 
             // Tenant subscriptions (Spec §35): bind, extend and end one tenant's
             // entitlement. Every write here goes through SubscriptionManager.
-            // Feature catalogue — what a plan may grant.
             Route::controller(SubscriptionController::class)->name('subscriptions.')->group(function () {
                 Route::get('/tenants/{tenant}/subscription', 'show')->name('show');
                 Route::post('/tenants/{tenant}/subscription', 'store')->name('store');

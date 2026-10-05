@@ -11,7 +11,9 @@ use App\Models\Central\Plan;
 use App\Models\Central\Tenant;
 use App\Services\Database\TenantDatabaseFileManager;
 use App\Services\Plans\SubscriptionManager;
+use Carbon\CarbonImmutable;
 use RuntimeException;
+use Throwable;
 
 /**
  * Persist a new tenant's central record and its primary domain.
@@ -62,16 +64,54 @@ final class CreateTenant
 
         // The binding: this row is the only record of which plan the tenant is
         // on, so it is created as part of the tenant coming into existence
-        // rather than as a follow-up step.
-        $this->subscriptions->assign($tenant, $plan);
+        // rather than as a follow-up step. The term and any negotiated
+        // overrides ride along, so selling a tenant a dated plan and a custom
+        // cap is one operation rather than a create followed by an edit.
+        $this->subscriptions->assign(
+            $tenant,
+            $plan,
+            startsAt: $this->date($dto->planStartsAt),
+            endsAt: $this->date($dto->planEndsAt),
+            overrides: $dto->planOverrides,
+            featureOverrides: $dto->planFeatureOverrides,
+        );
 
         return $tenant;
     }
 
     /**
+     * A `Y-m-d` string from the DTO as an immutable date, or null for "now" /
+     * "perpetual".
+     *
+     * @throws RuntimeException on an unparseable date, before any row is written
+     */
+    private function date(?string $value): ?CarbonImmutable
+    {
+        if ($value === null || trim($value) === '') {
+            return null;
+        }
+
+        try {
+            return CarbonImmutable::createFromFormat('Y-m-d', $value)
+                ?? throw new RuntimeException('Invalid date ['.$value.']. Expected YYYY-MM-DD.');
+        } catch (Throwable $e) {
+            throw new RuntimeException(
+                'Invalid date ['.$value.'] for the plan term. Expected YYYY-MM-DD.',
+                0,
+                $e,
+            );
+        }
+    }
+
+    /**
      * The plan to bind: the requested one, else the seeded system default.
      *
-     * @throws PlanException when the named plan does not exist
+     * A retired plan is refused here even though the subscription screen still
+     * offers one: that screen has to keep showing the plan a tenant is already
+     * bound to, whereas *choosing* one for a brand-new tenant means a contract
+     * starting today, which is exactly what retiring a template forbids.
+     *
+     * @throws PlanException when the named plan does not exist, or is retired
      */
     private function resolvePlan(?string $planId): Plan
     {
@@ -87,7 +127,15 @@ final class CreateTenant
             return $systemDefault;
         }
 
-        return Plan::query()->find($planId)
+        $plan = Plan::query()->find($planId)
             ?? throw new PlanException('Plan ['.$planId.'] does not exist.');
+
+        if (! $plan->is_active) {
+            throw new PlanException(
+                'Plan ['.$plan->name.'] is retired and cannot be assigned to a new tenant.'
+            );
+        }
+
+        return $plan;
     }
 }

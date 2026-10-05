@@ -1,8 +1,30 @@
 @extends('layouts.central')
 
+{{--
+    One tone map for the whole screen: the status badge appears in the subtitle
+    and again beside the lifecycle switch, and two hand-written maps would
+    eventually disagree about what `failed` looks like.
+--}}
+@php
+    $statusTone = match ($tenant->status->value) {
+        'active' => 'success',
+        'suspended' => 'warning',
+        'failed' => 'danger',
+        default => 'neutral',
+    };
+@endphp
+
 @section('heading', $tenant->name)
 
-@section('subtitle', 'Status: '.$tenant->status->value.'. Plan: '.($plan?->name ?? 'none assigned'))
+@section('subtitle')
+    <x-ui.badge :tone="$statusTone">{{ $tenant->status->value }}</x-ui.badge>
+
+    <span class="ms-2">{{ $plan?->name ?? 'No plan assigned' }}</span>
+
+    @if ($subscription !== null)
+        <span class="ms-2">. subscription {{ $subscription->status->value }}</span>
+    @endif
+@endsection
 
 @section('crumbs')
     <li><a href="{{ route('central.tenants.index') }}">Tenants</a></li>
@@ -25,6 +47,30 @@
         <form method="POST" action="{{ route('central.tenants.handoff', $tenant) }}">
             @csrf
             <x-ui.button type="submit" icon="box-arrow-in-right">Enter tenant</x-ui.button>
+        </form>
+    @endif
+
+    {{--
+        The lifecycle switch, offered only where the transition is legal — a
+        deleted or mid-deletion tenant gets neither button, because
+        `transitionsFrom()` allows nothing from those states.
+    --}}
+    @if ($tenant->status->canTransitionTo(\App\Enums\TenantStatus::SUSPENDED))
+        <form method="POST" action="{{ route('central.tenants.suspend', $tenant) }}"
+              onsubmit="return confirm('Suspend {{ $tenant->name }}? Its subscription and term keep running.');">
+            @csrf
+            <x-ui.button type="submit" variant="outline-danger" icon="pause-circle">
+                Suspend
+            </x-ui.button>
+        </form>
+    @endif
+
+    @if ($tenant->status->canTransitionTo(\App\Enums\TenantStatus::ACTIVE))
+        <form method="POST" action="{{ route('central.tenants.activate', $tenant) }}">
+            @csrf
+            <x-ui.button type="submit" variant="secondary" icon="play-circle">
+                Activate
+            </x-ui.button>
         </form>
     @endif
 @endsection

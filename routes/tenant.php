@@ -94,8 +94,12 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                 ->name('materials.')
                 ->group(function (): void {
                     Route::get('/materials', 'index')->name('index')->can('materials.view');
-                    Route::get('/materials/{material}', 'show')->name('show')->can('materials.view');
                     Route::get('/materials/create', 'create')->name('create')->can('materials.create');
+                    // Declared *after* `/materials/create` on purpose: a literal
+                    // segment placed after a parameter of the same name is
+                    // never reached, because the parameter matches first and
+                    // "create" would be looked up as a material id.
+                    Route::get('/materials/{material}', 'show')->name('show')->can('materials.view');
                     Route::post('/materials', 'store')->name('store')->can('materials.create');
                     Route::put('/materials/{material}', 'update')->name('update')->can('materials.update');
                     Route::delete('/materials/{material}', 'destroy')->name('destroy')->can('materials.delete');

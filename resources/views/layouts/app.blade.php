@@ -157,7 +157,11 @@
                     <header class="mb-6 flex flex-wrap items-start justify-between gap-3">
                         <div class="min-w-0">
                             <h1 class="text-xl font-semibold">
-                                @hasSection('heading')@yield('heading')@else@yield('title')@endif
+                                @hasSection('heading')
+                                    @yield('heading')
+                                @else 
+                                    @yield('title')
+                                @endif
                             </h1>
 
                             @hasSection('subtitle')
