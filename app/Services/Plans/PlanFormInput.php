@@ -2,28 +2,31 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Controllers\Concerns;
+namespace App\Services\Plans;
 
 use App\Enums\PlanLimit;
-use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 /**
  * Turns a submitted plan / subscription form into the two JSON blobs.
  *
- * Shared by {@see \App\Http\Controllers\Central\PlanController} (a template's
- * own declarations) and {@see \App\Http\Controllers\Central\SubscriptionController}
- * (one tenant's departures from it), because the rule that keeps those blobs
- * readable is the same in both:
+ * Shared by the plan-template forms and the subscription forms, because the
+ * rule that keeps those blobs readable is the same in both:
  *
  * **an absent key means "inherit", so it is omitted — never stored as null or
  * as false.** A stored null would turn "this template says nothing" into "this
  * template says zero"; a stored false would turn "inherit whatever the parent
  * grants" into "denied". Both are different entitlements, and both fail
  * silently.
+ *
+ * This lives in a service rather than on the form requests themselves because
+ * both a {@see \App\Http\Requests\Central\PlanRequest} and a
+ * {@see \App\Http\Requests\Central\SubscriptionRequest} need it, and because
+ * the "blank means inherit" rule is a domain rule, not a transport one: the
+ * console paths that bind a plan must be able to reuse it too.
  */
-trait CollectsPlanFormInput
+final class PlanFormInput
 {
     /**
      * Read a form array defensively: a crafted request can post a scalar under
@@ -31,20 +34,19 @@ trait CollectsPlanFormInput
      *
      * @return array<string, mixed>|null
      */
-    protected function arrayInput(Request $request, string $key): ?array
+    public function arrayInput(mixed $value): ?array
     {
-        $value = $request->input($key);
-
         return is_array($value) ? $value : null;
     }
 
     /**
-     * @param  array<string, mixed>|null  $submitted
+     * The submitted limits, coerced and stripped of everything blank.
+     *
      * @return array<string, int|float>
      */
-    protected function collectLimits(?array $submitted): array
+    public function collectLimits(mixed $submitted): array
     {
-        $submitted ??= [];
+        $submitted = $this->arrayInput($submitted) ?? [];
 
         $this->rejectUnknownLimitKeys($submitted);
 
@@ -65,13 +67,14 @@ trait CollectsPlanFormInput
     }
 
     /**
-     * @param  array<string, mixed>|null  $submitted
+     * The submitted features, as an `enabled` decision per allowed key.
+     *
      * @param  array<int, string>  $allowedKeys
      * @return array<string, array{enabled: bool}>
      */
-    protected function collectFeatures(?array $submitted, array $allowedKeys): array
+    public function collectFeatures(mixed $submitted, array $allowedKeys): array
     {
-        $submitted ??= [];
+        $submitted = $this->arrayInput($submitted) ?? [];
 
         $unknown = array_diff(array_keys($submitted), $allowedKeys);
 

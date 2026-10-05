@@ -18,19 +18,23 @@ use Illuminate\Validation\ValidationException;
  * against, so the sequence — bind the connection, attempt, regenerate — is
  * defined once here. {@see \App\Http\Controllers\Tenant\HandoffController} reuses
  * {@see loginAs()} so a handoff signs a user in exactly the way a form post does.
+ *
+ * The credentials arrive already validated by
+ * {@see \App\Http\Requests\LoginRequest}, so a malformed submit never reaches
+ * the guard at all.
  */
 final class SessionAuthenticator
 {
     public function __construct(private TenantConnectionManager $connections) {}
 
-    public function login(Request $request, string $guard): void
+    /**
+     * @param  array{email: string, password: string}  $credentials
+     *
+     * @throws ValidationException when the credentials do not match
+     */
+    public function login(Request $request, string $guard, array $credentials): void
     {
         $this->ensureTenantConnection($request, $guard);
-
-        $credentials = $request->validate([
-            'email' => ['required', 'string', 'email'],
-            'password' => ['required', 'string'],
-        ]);
 
         if (! Auth::guard($guard)->attempt($credentials, $request->boolean('remember'))) {
             throw ValidationException::withMessages([
@@ -54,12 +58,12 @@ final class SessionAuthenticator
         $request->session()->regenerate();
     }
 
-    public function logout(Request $request, string $guard): void
+    public function logout(string $guard): void
     {
         Auth::guard($guard)->logout();
 
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        request()->session()->invalidate();
+        request()->session()->regenerateToken();
     }
 
     private function ensureTenantConnection(Request $request, string $guard): void

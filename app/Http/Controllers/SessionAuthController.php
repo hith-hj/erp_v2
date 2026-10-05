@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\LoginRequest;
 use App\Services\Auth\SessionAuthenticator;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
@@ -49,16 +49,16 @@ abstract class SessionAuthController extends Controller
         return view($this->loginView());
     }
 
-    final public function login(Request $request): RedirectResponse
+    final public function login(LoginRequest $request): RedirectResponse
     {
-        $this->authenticator->login($request, $this->guard());
+        $this->authenticator->login($request, $this->guard(), $request->credentials());
 
         return redirect()->intended(route($this->dashboardRoute()));
     }
 
-    final public function logout(Request $request): RedirectResponse
+    final public function logout(): RedirectResponse
     {
-        $this->authenticator->logout($request, $this->guard());
+        $this->authenticator->logout($this->guard());
 
         return redirect()->route($this->loginRoute());
     }

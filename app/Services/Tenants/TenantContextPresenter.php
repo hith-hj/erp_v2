@@ -1,0 +1,149 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Tenants;
+
+use App\Enums\DatabaseStatus;
+use App\Enums\DatabaseType;
+use App\Http\Middleware\RequireOperationalDatabase;
+use App\Models\Central\Tenant;
+use App\Models\Central\TenantDatabase;
+use App\Models\Primary\User as PrimaryUser;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+
+/**
+ * Builds the read model behind the tenant dashboard and the operational
+ * database selector (Step 11.4, Spec §16).
+ *
+ * Neither screen may read the `operational` connection: the dashboard is
+ * reachable when no operational database is selected, and the selector is the
+ * screen a user needs precisely in order to switch *away* from one that has
+ * become unavailable. So everything here is answered from the tenant's own
+ * central + primary data.
+ */
+final class TenantContextPresenter
+{
+    /**
+     * The tenant dashboard.
+     *
+     * @return array<string, mixed>
+     */
+    public function dashboard(Request $request): array
+    {
+        $tenant = tenant();
+        $user = $request->user('tenant');
+
+        // The accessible count and the selected operational database are both
+        // derived from the tenant's own databases, so they are loaded in one go
+        // rather than with a separate count query and a second lookup.
+        $accessible = $this->accessibleOperationalDatabases(
+            $tenant,
+            $user instanceof PrimaryUser ? $user : null,
+        );
+
+        $tenant?->setRelation('databases', $accessible);
+        $tenant?->setRelation('primaryDatabase', $tenant->primaryDatabase());
+
+        return [
+            'tenant' => $tenant,
+            'primaryDatabase' => $tenant?->getRelation('primaryDatabase'),
+            'accessibleOperationalDatabaseCount' => $accessible->count(),
+            'selectedOperationalDatabase' => $this->selected($accessible),
+        ];
+    }
+
+    /**
+     * The operational database selector.
+     *
+     * Only *explicitly granted* (`user_database_access`) active operational
+     * databases are listed: this is a selector, not a discovery tool for data
+     * the user cannot open.
+     *
+     * @return array<string, mixed>
+     */
+    public function selectableOperationalDatabases(Request $request): array
+    {
+        $tenant = tenant();
+        $user = $this->requireUser($request);
+
+        return [
+            'tenant' => $tenant,
+            'operationalDatabases' => $this->accessibleOperationalDatabases($tenant, $user),
+            'selectedId' => $this->selectedUlid($request),
+        ];
+    }
+
+    /**
+     * The operational databases this user may select, best candidate first.
+     *
+     * Grants only ever reference operational databases, but the type and status
+     * filters are kept explicit so a suspended or deleted database can never
+     * appear as selectable.
+     *
+     * @return Collection<int, TenantDatabase>
+     */
+    public function accessibleOperationalDatabases(?Tenant $tenant, ?PrimaryUser $user): Collection
+    {
+        if ($tenant === null) {
+            return collect();
+        }
+
+        $grantedIds = $user?->databases()->pluck('tenant_database_id')->all() ?? [];
+
+        return $tenant->databases()
+            ->where('type', DatabaseType::OPERATIONAL)
+            ->where('status', DatabaseStatus::ACTIVE)
+            ->whereIn('id', $grantedIds)
+            ->orderByDesc('is_default')
+            ->orderBy('name')
+            ->get();
+    }
+
+    /**
+     * The selected operational database, resolved against the tenant's own
+     * databases only.
+     */
+    public function selected(?Collection $accessible): ?TenantDatabase
+    {
+        $ulid = $this->selectedUlid(request());
+
+        if ($accessible === null || $ulid === null) {
+            return null;
+        }
+
+        return $accessible->firstWhere('id', $ulid);
+    }
+
+    /**
+     * The raw session value — a safe ULID, never credentials.
+     */
+    public function selectedUlid(Request $request): ?string
+    {
+        if (! $request->hasSession()) {
+            return null;
+        }
+
+        $ulid = $request->session()->get(RequireOperationalDatabase::SESSION_KEY);
+
+        return is_string($ulid) && $ulid !== '' ? $ulid : null;
+    }
+
+    /**
+     * The authenticated tenant user.
+     *
+     * The route is behind `auth:tenant`, so the guard has always resolved by the
+     * time a controller runs; the abort is therefore defensive only.
+     */
+    public function requireUser(Request $request): PrimaryUser
+    {
+        $user = $request->user('tenant');
+
+        if (! $user instanceof PrimaryUser) {
+            abort(401);
+        }
+
+        return $user;
+    }
+}

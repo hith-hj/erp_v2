@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Tenant;
 
+use App\Actions\Materials\CreateMaterial;
+use App\Actions\Materials\DeleteMaterial;
+use App\Actions\Materials\UpdateMaterial;
 use App\Http\Controllers\Controller;
-use App\Models\Central\TenantDatabase;
-use App\Models\Operational\Material;
+use App\Http\Requests\Tenant\StoreMaterialRequest;
+use App\Http\Requests\Tenant\UpdateMaterialRequest;
+use App\Services\Materials\MaterialReader;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -15,117 +19,72 @@ use Illuminate\View\View;
  * Operational material CRUD (Step 11.4 / Spec §25).
  *
  * Every route runs behind `require-operational-database` + `open-operational-database`,
- * so the `operational` connection already points at the operational database this user
- * selected — materials are therefore always read from, and written to, the
- * right database.
+ * so the `operational` connection already points at the database this user
+ * selected. That is not enough on its own, though: when a tenant has no
+ * operational database at all those middleware pass the request through (they
+ * must, so non-operational screens keep working). So every action re-asserts
+ * that a database is actually open — fail closed rather than query the `''`
+ * placeholder connection.
  *
- * Rows are looked up explicitly (`findOrFail`) instead of using route-model
- * binding: `SubstituteBindings` runs as part of the `web` group *before* the
- * operational database middleware would have configured the connection, so an implicit
- * binding would query the unconfigured placeholder connection.
- *
- * When a tenant has no operational database at all those middleware pass the
- * request through (they must, so non-operational screens keep working), so
- * every action re-asserts that a operational database is actually active before it
- * touches the connection: fail closed rather than query the `''` placeholder.
+ * The controller itself holds no query and no validation: the reader owns the
+ * reads, the actions own the writes, and the form requests own the rules.
  */
 final class MaterialController extends Controller
 {
+    public function __construct(
+        private MaterialReader $materials,
+    ) {}
+
     public function index(): View
     {
         return view('tenant.materials.index', [
-            'materials' => Material::query()->orderBy('name')->paginate(15),
-            'operationalDatabase' => $this->requireOperationalDatabase(),
+            'materials' => $this->materials->paginate(),
+            'operationalDatabase' => $this->materials->operationalDatabase(),
         ]);
     }
 
     public function create(): View
     {
         return view('tenant.materials.create', [
-            'operationalDatabase' => $this->requireOperationalDatabase(),
+            'operationalDatabase' => $this->materials->operationalDatabase(),
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function show(string $material): View
     {
-        $this->requireOperationalDatabase();
-
-        $validated = $this->validated($request);
-
-        Material::create([
-            'name' => $validated['name'],
-            'description' => $validated['description'] ?? null,
-            // Logical reference to primary.users.id — the authenticated tenant
-            // user who created the row (no cross-database FK is possible).
-            'created_by_user_id' => $request->user('tenant')?->getAuthIdentifier(),
+        return view('tenant.materials.show', [
+            'material' => $this->materials->findOrFail($material),
+            'operationalDatabase' => $this->materials->operationalDatabase(),
         ]);
+    }
+
+    public function store(StoreMaterialRequest $request, CreateMaterial $create): RedirectResponse
+    {
+        $create->handle(
+            $request->materialAttributes(),
+            $request->user('tenant'),
+        );
 
         return redirect()
             ->route('tenant.materials.index')
             ->with('status', 'Material created.');
     }
 
-    public function show(string $material): View
+    public function update(UpdateMaterialRequest $request, string $material, UpdateMaterial $update): RedirectResponse
     {
-        $operationalDatabase = $this->requireOperationalDatabase();
-
-        return view('tenant.materials.show', [
-            'material' => $this->findOrFail($material),
-            'operationalDatabase' => $operationalDatabase,
-        ]);
-    }
-
-    public function update(Request $request, string $material): RedirectResponse
-    {
-        $this->requireOperationalDatabase();
-
-        $model = $this->findOrFail($material);
-
-        $model->update($this->validated($request));
+        $model = $update->handle($material, $request->materialAttributes());
 
         return redirect()
             ->route('tenant.materials.show', $model)
             ->with('status', 'Material updated.');
     }
 
-    public function destroy(string $material): RedirectResponse
+    public function destroy(string $material, DeleteMaterial $delete): RedirectResponse
     {
-        $this->requireOperationalDatabase();
-
-        $this->findOrFail($material)->delete();
+        $delete->handle($material);
 
         return redirect()
             ->route('tenant.materials.index')
             ->with('status', 'Material deleted.');
-    }
-
-    /**
-     * The active operational database, or a fail-closed 409.
-     */
-    private function requireOperationalDatabase(): TenantDatabase
-    {
-        $operationalDatabase = operationalDatabase();
-
-        if (! $operationalDatabase instanceof TenantDatabase) {
-            abort(409, 'No operational database is selected for this session.');
-        }
-
-        return $operationalDatabase;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function validated(Request $request): array
-    {
-        return $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:2000'],
-        ]);
-    }
-
-    private function findOrFail(string $id): Material
-    {
-        return Material::query()->whereKey($id)->firstOrFail();
     }
 }

@@ -44,7 +44,7 @@
     </x-ui.button>
 
     @if ($tenant->canAuthenticate())
-        <form method="POST" action="{{ route('central.tenants.handoff', $tenant) }}">
+        <form method="POST" action="{{ route('central.tenants.handoff', $tenant) }}" target="_blank">
             @csrf
             <x-ui.button type="submit" icon="box-arrow-in-right">Enter tenant</x-ui.button>
         </form>
