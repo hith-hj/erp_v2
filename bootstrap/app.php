@@ -29,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // framework's StartSession, so the central-vs-tenant decision has to be
         // made ahead of it.
         $middleware->prepend(ConfigureSessionContext::class);
+        $middleware->web(append: [App\Http\Middleware\SetLocale::class]);
 
         /*
         |--------------------------------------------------------------------------

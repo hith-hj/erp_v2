@@ -1,7 +1,7 @@
 {{--
     Quota / capacity bar.
 
-      <x-ui.progress :value="$used" :max="$limit" label="Materials" />
+      <x-ui.progress :value="$used" :max="$limit" :label="__('Materials')" />
 
     The bar turns into a warning once it passes 80% of the limit and into a
     danger state at 100%, which is how the plan limits read in the console.

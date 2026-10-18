@@ -1,18 +1,16 @@
 @extends('layouts.central')
 
-@section('heading', 'Subscription')
+@section('heading', __('Subscription'))
 
 @section('subtitle', $tenant->name)
 
 @section('crumbs')
-    <li><a href="{{ route('central.tenants.index') }}">Tenants</a></li>
+    <li><a href="{{ route('central.tenants.index') }}">{{ __('Tenants') }}</a></li>
     <li><a href="{{ route('central.tenants.show', $tenant) }}">{{ $tenant->name }}</a></li>
 @endsection
 
 @section('actions')
-    <x-ui.button :href="route('central.tenants.show', $tenant)" variant="secondary" icon="arrow-left">
-        Back to tenant
-    </x-ui.button>
+    <x-ui.button :href="route('central.tenants.show', $tenant)" variant="secondary" icon="arrow-left">{{ __('Back to tenant') }}</x-ui.button>
 @endsection
 
 @section('content')
@@ -26,8 +24,8 @@
     @endphp
 
     <div class="space-y-6">
-        <x-ui.card title="Current subscription"
-                   subtitle="The row that binds this tenant. Everything else on this page is layered on top of it.">
+        <x-ui.card :title="__('Current subscription')"
+                   :subtitle="__('The row that binds this tenant. Everything else on this page is layered on top of it.')">
             @if ($subscription === null)
                 <x-ui.alert type="warning">
                     This tenant has no subscription, so it fails closed: what it already has
@@ -36,7 +34,7 @@
             @else
                 <dl class="grid gap-4 sm:grid-cols-2">
                     <div>
-                        <dt class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Plan</dt>
+                        <dt class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ __('Plan') }}</dt>
                         <dd class="mt-1 text-sm font-medium">
                             {{ $plan?->name ?? 'a missing template' }}
                             @if ($plan !== null)
@@ -46,7 +44,7 @@
                     </div>
 
                     <div>
-                        <dt class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Status</dt>
+                        <dt class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ __('Status') }}</dt>
                         <dd class="mt-1">
                             <x-ui.badge :tone="$statusTone">{{ $subscription->status->value }}</x-ui.badge>
 
@@ -57,7 +55,7 @@
                     </div>
 
                     <div>
-                        <dt class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Term</dt>
+                        <dt class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ __('Term') }}</dt>
                         <dd class="mt-1 text-sm">
                             {{ $subscription->starts_at?->toFormattedDateString() ?? '—' }}
                             <span class="mx-1 text-slate-400">→</span>
@@ -66,7 +64,7 @@
                     </div>
 
                     <div>
-                        <dt class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Grace until</dt>
+                        <dt class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ __('Grace until') }}</dt>
                         <dd class="mt-1 text-sm">
                             {{ $subscription->grace_ends_at?->toFormattedDateString() ?? '—' }}
                         </dd>
@@ -74,9 +72,7 @@
 
                     @if ($subscription->supersedes_id !== null)
                         <div class="sm:col-span-2">
-                            <dt class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                                Supersedes
-                            </dt>
+                            <dt class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ __('Supersedes') }}</dt>
                             <dd class="mt-1 font-mono text-xs text-slate-500 dark:text-slate-400">
                                 {{ $subscription->supersedes_id }}
                             </dd>
@@ -86,19 +82,19 @@
             @endif
         </x-ui.card>
 
-        <x-ui.card title="Effective entitlements"
-                   subtitle="What the template says against what this tenant actually gets — the overrides and extensions are where the two part company.">
+        <x-ui.card :title="__('Effective entitlements')"
+                   :subtitle="__('What the template says against what this tenant actually gets — the overrides and extensions are where the two part company.')">
             @if ($limitRows === [])
-                <x-ui.empty-state icon="infinity" title="Nothing is capped for this tenant." compact />
+                <x-ui.empty-state icon="infinity" :title="__('Nothing is capped for this tenant.')" compact />
             @else
                 <x-ui.table>
                     <x-slot:head>
                         <tr>
-                            <x-ui.table.heading>Limit</x-ui.table.heading>
-                            <x-ui.table.heading numeric>Template</x-ui.table.heading>
-                            <x-ui.table.heading numeric>Override</x-ui.table.heading>
-                            <x-ui.table.heading numeric>Extensions</x-ui.table.heading>
-                            <x-ui.table.heading numeric>Effective</x-ui.table.heading>
+                            <x-ui.table.heading>{{ __('Limit') }}</x-ui.table.heading>
+                            <x-ui.table.heading numeric>{{ __('Template') }}</x-ui.table.heading>
+                            <x-ui.table.heading numeric>{{ __('Override') }}</x-ui.table.heading>
+                            <x-ui.table.heading numeric>{{ __('Extensions') }}</x-ui.table.heading>
+                            <x-ui.table.heading numeric>{{ __('Effective') }}</x-ui.table.heading>
                         </tr>
                     </x-slot:head>
 
@@ -136,28 +132,26 @@
             $featureKeyOptions = array_combine($featureKeys, $featureKeys);
         @endphp
 
-        <x-ui.card title="Bind to a plan"
-                   subtitle="The plan this tenant is on, plus the term and anything negotiated on top of it.">
+        <x-ui.card :title="__('Bind to a plan')"
+                   :subtitle="__('The plan this tenant is on, plus the term and anything negotiated on top of it.')">
             <form method="POST" action="{{ route('central.subscriptions.store', $tenant) }}" class="space-y-4">
                 @csrf
 
                 <div class="grid gap-4 sm:grid-cols-3">
-                    <x-ui.select name="plan_id" label="Plan" :options="$planOptions" :selected="old('plan_id', $plan?->id)"
+                    <x-ui.select name="plan_id" :label="__('Plan')" :options="$planOptions" :selected="old('plan_id', $plan?->id)"
                                  required />
 
-                    <x-ui.input name="starts_at" type="date" label="Starts"
+                    <x-ui.input name="starts_at" type="date" :label="__('Starts')"
                                 :value="old('starts_at', $subscription?->starts_at?->toDateString())" />
 
-                    <x-ui.input name="ends_at" type="date" label="Ends"
+                    <x-ui.input name="ends_at" type="date" :label="__('Ends')"
                                 :value="old('ends_at', $subscription?->ends_at?->toDateString())"
                                 hint="Blank means perpetual." />
                 </div>
 
                 @if ($limitKeys !== [])
                     <div>
-                        <p class="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                            Limit overrides
-                        </p>
+                        <p class="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ __('Limit overrides') }}</p>
 
                         <div class="grid gap-4 sm:grid-cols-2">
                             @foreach ($limitKeys as $limit)
@@ -177,9 +171,7 @@
 
                 @if ($featureKeys !== [])
                     <div>
-                        <p class="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                            Feature overrides
-                        </p>
+                        <p class="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ __('Feature overrides') }}</p>
 
                         <div class="grid gap-4 sm:grid-cols-2">
                             @foreach ($featureKeys as $key)
@@ -222,88 +214,78 @@
         --}}
         @if ($subscription !== null)
         <div class="grid gap-6 lg:grid-cols-3">
-            <x-ui.card title="Extend the term"
-                       subtitle="Days added on top of the paid term. The binding itself is untouched.">
+            <x-ui.card :title="__('Extend the term')"
+                       :subtitle="__('Days added on top of the paid term. The binding itself is untouched.')">
                 <form method="POST" action="{{ route('central.subscriptions.extend-time', $tenant) }}" class="space-y-3">
                     @csrf
 
-                    <x-ui.input name="extra_days" type="number" min="1" max="3650" label="Extra days"
+                    <x-ui.input name="extra_days" type="number" min="1" max="3650" :label="__('Extra days')"
                                 :value="old('extra_days', 30)" required />
 
-                    <x-ui.input name="ends_at" type="date" label="Or set a new end date" :value="old('ends_at')" />
+                    <x-ui.input name="ends_at" type="date" :label="__('Or set a new end date')" :value="old('ends_at')" />
 
-                    <x-ui.input name="reason" label="Reason" :value="old('reason')" />
+                    <x-ui.input name="reason" :label="__('Reason')" :value="old('reason')" />
 
-                    <x-ui.button type="submit" variant="secondary" size="sm" class="w-full" icon="calendar-plus">
-                        Extend time
-                    </x-ui.button>
+                    <x-ui.button type="submit" variant="secondary" size="sm" class="w-full" icon="calendar-plus">{{ __('Extend time') }}</x-ui.button>
                 </form>
             </x-ui.card>
 
-            <x-ui.card title="Grant a feature"
-                       subtitle="A one-off grant on top of the plan, without rebinding the tenant.">
+            <x-ui.card :title="__('Grant a feature')"
+                       :subtitle="__('A one-off grant on top of the plan, without rebinding the tenant.')">
                 @if ($featureKeys === [])
-                    <x-ui.alert type="info" class="mb-3">
-                        Define a feature first — grants are validated against the catalogue.
-                    </x-ui.alert>
+                    <x-ui.alert type="info" class="mb-3">{{ __('Define a feature first — grants are validated against the catalogue.') }}</x-ui.alert>
 
-                    <x-ui.button :href="route('central.features.create')" variant="secondary" size="sm" class="w-full">
-                        Add a feature
-                    </x-ui.button>
+                    <x-ui.button :href="route('central.features.create')" variant="secondary" size="sm" class="w-full">{{ __('Add a feature') }}</x-ui.button>
                 @else
                     <form method="POST" action="{{ route('central.subscriptions.extend-feature', $tenant) }}" class="space-y-3">
                         @csrf
 
-                        <x-ui.select name="feature_key" label="Feature" :options="$featureKeyOptions"
+                        <x-ui.select name="feature_key" :label="__('Feature')" :options="$featureKeyOptions"
                                      :selected="old('feature_key')" required />
 
-                        <x-ui.input name="ends_at" type="date" label="Until" :value="old('ends_at')"
+                        <x-ui.input name="ends_at" type="date" :label="__('Until')" :value="old('ends_at')"
                                     hint="Blank = permanent grant." />
 
-                        <x-ui.input name="reason" label="Reason" :value="old('reason')" />
+                        <x-ui.input name="reason" :label="__('Reason')" :value="old('reason')" />
 
-                        <x-ui.button type="submit" variant="secondary" size="sm" class="w-full" icon="unlock">
-                            Grant feature
-                        </x-ui.button>
+                        <x-ui.button type="submit" variant="secondary" size="sm" class="w-full" icon="unlock">{{ __('Grant feature') }}</x-ui.button>
                     </form>
                 @endif
             </x-ui.card>
 
-            <x-ui.card title="Raise a limit"
-                       subtitle="Additive only. To lower a limit, use the override in the binding form.">
+            <x-ui.card :title="__('Raise a limit')"
+                       :subtitle="__('Additive only. To lower a limit, use the override in the binding form.')">
                 <form method="POST" action="{{ route('central.subscriptions.extend-limit', $tenant) }}" class="space-y-3">
                     @csrf
 
-                    <x-ui.select name="limit_key" label="Limit" :options="$limitKeyOptions" :selected="old('limit_key')"
+                    <x-ui.select name="limit_key" :label="__('Limit')" :options="$limitKeyOptions" :selected="old('limit_key')"
                                  required />
 
-                    <x-ui.input name="delta" type="number" min="1" step="1" label="Add how much"
+                    <x-ui.input name="delta" type="number" min="1" step="1" :label="__('Add how much')"
                                 :value="old('delta', 1)" required />
 
-                    <x-ui.input name="ends_at" type="date" label="Until" :value="old('ends_at')"
+                    <x-ui.input name="ends_at" type="date" :label="__('Until')" :value="old('ends_at')"
                                 hint="Blank = permanent." />
 
-                    <x-ui.input name="reason" label="Reason" :value="old('reason')" />
+                    <x-ui.input name="reason" :label="__('Reason')" :value="old('reason')" />
 
-                    <x-ui.button type="submit" variant="secondary" size="sm" class="w-full" icon="plus-lg">
-                        Raise limit
-                    </x-ui.button>
+                    <x-ui.button type="submit" variant="secondary" size="sm" class="w-full" icon="plus-lg">{{ __('Raise limit') }}</x-ui.button>
                 </form>
             </x-ui.card>
         </div>
 
-        <x-ui.card title="Extensions recorded"
-                   subtitle="Everything recorded against the current subscription, live or lapsed.">
+        <x-ui.card :title="__('Extensions recorded')"
+                   :subtitle="__('Everything recorded against the current subscription, live or lapsed.')">
             @if ($extensions->isEmpty())
-                <x-ui.empty-state icon="clock-history" title="No extensions on this subscription yet." compact />
+                <x-ui.empty-state icon="clock-history" :title="__('No extensions on this subscription yet.')" compact />
             @else
                 <x-ui.table>
                     <x-slot:head>
                         <tr>
-                            <x-ui.table.heading>Kind</x-ui.table.heading>
-                            <x-ui.table.heading>Effect</x-ui.table.heading>
-                            <x-ui.table.heading>Window</x-ui.table.heading>
-                            <x-ui.table.heading>Reason</x-ui.table.heading>
+                            <x-ui.table.heading>{{ __('Kind') }}</x-ui.table.heading>
+                            <x-ui.table.heading>{{ __('Effect') }}</x-ui.table.heading>
+                            <x-ui.table.heading>{{ __('Window') }}</x-ui.table.heading>
+                            <x-ui.table.heading>{{ __('Reason') }}</x-ui.table.heading>
                         </tr>
                     </x-slot:head>
 
@@ -336,30 +318,28 @@
         @endif
 
         @if ($subscription !== null)
-            <x-ui.card title="Cancel the subscription"
-                       subtitle="Ends it now. The row is kept as billing history, and the tenant becomes read-only.">
+            <x-ui.card :title="__('Cancel the subscription')"
+                       :subtitle="__('Ends it now. The row is kept as billing history, and the tenant becomes read-only.')">
                 <form method="POST" action="{{ route('central.subscriptions.cancel', $tenant) }}"
-                      onsubmit="return confirm('Cancel this subscription? The tenant becomes read-only.');">
+                      data-confirm="{{ __('Cancel this subscription? The tenant becomes read-only.') }}">
                     @csrf
-                    <x-ui.button type="submit" variant="outline-danger" icon="x-circle">
-                        Cancel subscription
-                    </x-ui.button>
+                    <x-ui.button type="submit" variant="outline-danger" icon="x-circle">{{ __('Cancel subscription') }}</x-ui.button>
                 </form>
             </x-ui.card>
         @endif
 
-        <x-ui.card title="History"
-                   subtitle="Superseded and cancelled rows are never deleted — this is the record of what was sold.">
+        <x-ui.card :title="__('History')"
+                   :subtitle="__('Superseded and cancelled rows are never deleted — this is the record of what was sold.')">
             @if ($history->isEmpty())
-                <x-ui.empty-state icon="clock-history" title="No subscription history yet." compact />
+                <x-ui.empty-state icon="clock-history" :title="__('No subscription history yet.')" compact />
             @else
                 <x-ui.table>
                     <x-slot:head>
                         <tr>
-                            <x-ui.table.heading>Plan</x-ui.table.heading>
-                            <x-ui.table.heading>Status</x-ui.table.heading>
-                            <x-ui.table.heading>Started</x-ui.table.heading>
-                            <x-ui.table.heading>Ended</x-ui.table.heading>
+                            <x-ui.table.heading>{{ __('Plan') }}</x-ui.table.heading>
+                            <x-ui.table.heading>{{ __('Status') }}</x-ui.table.heading>
+                            <x-ui.table.heading>{{ __('Started') }}</x-ui.table.heading>
+                            <x-ui.table.heading>{{ __('Ended') }}</x-ui.table.heading>
                         </tr>
                     </x-slot:head>
 

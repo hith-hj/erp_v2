@@ -1,9 +1,9 @@
 {{--
     Shared button. Renders an `<a>` when `href` is set, a `<button>` otherwise.
 
-      <x-ui.button>Save</x-ui.button>
-      <x-ui.button variant="secondary" icon="arrows-clockwise">Reload</x-ui.button>
-      <x-ui.button :href="route('...')" variant="ghost" size="sm">Back</x-ui.button>
+      <x-ui.button>{{ __('Save') }}</x-ui.button>
+      <x-ui.button variant="secondary" icon="arrows-clockwise">{{ __('Reload') }}</x-ui.button>
+      <x-ui.button :href="route('...')" variant="ghost" size="sm">{{ __('Back') }}</x-ui.button>
 --}}
 @props([
     'variant' => 'primary',
@@ -41,9 +41,9 @@
 
 @if ($href !== null)
     <a href="{{ $href }}" {{ $attributes->class($classes) }}>
-        @if ($icon)<x-ui.icon :name="$icon" class="size-4" />@endif
+        @if ($icon)<x-ui.icon :name="$icon" />@endif
         {{ $slot }}
-        @if ($trailingIcon)<x-ui.icon :name="$trailingIcon" class="size-4" />@endif
+        @if ($trailingIcon)<x-ui.icon :name="$trailingIcon" />@endif
     </a>
 @else
     <button type="{{ $type }}" {{ $attributes->class($classes) }}>

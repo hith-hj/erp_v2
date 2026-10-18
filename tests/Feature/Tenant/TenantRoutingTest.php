@@ -182,6 +182,7 @@ it('creates a material through the UI', function () {
         ->post('http://acme.localhost/materials', [
             'name' => 'Copper Wire',
             'description' => '1.5 mm',
+            'created_by_user_id' => '01ARZ3NDEKTSV4RRFFQ69G5FAV',
         ])->assertRedirect('http://acme.localhost/materials');
 
     $material = Material::query()->where('name', 'Copper Wire')->firstOrFail();

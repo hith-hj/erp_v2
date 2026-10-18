@@ -27,26 +27,21 @@
 @endsection
 
 @section('crumbs')
-    <li><a href="{{ route('central.tenants.index') }}">Tenants</a></li>
+    <li><a href="{{ route('central.tenants.index') }}">{{ __('Tenants') }}</a></li>
 @endsection
 
 @section('actions')
-    <x-ui.button :href="route('central.tenants.index')" variant="secondary" icon="arrow-left">
-        Back
-    </x-ui.button>
+    <x-ui.button :href="route('central.tenants.admins.index', $tenant)" variant="secondary">{{ __('Tenant administrators') }}</x-ui.button>
+    <x-ui.button :href="route('central.tenants.index')" variant="secondary" icon="arrow-left">{{ __('Back') }}</x-ui.button>
 
-    <x-ui.button :href="route('central.tenants.databases.index', $tenant)" variant="secondary" icon="hdd-stack">
-        Databases
-    </x-ui.button>
+    <x-ui.button :href="route('central.tenants.databases.index', $tenant)" variant="secondary" icon="hdd-stack">{{ __('Databases') }}</x-ui.button>
 
-    <x-ui.button :href="route('central.subscriptions.show', $tenant)" icon="credit-card">
-        Subscription
-    </x-ui.button>
+    <x-ui.button :href="route('central.subscriptions.show', $tenant)" icon="credit-card">{{ __('Subscription') }}</x-ui.button>
 
     @if ($tenant->canAuthenticate())
         <form method="POST" action="{{ route('central.tenants.handoff', $tenant) }}" target="_blank">
             @csrf
-            <x-ui.button type="submit" icon="box-arrow-in-right">Enter tenant</x-ui.button>
+            <x-ui.button type="submit" icon="box-arrow-in-right">{{ __('Enter tenant') }}</x-ui.button>
         </form>
     @endif
 
@@ -57,31 +52,27 @@
     --}}
     @if ($tenant->status->canTransitionTo(\App\Enums\TenantStatus::SUSPENDED))
         <form method="POST" action="{{ route('central.tenants.suspend', $tenant) }}"
-              onsubmit="return confirm('Suspend {{ $tenant->name }}? Its subscription and term keep running.');">
+              data-confirm="{{ __('Suspend :name? Its subscription and term keep running.', ['name' => $tenant->name]) }}">
             @csrf
-            <x-ui.button type="submit" variant="outline-danger" icon="pause-circle">
-                Suspend
-            </x-ui.button>
+            <x-ui.button type="submit" variant="outline-danger" icon="pause-circle">{{ __('Suspend') }}</x-ui.button>
         </form>
     @endif
 
     @if ($tenant->status->canTransitionTo(\App\Enums\TenantStatus::ACTIVE))
         <form method="POST" action="{{ route('central.tenants.activate', $tenant) }}">
             @csrf
-            <x-ui.button type="submit" variant="secondary" icon="play-circle">
-                Activate
-            </x-ui.button>
+            <x-ui.button type="submit" variant="secondary" icon="play-circle">{{ __('Activate') }}</x-ui.button>
         </form>
     @endif
 @endsection
 
 @section('content')
     <div class="grid gap-6 lg:grid-cols-2">
-        <x-ui.card title="Plan usage" subtitle="Against the plan this tenant is subscribed to.">
+        <x-ui.card :title="__('Plan usage')" :subtitle="__('Against the plan this tenant is subscribed to.')">
             <dl class="space-y-4 text-sm">
                 <div>
                     <div class="flex justify-between">
-                        <dt class="text-slate-500 dark:text-slate-400">Operational databases</dt>
+                        <dt class="text-slate-500 dark:text-slate-400">{{ __('Operational databases') }}</dt>
                         <dd class="tabular-nums">
                             {{ $usedDatabaseCount }}@if ($maxOperationalDatabases !== null) / {{ $maxOperationalDatabases }}@endif
                         </dd>
@@ -96,7 +87,7 @@
 
                 <div>
                     <div class="flex justify-between">
-                        <dt class="text-slate-500 dark:text-slate-400">Storage used</dt>
+                        <dt class="text-slate-500 dark:text-slate-400">{{ __('Storage used') }}</dt>
                         <dd class="tabular-nums">
                             {{ number_format($usedSizeBytes / 1048576, 2) }} MB
                             @if ($maxTotalSizeMb !== null)
@@ -112,17 +103,17 @@
             </dl>
         </x-ui.card>
 
-        <x-ui.card title="Domains">
+        <x-ui.card :title="__('Domains')">
             <ul class="space-y-1 text-sm">
                 @forelse ($domains as $domain)
                     <li class="flex items-center justify-between gap-3">
                         <span class="font-mono">{{ $domain->domain }}</span>
                         @if ($domain->is_primary)
-                            <x-ui.badge tone="primary">primary</x-ui.badge>
+                            <x-ui.badge tone="primary">{{ __('primary') }}</x-ui.badge>
                         @endif
                     </li>
                 @empty
-                    <li class="text-slate-500 dark:text-slate-400">No domain registered.</li>
+                    <li class="text-slate-500 dark:text-slate-400">{{ __('No domain registered.') }}</li>
                 @endforelse
             </ul>
         </x-ui.card>
@@ -131,12 +122,12 @@
             <x-ui.table>
                 <x-slot:head>
                     <tr>
-                        <x-ui.table.heading>Name</x-ui.table.heading>
-                        <x-ui.table.heading>Type</x-ui.table.heading>
-                        <x-ui.table.heading>Driver</x-ui.table.heading>
-                        <x-ui.table.heading>Status</x-ui.table.heading>
-                        <x-ui.table.heading>Size</x-ui.table.heading>
-                        <x-ui.table.heading>Default</x-ui.table.heading>
+                        <x-ui.table.heading>{{ __('Name') }}</x-ui.table.heading>
+                        <x-ui.table.heading>{{ __('Type') }}</x-ui.table.heading>
+                        <x-ui.table.heading>{{ __('Driver') }}</x-ui.table.heading>
+                        <x-ui.table.heading>{{ __('Status') }}</x-ui.table.heading>
+                        <x-ui.table.heading>{{ __('Size') }}</x-ui.table.heading>
+                        <x-ui.table.heading>{{ __('Default') }}</x-ui.table.heading>
                     </tr>
                 </x-slot:head>
 
@@ -156,16 +147,16 @@
 
                         <x-ui.table.cell>
                             @if ($database->is_default)
-                                <x-ui.badge tone="info">yes</x-ui.badge>
+                                <x-ui.badge tone="info">{{ __('yes') }}</x-ui.badge>
                             @else
-                                <span class="text-slate-500 dark:text-slate-400">no</span>
+                                <span class="text-slate-500 dark:text-slate-400">{{ __('no') }}</span>
                             @endif
                         </x-ui.table.cell>
                     </x-ui.table.row>
                 @empty
                     <x-ui.table.row>
                         <x-ui.table.cell colspan="6">
-                            <x-ui.empty-state icon="hdd-stack" title="No databases." compact />
+                            <x-ui.empty-state icon="hdd-stack" :title="__('No databases.')" compact />
                         </x-ui.table.cell>
                     </x-ui.table.row>
                 @endforelse

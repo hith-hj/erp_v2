@@ -12,6 +12,7 @@ use App\Models\Primary\User as PrimaryUser;
 use App\Services\Auth\PlanLimitHttpGuard;
 use App\Services\Database\PlanLimitGuard;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Select which operational database this session works against (Spec §16).
@@ -54,7 +55,7 @@ final class SelectOperationalDatabase
 
         $this->assertWithinPlanLimits($tenant);
 
-        if (! $user->canAccessDatabase($operationalDatabase)) {
+        if (! Gate::forUser($user)->allows('select', $operationalDatabase)) {
             abort(403, 'You do not have access to the selected operational database.');
         }
 

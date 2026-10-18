@@ -20,6 +20,7 @@ return [
                     'central.tenants.index',
                     'central.tenants.show',
                     'central.tenants.databases.index',
+                    'central.tenants.admins.*',
                     'central.subscriptions.show',
                 ],
             ],

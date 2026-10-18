@@ -55,6 +55,59 @@ it('bumps the version on every save', function () {
     expect($material->version)->toBe(3);
 });
 
+it('automatically records the tenant creator before writing the creation audit', function () {
+    $creator = create_tenant_user();
+    $this->actingAs($creator, 'tenant');
+
+    $material = Material::create(['name' => 'Attributed Bolt']);
+    $entry = ActivityLog::query()->where('actionable_id', $material->id)->firstOrFail();
+
+    expect($material->fresh()->created_by_user_id)->toBe($creator->id)
+        ->and($entry->new_values['created_by_user_id'])->toBe($creator->id);
+});
+
+it('preserves an explicitly supplied creator for trusted code', function () {
+    $creator = create_tenant_user('creator@acme.test');
+    $importer = create_tenant_user('importer@acme.test');
+    $this->actingAs($importer, 'tenant');
+
+    $material = Material::create(['name' => 'Imported Bolt', 'created_by_user_id' => $creator->id]);
+
+    expect($material->fresh()->created_by_user_id)->toBe($creator->id);
+});
+
+it('retains the original creator across edits and does not filter records by creator', function () {
+    $creator = create_tenant_user('creator@acme.test');
+    $editor = create_tenant_user('editor@acme.test');
+    $this->actingAs($creator, 'tenant');
+    $material = Material::create(['name' => 'Shared Bolt']);
+
+    $this->actingAs($editor, 'tenant');
+    expect(Material::query()->findOrFail($material->id)->created_by_user_id)->toBe($creator->id);
+    $material->update(['name' => 'Shared Nut']);
+    $other = Material::create(['name' => 'Editors Bolt']);
+
+    expect($material->fresh()->created_by_user_id)->toBe($creator->id)
+        ->and($other->fresh()->created_by_user_id)->toBe($editor->id)
+        ->and(Material::query()->count())->toBe(2);
+});
+
+it('leaves system records unattributed without assigning a creator on later edits', function () {
+    $material = Material::create(['name' => 'System Bolt']);
+    expect($material->fresh()->created_by_user_id)->toBeNull();
+
+    $this->actingAs(create_tenant_user(), 'tenant');
+    $material->update(['name' => 'System Nut']);
+    expect($material->fresh()->created_by_user_id)->toBeNull();
+});
+
+it('never records a central user as the operational creator', function () {
+    $this->actingAs(create_central_user(), 'central');
+    $material = Material::create(['name' => 'Central System Bolt']);
+
+    expect($material->fresh()->created_by_user_id)->toBeNull();
+});
+
 it('rejects a save built on a stale version', function () {
     $material = Material::create(['name' => 'Bolt']);
 

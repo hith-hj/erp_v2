@@ -76,7 +76,7 @@ it('seeds the tenant roles and permissions', function () {
         ->and($seededPermissions)->toBe($expectedPermissions);
 });
 
-it('grants every permission to admin, database and material permissions to manager and none to user', function () {
+it('grants database management only to admin and material permissions to manager', function () {
     $admin = Role::where('name', 'admin')->firstOrFail();
     $manager = Role::where('name', 'manager')->firstOrFail();
     $user = Role::where('name', 'user')->firstOrFail();
@@ -109,7 +109,7 @@ it('expands wildcard permissions when answering hasPermission', function () {
         ->and($admin->hasPermission('users.*'))->toBeTrue()
         ->and($admin->hasPermission('databases.delete'))->toBeTrue();
 
-    expect($manager->hasPermission('databases.select'))->toBeTrue()
+    expect($manager->hasPermission('databases.select'))->toBeFalse()
         ->and($manager->hasPermission('users.view'))->toBeFalse();
 
     expect($plain->hasPermission('users.view'))->toBeFalse()
@@ -132,15 +132,15 @@ it('authorises administrative abilities through permissions and the admin role',
     $plain = create_tenant_user('user@acme.test');
     $plain->roles()->attach(Role::where('name', 'user')->firstOrFail()->id);
 
-    expect(Gate::forUser($manager)->allows('manage-databases'))->toBeTrue()
+    expect(Gate::forUser($manager)->allows('manage-databases'))->toBeFalse()
         ->and(Gate::forUser($manager)->allows('manage-users'))->toBeFalse()
         ->and(Gate::forUser($plain)->allows('manage-databases'))->toBeFalse()
         ->and(Gate::forUser($plain)->allows('manage-users'))->toBeFalse();
 });
 
 it('resolves a raw permission ability named by a can: middleware to the stored grant', function () {
-    // `Route::can('materials.view')` installs `can:materials.view`; the generic
-    // Gate::before maps that straight onto the permission, so a route (and the
+    // `Route::can('materials.view')` installs `can:materials.view`; its policy
+    // resolves the stored permission, so a route (and the
     // side-nav entry derived from it) follows the tenant's RBAC.
     $manager = create_tenant_user('manager@acme.test');
     $manager->roles()->attach(Role::where('name', 'manager')->firstOrFail()->id);
@@ -150,7 +150,7 @@ it('resolves a raw permission ability named by a can: middleware to the stored g
 
     expect(Gate::forUser($manager)->allows('materials.view'))->toBeTrue()
         ->and(Gate::forUser($manager)->allows('materials.create'))->toBeTrue()
-        ->and(Gate::forUser($manager)->allows('databases.*'))->toBeTrue()
+        ->and(Gate::forUser($manager)->allows('databases.*'))->toBeFalse()
         ->and(Gate::forUser($plain)->allows('materials.view'))->toBeFalse()
         ->and(Gate::forUser($plain)->allows('users.*'))->toBeFalse();
 });
@@ -196,7 +196,12 @@ it('never bypasses the explicit operational database grant, not even for admins'
     $admin->roles()->attach(Role::where('name', 'admin')->firstOrFail()->id);
 
     $tenant = App\Models\Central\Tenant::factory()->create();
-    $operationalDatabase = App\Models\Central\TenantDatabase::factory()->create(['tenant_id' => $tenant->id]);
+    app(App\Services\Tenancy\TenantContext::class)->setTenant($tenant);
+    $operationalDatabase = App\Models\Central\TenantDatabase::factory()->create([
+        'tenant_id' => $tenant->id,
+        'type' => App\Enums\DatabaseType::OPERATIONAL,
+        'status' => App\Enums\DatabaseStatus::ACTIVE,
+    ]);
     $other = App\Models\Central\TenantDatabase::factory()->create(['tenant_id' => $tenant->id]);
 
     expect(Gate::forUser($admin)->allows('manage-databases'))->toBeTrue()

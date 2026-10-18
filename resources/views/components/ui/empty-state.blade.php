@@ -1,8 +1,8 @@
 {{--
     Placeholder for "there is nothing here (yet)".
 
-      <x-ui.empty-state icon="inbox" title="No materials">
-        <x-slot:action><x-ui.button …>Add one</x-ui.button></x-slot:action>
+      <x-ui.empty-state icon="inbox" :title="__('No materials')">
+        <x-slot:action><x-ui.button …>{{ __('Add one') }}</x-ui.button></x-slot:action>
       </x-ui.empty-state>
 --}}
 @props(['icon' => 'inbox-arrow-down', 'title' => null, 'compact' => false])

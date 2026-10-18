@@ -18,5 +18,8 @@ declare(strict_types=1);
 |
 */
 
+Illuminate\Support\Facades\Route::post('/locale', App\Http\Controllers\LocaleController::class)->name('locale');
+Illuminate\Support\Facades\Route::domain(config('tenancy.platform_host'))->get('/', [App\Http\Controllers\LandingController::class, 'platform'])->name('platform.home');
+
 require __DIR__.'/central.php';
 require __DIR__.'/tenant.php';

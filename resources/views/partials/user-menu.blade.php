@@ -52,7 +52,7 @@
 
     $menuItemClass = fn (array $item): string => ! empty($item['danger'])
         ? $menuItemBase.' text-red-600 hover:bg-red-600/10 hover:text-red-600'
-        : $menuItemBase.' text-slate-700 hover:bg-primary/[.12] hover:text-primary dark:text-slate-300';
+        : $menuItemBase.' text-slate-700 hover:bg-primary/[.12] hover:text-accent dark:text-slate-300';
 @endphp
 
 @if ($user !== null)
@@ -67,7 +67,7 @@
                 aria-label="{{ $label ?? 'Account menu' }}"
                 x-on:click.stop="toggleMenu()"
                 class="group flex h-9 items-center gap-[.4rem] rounded-full transition-colors duration-150">
-            <span class="grid h-8 min-w-8 place-items-center rounded-full bg-primary px-[.2rem] text-[.72rem] font-semibold tracking-[.03em] text-white group-hover:bg-primary/70">{{ $initials }}</span>
+            <span class="grid h-8 min-w-8 place-items-center rounded-full bg-primary px-[.2rem] text-[.72rem] font-semibold tracking-[.03em] text-primary-fg">{{ $initials }}</span>
             @if ($showLabel ?? false)
                 <span class="hidden max-w-40 truncate text-sm font-medium sm:block">{{ $user->name }}</span>
                 <i class="bi bi-chevron-down hidden text-xs text-slate-400 sm:block" aria-hidden="true"></i>

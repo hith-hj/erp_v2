@@ -27,7 +27,7 @@
             value="{{ $value }}"
             @checked($isChecked)
             {{ $attributes->class([
-                'size-4 shrink-0 rounded border-slate-300 bg-white text-primary accent-primary',
+                'size-4 shrink-0 rounded border-slate-300 bg-white text-accent accent-primary',
                 'border-red-400 dark:border-red-700' => $error,
                 'dark:border-slate-600 dark:bg-slate-800' => true,
             ]) }}

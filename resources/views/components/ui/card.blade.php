@@ -1,7 +1,7 @@
 {{--
     Card surface with an optional header and footer.
 
-      <x-ui.card title="Tenants" subtitle="Everything on the platform">
+      <x-ui.card :title="__('Tenants')" :subtitle="__('Everything on the platform')">
         …
         <x-slot:footer>…</x-slot:footer>
       </x-ui.card>

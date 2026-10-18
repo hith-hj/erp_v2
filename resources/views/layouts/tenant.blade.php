@@ -15,7 +15,7 @@
     ];
 
     // `tenant_primary_color()` returns a validated `#rrggbb` value; the shell
-    // consumes an "R G B" triplet for `rgb(var(--color-primary) / <alpha>)`.
+    // consumes an "R G B" triplet for `rgb(var(--primary-rgb) / <alpha>)`.
     $hex = tenant_primary_color();
     $primary = implode(' ', [
         (string) hexdec(substr($hex, 1, 2)),

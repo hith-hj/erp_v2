@@ -5,9 +5,9 @@
     views themselves; this file only keeps the few values Tailwind cannot
     derive on its own:
 
-      * `--color-primary` — theming variable; the tenant layout overrides it
+      * `--primary-rgb` — theming variable; the tenant layout overrides it
         from the tenant's `primary_color` setting (exposed to Tailwind as the
-        `primary` colour by the config in `layouts.app`).
+        `primary` colour by the theme in resources/css/app.css).
       * `--sidebar-offset` — side-nav gutter shared by the nav and the main
         column. Collapses to the icon rail when the nav is minimised and to
         zero on the off-canvas (small screen) layout.
@@ -24,7 +24,10 @@
 --}}
 <style>
     :root {
-        --color-primary: {{ $primary ?? '67 56 202' }};
+        --primary-rgb: {{ $primary ?? '67 56 202' }};
+        --primary-foreground: {{ primary_foreground($primary ?? '67 56 202') }};
+        --accent-light: {{ primary_text_color($primary ?? '67 56 202') }};
+        --accent-dark: {{ primary_text_color($primary ?? '67 56 202', true) }};
         --sidebar-offset: 12rem;
         --drawer-w: 12rem;
         --drawer-off: -100%;
@@ -60,7 +63,7 @@
     input:focus-visible,
     select:focus-visible,
     textarea:focus-visible {
-        outline: 2px solid rgb(var(--color-primary) / .6);
+        outline: 2px solid rgb(var(--primary-rgb) / .6);
         outline-offset: 2px;
     }
 

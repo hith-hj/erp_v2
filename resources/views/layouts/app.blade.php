@@ -54,22 +54,16 @@
             } else {
                 // It's a terminal link; dump it into the flat search index array
                 $searchItems[] = [
-                    'label'   => $item['label'] ?? '',
+                    'label'   => __($item['label'] ?? ''),
                     'url'     => $item['url'] ?? '#',
                     'icon'    => $item['icon'] ?? 'bi-circle',
-                    'section' => $fallbackSection,
+                    'section' => __($fallbackSection),
                 ];
             }
         }
     };
     // Execute the recursive tracking loop against your top-level layout groups
-    foreach ($navGroups as $group) {
-        $groupFallbackSection = (string) ($group['label'] ?? ($brand['name'] ?? 'General'));
-        
-        if (!empty($group['items'])) {
-            $flattenNavItems($group['items'], $groupFallbackSection);
-        }
-    }
+    $flattenNavItems($navGroups, $brand['name'] ?? __('General'));
 
 
     $dbChip = $context === 'tenant' ? operationalDatabase() : null;
@@ -77,10 +71,10 @@
     // Account drop-down entries. Passed to `partials.user-menu`, which also
     // works standalone with its own defaults.
     $userMenuItems = array_values(array_filter([
-        ['label' => 'Profile', 'icon' => 'bi-person', 'url' => $profileUrl],
-        ['label' => 'Settings', 'icon' => 'bi-gear', 'url' => $settingsUrl],
+        ['label' => __('Profile'), 'icon' => 'bi-person', 'url' => $profileUrl],
+        ['label' => __('Settings'), 'icon' => 'bi-gear', 'url' => $settingsUrl],
         [
-            'label' => 'Log out',
+            'label' => __('Log out'),
             'icon' => 'bi-box-arrow-right',
             'action' => $logoutUrl,
             'danger' => true,
@@ -89,7 +83,7 @@
 @endphp
 
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="ltr" data-sidebar="labels">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}" data-sidebar="labels">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -97,20 +91,6 @@
 
     @include('partials.assets')
 
-    {{-- Tailwind (Play CDN) keeps the shell styled with or without a Vite build. --}}
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    colors: {
-                        primary: 'rgb(var(--color-primary) / <alpha-value>)',
-                    },
-                },
-            },
-        };
-    </script>
 
     @include('partials.styles')
 
@@ -122,10 +102,6 @@
                 var theme = localStorage.getItem('erp.theme');
                 if (theme === 'dark' || (theme === null && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
                     root.classList.add('dark');
-                }
-                var dir = localStorage.getItem('erp.dir');
-                if (dir === 'rtl' || dir === 'ltr') {
-                    root.setAttribute('dir', dir);
                 }
                 var sidebar = localStorage.getItem('erp.sidebar');
                 if (sidebar === 'icons' || sidebar === 'labels') {
@@ -192,12 +168,13 @@
         <div class="flex min-h-screen flex-col">
             <header class="border-b border-slate-200 bg-white/95 backdrop-blur dark:bg-slate-900/95">
                 <div class="mx-auto flex h-14 max-w-5xl items-center gap-2.5 px-4">
-                    <span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-white">
+                    <span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-fg">
                         <i class="bi {{ $brand['icon'] }}" aria-hidden="true"></i>
                     </span>
                     <span class="text-sm font-semibold">{{ $brand['name'] }}</span>
 
                     <div class="flex-1"></div>
+                    <x-ui.language-switcher />
 
                     <button type="button"
                             x-on:click="toggleTheme()"
@@ -236,5 +213,6 @@
         </div>
     @endif
     @include('partials.scripts')
+    <x-ui.confirmation />
 </body>
 </html>

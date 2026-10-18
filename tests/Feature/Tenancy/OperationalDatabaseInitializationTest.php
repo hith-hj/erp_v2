@@ -120,7 +120,7 @@ it('keeps operational data isolated between tenants', function () {
         ->assertJsonPath('names', []);
 });
 
-it('passes through when the tenant has no operational database at all', function () {
+it('rejects operational requests when the tenant has no database', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($acme);
 
@@ -128,8 +128,42 @@ it('passes through when the tenant has no operational database at all', function
 
     $this->actingAs($user, 'tenant')
         ->get('http://acme.localhost'.$this->probeUri)
+        ->assertStatus(409);
+});
+
+it('rejects an unselected database when no active default is configured', function () {
+    $acme = create_tenant_with_domain('acme.localhost');
+    create_tenant_primary_database($acme);
+    $database = create_operational_database($acme, ['is_default' => false]);
+    $user = create_tenant_user();
+    grant_operational_database_access($user, $database);
+
+    $this->actingAs($user, 'tenant')
+        ->get('http://acme.localhost'.$this->probeUri)
+        ->assertStatus(409);
+
+    $this->withSession([RequireOperationalDatabase::SESSION_KEY => $database->id])
+        ->get('http://acme.localhost'.$this->probeUri)
         ->assertOk()
-        ->assertJsonPath('resolved_operational_database', null);
+        ->assertJsonPath('resolved_operational_database', $database->id);
+});
+
+it('does not continue connection middleware without a validated database', function () {
+    $request = Request::create('http://acme.localhost/_tenancy-probe');
+    $continued = false;
+
+    try {
+        app(ConnectOperationalDatabase::class)->handle($request, function () use (&$continued) {
+            $continued = true;
+
+            return response('ok');
+        });
+        test()->fail('Expected the missing database to stop the request.');
+    } catch (HttpException $exception) {
+        expect($exception->getStatusCode())->toBe(409);
+    }
+
+    expect($continued)->toBeFalse();
 });
 
 it('fails closed when the validated operational database cannot be initialised', function () {

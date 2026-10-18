@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Models\Central\TenantDomain;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,12 +20,9 @@ use Symfony\Component\HttpFoundation\Response;
  * `web`.
  *
  * Which table applies is decided **purely by the request host** — central host
- * versus any tenant host. It deliberately does not resolve the tenant or touch
- * the dynamic `primary` connection: that is `tenant-identify` +
- * `tenant-primary-database`'s job in the route group, and doing it here as well
- * meant resolving the same tenant twice and binding the same connection twice on
- * every tenant request. Both session tables also live on the `central`
- * connection (see config/session.php), so this decision needs no database at all.
+ * versus any tenant host. The host's tenant identifier is resolved on the central
+ * connection before session reading to enforce session ownership. Authentication
+ * status checks and dynamic primary connection setup remain in route middleware.
  */
 final class ConfigureSessionContext
 {
@@ -32,22 +30,35 @@ final class ConfigureSessionContext
 
     public const CONTEXT_TENANT = 'tenant';
 
+    public const TENANT_ID_ATTRIBUTE = 'tenancy.session_tenant_id';
+
     /**
      * The session context for the given host.
      */
     public static function contextFor(?string $host): string
     {
-        return is_central_host($host) ? self::CONTEXT_CENTRAL : self::CONTEXT_TENANT;
+        return is_central_host($host) || is_platform_host($host) ? self::CONTEXT_CENTRAL : self::CONTEXT_TENANT;
     }
 
     public function handle(Request $request, Closure $next): Response
     {
         $context = self::contextFor($request->getHost());
 
+        // Session reads happen before tenant route middleware. Resolve ownership
+        // from the host now and keep it on the request through session saving.
+        $request->attributes->set(self::TENANT_ID_ATTRIBUTE, $context === self::CONTEXT_TENANT
+            ? TenantDomain::query()->where('domain', normalize_host($request->getHost()))->value('tenant_id')
+            : null);
+
         config([
             'session.table' => config('session.tables.'.$context),
             'session.connection' => config('session.connections.'.$context),
         ]);
+
+        if (config('session.driver') === 'database') {
+            app('session')->forgetDrivers();
+            app()->forgetInstance('session.store');
+        }
 
         return $next($request);
     }

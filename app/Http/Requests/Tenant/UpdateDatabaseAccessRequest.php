@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Requests\Tenant;
+
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+final class UpdateDatabaseAccessRequest extends FormRequest
+{
+    protected function prepareForValidation(): void
+    {
+        // An unchecked set of checkboxes means revoke all grants.
+        if (! $this->exists('users')) {
+            $this->merge(['users' => []]);
+        }
+    }
+
+    public function authorize(): bool
+    {
+        return tenant_can('manage-databases');
+    }
+
+    public function rules(): array
+    {
+        return [
+            'users' => ['present', 'array'],
+            'users.*' => ['required', 'string', 'distinct', Rule::exists('primary.users', 'id')],
+        ];
+    }
+}

@@ -44,38 +44,36 @@
         <input type="hidden" name="version" value="{{ $plan->version }}">
     @endif
 
-    <x-ui.card title="Identity" subtitle="How this template is named and referred to.">
+    <x-ui.card :title="__('Identity')" :subtitle="__('How this template is named and referred to.')">
         <div class="grid gap-4 sm:grid-cols-2">
-            <x-ui.input name="name" label="Name" :value="old('name', $plan?->name)"
+            <x-ui.input name="name" :label="__('Name')" :value="old('name', $plan?->name)"
                         hint="A display label — two templates may share one." required />
 
             @if ($isEdit)
                 <div class="w-full">
-                    <span class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Slug</span>
+                    <span class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">{{ __('Slug') }}</span>
                     <p class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm dark:border-slate-700 dark:bg-slate-800">
                         {{ $plan->slug }}
                     </p>
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                        The stable handle. It never changes, so links and scripts keep working.
-                    </p>
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ __('The stable handle. It never changes, so links and scripts keep working.') }}</p>
                 </div>
             @else
-                <x-ui.input name="slug" label="Slug" :value="old('slug')"
+                <x-ui.input name="slug" :label="__('Slug')" :value="old('slug')"
                             hint="Lowercase and dash separated, e.g. enterprise-eu." required />
             @endif
         </div>
 
-        <x-ui.textarea name="description" label="Description" rows="3"
+        <x-ui.textarea name="description" :label="__('Description')" rows="3"
                        :value="old('description', $plan?->description)" />
 
-        <x-ui.select name="parent_id" label="Parent template"
-                     placeholder="No parent — this template declares everything itself"
+        <x-ui.select name="parent_id" :label="__('Parent template')"
+                     :placeholder="__('No parent — this template declares everything itself')"
                      :options="$parentOptions" :selected="old('parent_id', $plan?->parent_id)"
                      hint="A regional or tiered variant restates only what it changes." />
     </x-ui.card>
 
-    <x-ui.card title="Limits"
-               subtitle="Leave a limit blank to inherit it. A blank is not zero — it is silence.">
+    <x-ui.card :title="__('Limits')"
+               :subtitle="__('Leave a limit blank to inherit it. A blank is not zero — it is silence.')">
         <div class="grid gap-4 sm:grid-cols-2">
             @foreach ($limitKeys as $limit)
                 <x-ui.input
@@ -91,16 +89,12 @@
         </div>
     </x-ui.card>
 
-    <x-ui.card title="Features"
-               subtitle="What this template grants. Inherit keeps whatever the parent decided.">
+    <x-ui.card :title="__('Features')"
+               :subtitle="__('What this template grants. Inherit keeps whatever the parent decided.')">
         @if ($featureKeys === [])
-            <x-ui.alert type="info">
-                No features are defined yet, so there is nothing to grant.
-            </x-ui.alert>
+            <x-ui.alert type="info">{{ __('No features are defined yet, so there is nothing to grant.') }}</x-ui.alert>
 
-            <x-ui.button :href="route('central.features.create')" variant="secondary" size="sm" class="mt-3">
-                Add one to the catalogue
-            </x-ui.button>
+            <x-ui.button :href="route('central.features.create')" variant="secondary" size="sm" class="mt-3">{{ __('Add one to the catalogue') }}</x-ui.button>
         @else
             <div class="grid gap-4 sm:grid-cols-2">
                 @foreach ($featureKeys as $key)
@@ -122,12 +116,12 @@
         @endif
     </x-ui.card>
 
-    <x-ui.card title="Availability">
+    <x-ui.card :title="__('Availability')">
         <div class="flex flex-wrap gap-6">
-            <x-ui.checkbox name="is_active" value="1" label="Selectable for new tenants"
+            <x-ui.checkbox name="is_active" value="1" :label="__('Selectable for new tenants')"
                            :checked="old('is_active', $isEdit ? $plan->is_active : true)" />
 
-            <x-ui.checkbox name="is_system_default" value="1" label="System default"
+            <x-ui.checkbox name="is_system_default" value="1" :label="__('System default')"
                            :checked="old('is_system_default', $isEdit ? $plan->is_system_default : false)" />
 
             <p class="self-center text-xs text-slate-500 dark:text-slate-400">
@@ -141,6 +135,6 @@
         <x-ui.button type="submit" icon="check-lg">
             {{ $isEdit ? 'Save changes' : 'Create plan' }}
         </x-ui.button>
-        <x-ui.button :href="route('central.plans.index')" variant="secondary">Cancel</x-ui.button>
+        <x-ui.button :href="route('central.plans.index')" variant="secondary">{{ __('Cancel') }}</x-ui.button>
     </div>
 </form>

@@ -14,6 +14,7 @@ use App\Services\Tenancy\TenantContext;
 use App\Services\Tenancy\TenantSessionHandler;
 use App\Services\Tenancy\TenantSessionManager;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 
 it('uses the central session table on the central host', function () {
@@ -210,4 +211,50 @@ it('never revokes central operator sessions when revoking a tenant', function ()
 
     expect(DB::connection('central')->table('central_sessions')
         ->where('id', 'central-session-1')->exists())->toBeTrue();
+});
+
+it('cannot read overwrite or destroy another tenants session', function () {
+    $acme = Tenant::factory()->create();
+    $globex = Tenant::factory()->create();
+    app(TenantContext::class)->setTenant($acme);
+    tenant_session_handler()->write('shared-id', 'acme-secret');
+
+    app(TenantContext::class)->setTenant($globex);
+    $handler = tenant_session_handler();
+    expect($handler->read('shared-id'))->toBe('');
+    $handler->write('shared-id', 'globex-payload');
+    $handler->destroy('shared-id');
+
+    app(TenantContext::class)->setTenant($acme);
+    expect(tenant_session_handler()->read('shared-id'))->toBe('acme-secret');
+});
+
+it('does not trust unattributed sessions or stale tenant context over the request host', function () {
+    tenant_session_handler()->write('legacy-session', 'legacy-secret');
+    $tenant = Tenant::factory()->create();
+    app(TenantContext::class)->setTenant($tenant);
+
+    expect(tenant_session_handler()->read('legacy-session'))->toBe('');
+    tenant_session_handler()->write('owned-session', 'owned-secret');
+
+    app('request')->attributes->set(ConfigureSessionContext::TENANT_ID_ATTRIBUTE, null);
+    expect(tenant_session_handler()->read('owned-session'))->toBe('');
+});
+
+it('persists tenant ownership after request context teardown using the registered driver', function () {
+    $tenant = create_tenant_with_domain('acme.localhost');
+    config(['session.driver' => 'database']);
+    Route::middleware(['web', 'tenant-host', 'tenant-identify'])->get('/_session-write', function () {
+        session()->put('probe', 'value');
+
+        return response('ok');
+    });
+
+    $this->get('http://acme.localhost/_session-write')->assertOk();
+
+    expect(app('session')->driver()->getHandler())->toBeInstanceOf(TenantSessionHandler::class)
+        ->and(DB::connection('central')->table('tenant_sessions')->where('tenant_id', $tenant->id)->count())->toBe(1);
+
+    $this->get('http://'.central_host().'/login')->assertOk();
+    expect(DB::connection('central')->table('central_sessions')->count())->toBe(1);
 });

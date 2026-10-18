@@ -1,7 +1,7 @@
 {{--
     Inline message.
 
-      <x-ui.alert type="success">Saved.</x-ui.alert>
+      <x-ui.alert type="success">{{ __('Saved.') }}</x-ui.alert>
       <x-ui.alert type="danger" dismissible>…</x-ui.alert>
 
     `dismissible` renders an Alpine-controlled close button; the panel itself is

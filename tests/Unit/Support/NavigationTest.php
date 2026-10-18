@@ -11,6 +11,16 @@ use Illuminate\Support\Facades\Route;
 
 uses(Tests\TestCase::class);
 
+it('filters standalone items using their route permissions', function () {
+    $user = navUser('plain');
+    $items = Navigation::visible([
+        ['label' => 'Dashboard', 'route' => 'nav.dashboard', 'url' => '/dashboard'],
+        ['label' => 'Materials', 'route' => 'nav.materials.index', 'url' => '/materials'],
+    ], $user);
+
+    expect(array_column($items, 'label'))->toBe(['Dashboard']);
+});
+
 beforeEach(function () {
     $this->seed(RbacSeeder::class);
 

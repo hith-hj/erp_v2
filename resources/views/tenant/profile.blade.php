@@ -1,8 +1,8 @@
 @extends('layouts.tenant')
 
-@section('heading', 'Profile')
+@section('heading', __('Profile'))
 
-@section('subtitle', 'Your account in this workspace.')
+@section('subtitle', __('Your account in this workspace.'))
 
 @section('content')
     @php
@@ -33,25 +33,25 @@
     @endphp
 
     <div class="max-w-lg space-y-4">
-        <x-ui.card title="Account" subtitle="Your identity in this workspace.">
+        <x-ui.card :title="__('Account')" :subtitle="__('Your identity in this workspace.')">
             <dl class="space-y-2 text-sm">
                 <div class="flex justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
-                    <dt class="text-slate-500 dark:text-slate-400">Name</dt>
+                    <dt class="text-slate-500 dark:text-slate-400">{{ __('Name') }}</dt>
                     <dd class="font-medium">{{ $user?->name }}</dd>
                 </div>
 
                 <div class="flex justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
-                    <dt class="text-slate-500 dark:text-slate-400">Email</dt>
+                    <dt class="text-slate-500 dark:text-slate-400">{{ __('Email') }}</dt>
                     <dd class="font-medium">{{ $user?->email }}</dd>
                 </div>
 
                 <div class="flex justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
-                    <dt class="text-slate-500 dark:text-slate-400">Tenant</dt>
+                    <dt class="text-slate-500 dark:text-slate-400">{{ __('Tenant') }}</dt>
                     <dd class="font-medium">{{ $tenant?->name }}</dd>
                 </div>
 
                 <div class="flex justify-between">
-                    <dt class="text-slate-500 dark:text-slate-400">Roles</dt>
+                    <dt class="text-slate-500 dark:text-slate-400">{{ __('Roles') }}</dt>
                     <dd class="font-medium">{{ $roles->implode(', ') ?: 'none' }}</dd>
                 </div>
             </dl>
@@ -64,15 +64,13 @@
             that wording would confirm the subscription exists.
         --}}
         @if ($isAdmin)
-            <x-ui.card title="Subscription" subtitle="The plan this workspace is currently on.">
+            <x-ui.card :title="__('Subscription')" :subtitle="__('The plan this workspace is currently on.')">
                 @if ($subscription === null || $plan === null)
-                    <x-ui.alert type="warning">
-                        No plan is assigned to this workspace yet, so nothing can be provisioned.
-                    </x-ui.alert>
+                    <x-ui.alert type="warning">{{ __('No plan is assigned to this workspace yet, so nothing can be provisioned.') }}</x-ui.alert>
                 @else
                     <dl class="space-y-2 text-sm">
                         <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 dark:border-slate-800">
-                            <dt class="text-slate-500 dark:text-slate-400">Plan</dt>
+                            <dt class="text-slate-500 dark:text-slate-400">{{ __('Plan') }}</dt>
                             <dd class="text-end font-medium">
                                 {{ $plan->name }}
                                 <span class="ml-2 font-mono text-xs text-slate-500 dark:text-slate-400">{{ $plan->slug }}</span>
@@ -80,12 +78,12 @@
                         </div>
 
                         <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 dark:border-slate-800">
-                            <dt class="text-slate-500 dark:text-slate-400">Status</dt>
+                            <dt class="text-slate-500 dark:text-slate-400">{{ __('Status') }}</dt>
                             <dd><x-ui.badge :tone="$statusTone">{{ $subscription->status->value }}</x-ui.badge></dd>
                         </div>
 
                         <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 dark:border-slate-800">
-                            <dt class="text-slate-500 dark:text-slate-400">Term</dt>
+                            <dt class="text-slate-500 dark:text-slate-400">{{ __('Term') }}</dt>
                             <dd class="text-end font-medium">
                                 {{ $subscription->starts_at?->toFormattedDateString() ?? '—' }}
                                 <span class="mx-1 text-slate-400">→</span>
@@ -95,18 +93,18 @@
 
                         @if ($subscription->grace_ends_at !== null)
                             <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 dark:border-slate-800">
-                                <dt class="text-slate-500 dark:text-slate-400">Grace until</dt>
+                                <dt class="text-slate-500 dark:text-slate-400">{{ __('Grace until') }}</dt>
                                 <dd class="font-medium">{{ $subscription->grace_ends_at->toFormattedDateString() }}</dd>
                             </div>
                         @endif
 
                         <div class="flex justify-between">
-                            <dt class="text-slate-500 dark:text-slate-400">Writes</dt>
+                            <dt class="text-slate-500 dark:text-slate-400">{{ __('Writes') }}</dt>
                             <dd class="font-medium">
                                 @if ($subscription->allowsWrite())
-                                    <x-ui.badge tone="success">allowed</x-ui.badge>
+                                    <x-ui.badge tone="success">{{ __('allowed') }}</x-ui.badge>
                                 @else
-                                    <x-ui.badge tone="danger">read-only</x-ui.badge>
+                                    <x-ui.badge tone="danger">{{ __('read-only') }}</x-ui.badge>
                                 @endif
                             </dd>
                         </div>
@@ -114,9 +112,7 @@
 
                     @if (array_filter($limitRows, static fn ($value): bool => $value !== null) !== [])
                         <div class="mt-4 space-y-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-                            <p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                                Included limits
-                            </p>
+                            <p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ __('Included limits') }}</p>
 
                             <dl class="space-y-1.5 text-sm">
                                 @foreach ($limitRows as $label => $limit)

@@ -53,6 +53,49 @@ if (! function_exists('is_central_host')) {
     }
 }
 
+if (! function_exists('is_platform_host')) {
+    function is_platform_host(?string $host): bool
+    {
+        return normalize_host($host) === normalize_host((string) config('tenancy.platform_host', 'platform.localhost'));
+    }
+}
+
+if (! function_exists('primary_foreground')) {
+    function primary_foreground(string $rgb): string
+    {
+        $channels = array_map(static function ($channel): float {
+            $value = (int) $channel / 255;
+
+            return $value <= 0.04045 ? $value / 12.92 : (($value + 0.055) / 1.055) ** 2.4;
+        }, explode(' ', $rgb));
+        $luminance = 0.2126 * $channels[0] + 0.7152 * $channels[1] + 0.0722 * $channels[2];
+
+        return $luminance > 0.179 ? '#000000' : '#ffffff';
+    }
+}
+
+if (! function_exists('primary_text_color')) {
+    function primary_text_color(string $rgb, bool $dark = false): string
+    {
+        $channels = array_map('intval', explode(' ', $rgb));
+        for ($step = 0; $step <= 20; $step++) {
+            $amount = $step / 20;
+            $mixed = array_map(static fn ($channel) => (int) round($channel * (1 - $amount) + ($dark ? 255 : 0) * $amount), $channels);
+            $linear = array_map(static function ($channel): float {
+                $value = $channel / 255;
+
+                return $value <= 0.04045 ? $value / 12.92 : (($value + 0.055) / 1.055) ** 2.4;
+            }, $mixed);
+            $luminance = 0.2126 * $linear[0] + 0.7152 * $linear[1] + 0.0722 * $linear[2];
+            if ($dark ? $luminance >= 0.35 : $luminance <= 0.13) {
+                return 'rgb('.implode(' ', $mixed).')';
+            }
+        }
+
+        return $dark ? '#ffffff' : '#000000';
+    }
+}
+
 if (! function_exists('tenants_storage_path')) {
     /**
      * Absolute path inside the per-tenant storage root.
@@ -129,8 +172,8 @@ if (! function_exists('tenant_can')) {
      *
      * Blade's `@can` resolves the *default* guard, which is `central`, so it
      * always reports false on tenant screens. This reads the tenant guard
-     * explicitly and delegates to the same `hasPermission()` the route's `can:`
-     * middleware uses, so a button and the route behind it can never disagree.
+     * explicitly and delegates to the same Gate policies as the route's `can:`
+     * middleware, so a button and the route behind it agree.
      *
      * The same expansion applies as for the Gate: a write verb satisfies its
      * resource's read verb, and a wildcard covers the whole resource.
@@ -139,6 +182,6 @@ if (! function_exists('tenant_can')) {
     {
         $user = auth('tenant')->user();
 
-        return $user instanceof App\Models\Primary\User && $user->hasPermission($ability);
+        return $user instanceof App\Models\Primary\User && Illuminate\Support\Facades\Gate::forUser($user)->allows($ability);
     }
 }

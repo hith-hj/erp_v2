@@ -36,7 +36,7 @@ it('renders the stored primary colour as the layout css variable', function () {
     $this->actingAs($this->user, 'tenant')
         ->get($this->baseUrl.'/dashboard')
         ->assertOk()
-        ->assertSee('--color-primary: 18 52 86', false);
+        ->assertSee('--primary-rgb: 18 52 86', false);
 });
 
 it('falls back to the default primary colour when none is stored', function () {
@@ -44,7 +44,7 @@ it('falls back to the default primary colour when none is stored', function () {
     $this->actingAs($this->user, 'tenant')
         ->get($this->baseUrl.'/dashboard')
         ->assertOk()
-        ->assertSee('--color-primary: 67 56 202', false);
+        ->assertSee('--primary-rgb: 67 56 202', false);
 });
 
 it('rejects an invalid primary colour', function () {

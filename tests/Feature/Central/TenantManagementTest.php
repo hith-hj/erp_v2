@@ -56,10 +56,10 @@ it('guards central screens behind central authentication', function () {
     $this->get($this->baseUrl.'/tenants')->assertRedirect();
 });
 
-it('redirects the central root into the dashboard', function () {
+it('serves the central landing page at the root', function () {
     $this->actingAs($this->admin, 'central')
         ->get($this->baseUrl.'/')
-        ->assertRedirect($this->baseUrl.'/dashboard');
+        ->assertOk()->assertSee('A clear view across your organizations.');
 });
 
 it('lists tenants on the central index', function () {

@@ -13,6 +13,7 @@ use App\Services\Auth\PlanLimitHttpGuard;
 use App\Services\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -87,10 +88,7 @@ final class RequireOperationalDatabase
                 abort(403, 'The selected operational database is not available for this tenant.');
             }
 
-            // Nothing selected yet: requests that do not touch operational
-            // data are still served. ConnectOperationalDatabase performs
-            // the default-operational database initialisation.
-            return $next($request);
+            abort(409, 'No operational database is selected and no active default is configured.');
         }
 
         if (! $this->userCanAccess($request, $operationalDatabase)) {
@@ -142,6 +140,6 @@ final class RequireOperationalDatabase
     {
         $user = $request->user('tenant');
 
-        return $user instanceof User && $user->canAccessDatabase($operationalDatabase);
+        return $user instanceof User && Gate::forUser($user)->allows('select', $operationalDatabase);
     }
 }

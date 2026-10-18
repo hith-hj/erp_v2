@@ -171,7 +171,7 @@ it('fails closed when the tenant has no subscription', function () {
         ->assertStatus(500);
 });
 
-it('serves requests without a operational database when the tenant has none', function () {
+it('rejects operational requests when the tenant has no database', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($acme);
 
@@ -179,9 +179,7 @@ it('serves requests without a operational database when the tenant has none', fu
 
     $this->actingAs($user, 'tenant')
         ->get('http://acme.localhost'.$this->probeUri)
-        ->assertOk()
-        ->assertJsonPath('validated_operational_database', null)
-        ->assertJsonPath('session_operational_database', null);
+        ->assertStatus(409);
 });
 
 it('forgets a stale operational database identifier instead of trusting it', function () {

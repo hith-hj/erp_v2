@@ -2,7 +2,7 @@
     Labelled text input with hint + validation message.
 
       <x-ui.input name="email" type="email" :label="__('app.auth.email')" />
-      <x-ui.input name="search" icon="search" placeholder="Search" />
+      <x-ui.input name="search" icon="search" :placeholder="__('Search')" />
 
     `icon` is optional: it renders a leading Bootstrap glyph inside the field and
     pads the text with *logical* properties (`ps-9`), so the glyph stays on the

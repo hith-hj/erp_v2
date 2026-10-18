@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'platform_host' => env('PLATFORM_HOST', 'platform.localhost'),
 
     /*
     |--------------------------------------------------------------------------

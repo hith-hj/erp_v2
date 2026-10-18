@@ -4,7 +4,7 @@
       <x-ui.table>
           <x-slot:head>
               <tr>
-                  <x-ui.table.heading>Name</x-ui.table.heading>
+                  <x-ui.table.heading>{{ __('Name') }}</x-ui.table.heading>
               </tr>
           </x-slot:head>
 

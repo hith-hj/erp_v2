@@ -55,7 +55,7 @@ final class RbacSeeder extends Seeder
 
     /**
      * Permission grants per role. `admin` receives every permission; `manager`
-     * may administer operational database access and the full material
+     * may administer the full material
      * catalogue; `user` has no grants and only acts through explicit
      * `user_database_access` rows.
      *
@@ -72,7 +72,6 @@ final class RbacSeeder extends Seeder
             'materials.*',
         ],
         'manager' => [
-            'databases.*',
             'materials.*',
         ],
         'user' => [],

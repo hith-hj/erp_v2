@@ -5,14 +5,12 @@
 @section('subtitle', "Registry rows for this tenant's primary and operational databases.")
 
 @section('crumbs')
-    <li><a href="{{ route('central.tenants.index') }}">Tenants</a></li>
+    <li><a href="{{ route('central.tenants.index') }}">{{ __('Tenants') }}</a></li>
     <li><a href="{{ route('central.tenants.show', $tenant) }}">{{ $tenant->name }} Databases</a></li>
 @endsection
 
 @section('actions')
-    <x-ui.button :href="route('central.tenants.show', $tenant)" variant="secondary" icon="arrow-left">
-        Back
-    </x-ui.button>
+    <x-ui.button :href="route('central.tenants.show', $tenant)" variant="secondary" icon="arrow-left">{{ __('Back') }}</x-ui.button>
 @endsection
 
 @section('content')
@@ -21,11 +19,11 @@
             <x-ui.table>
                 <x-slot:head>
                     <tr>
-                        <x-ui.table.heading>Name</x-ui.table.heading>
-                        <x-ui.table.heading>Type</x-ui.table.heading>
-                        <x-ui.table.heading>Driver</x-ui.table.heading>
-                        <x-ui.table.heading>Status</x-ui.table.heading>
-                        <x-ui.table.heading>Size</x-ui.table.heading>
+                        <x-ui.table.heading>{{ __('Name') }}</x-ui.table.heading>
+                        <x-ui.table.heading>{{ __('Type') }}</x-ui.table.heading>
+                        <x-ui.table.heading>{{ __('Driver') }}</x-ui.table.heading>
+                        <x-ui.table.heading>{{ __('Status') }}</x-ui.table.heading>
+                        <x-ui.table.heading>{{ __('Size') }}</x-ui.table.heading>
                     </tr>
                 </x-slot:head>
 
@@ -35,7 +33,7 @@
                             {{ $database->name }}
 
                             @if ($database->is_default)
-                                <x-ui.badge tone="info" class="ms-1">default</x-ui.badge>
+                                <x-ui.badge tone="info" class="ms-1">{{ __('default') }}</x-ui.badge>
                             @endif
                         </x-ui.table.cell>
 
@@ -55,25 +53,25 @@
                 @empty
                     <x-ui.table.row>
                         <x-ui.table.cell colspan="5">
-                            <x-ui.empty-state icon="hdd-stack" title="No databases." compact />
+                            <x-ui.empty-state icon="hdd-stack" :title="__('No databases.')" compact />
                         </x-ui.table.cell>
                     </x-ui.table.row>
                 @endforelse
             </x-ui.table>
         </div>
 
-        <x-ui.card title="Add operational database">
+        <x-ui.card :title="__('Add operational database')">
             <form method="POST" action="{{ route('central.tenants.databases.store', $tenant) }}" class="space-y-3">
                 @csrf
 
-                <x-ui.input name="name" label="Name" icon="hdd" :value="old('name')" placeholder="germany" />
+                <x-ui.input name="name" :label="__('Name')" icon="hdd" :value="old('name')" :placeholder="__('germany')" />
 
-                <x-ui.select name="driver" label="Driver" :selected="old('driver', 'sqlite')"
+                <x-ui.select name="driver" :label="__('Driver')" :selected="old('driver', 'sqlite')"
                              :options="['sqlite' => 'sqlite', 'mysql' => 'mysql']" />
 
-                <x-ui.checkbox name="is_default" value="1" label="Make default" />
+                <x-ui.checkbox name="is_default" value="1" :label="__('Make default')" />
 
-                <x-ui.button type="submit" variant="secondary" class="w-full">Provision database</x-ui.button>
+                <x-ui.button type="submit" variant="secondary" class="w-full">{{ __('Provision database') }}</x-ui.button>
             </form>
         </x-ui.card>
     </div>

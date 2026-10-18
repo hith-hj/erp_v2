@@ -1,11 +1,11 @@
 @extends('layouts.central')
 
-@section('title', 'Central dashboard')
+@section('title', __('Central dashboard'))
 
-@section('heading', 'Platform overview')
+@section('heading', __('Platform overview'))
 
 @section('actions')
-    <x-ui.button :href="route('central.tenants.index')">Manage tenants</x-ui.button>
+    <x-ui.button :href="route('central.tenants.index')">{{ __('Manage tenants') }}</x-ui.button>
 @endsection
 
 @section('content')

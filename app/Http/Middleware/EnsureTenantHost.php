@@ -18,7 +18,7 @@ final class EnsureTenantHost
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (is_central_host($request->getHost())) {
+        if (is_central_host($request->getHost()) || is_platform_host($request->getHost())) {
             abort(404);
         }
 

@@ -1,10 +1,8 @@
 {{--
     One line inside `x-ui.dropdown`.
 
-      <x-ui.dropdown.item :href="route('tenant.profile')" icon="person">Profile</x-ui.dropdown.item>
-      <x-ui.dropdown.item :action="route('tenant.logout')" method="POST" icon="box-arrow-right" danger>
-          Sign out
-      </x-ui.dropdown.item>
+      <x-ui.dropdown.item :href="route('tenant.profile')" icon="person">{{ __('Profile') }}</x-ui.dropdown.item>
+      <x-ui.dropdown.item :action="route('tenant.logout')" method="POST" icon="box-arrow-right" danger>{{ __('Sign out') }}</x-ui.dropdown.item>
 
     `action` + `method` render a small form (with `@csrf`) so a sign-out stays a
     proper POST/DELETE instead of a GET link.

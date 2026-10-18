@@ -30,11 +30,7 @@ final class ConnectOperationalDatabase
         $operationalDatabase = $request->attributes->get(RequireOperationalDatabase::OPERATIONAL_DATABASE_ATTRIBUTE);
 
         if (! $operationalDatabase instanceof TenantDatabase) {
-            // The tenant has no operational database available. Requests
-            // that only touch primary/central data (dashboard, database list,
-            // profile) still work; the `operational` connection keeps its
-            // placeholder configuration.
-            return $next($request);
+            abort(409, 'No validated operational database is available for this request.');
         }
 
         try {

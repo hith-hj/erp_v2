@@ -16,7 +16,10 @@ use App\Http\Middleware\InitializeTenantScopedQueue;
 use App\Http\Middleware\InitializeTenantScopedStorage;
 use App\Http\Middleware\RequireOperationalDatabase;
 use App\Models\Central\TenantDatabase;
+use App\Models\Operational\Material;
 use App\Models\Primary\User as PrimaryUser;
+use App\Policies\MaterialPolicy;
+use App\Policies\TenantDatabasePolicy;
 use App\Services\Database\TenantConnectionFactory;
 use App\Services\Database\TenantConnectionManager;
 use App\Services\Plans\FeatureChecker;
@@ -151,17 +154,15 @@ final class TenancyServiceProvider extends ServiceProvider
     /**
      * Swap the session handler for one that records the owning tenant.
      *
-     * `db.session` is the container binding the database session driver
-     * resolves; extending it keeps the driver, connection and table resolution
-     * entirely in Laravel's hands and only changes what gets written.
-     * Registered unconditionally: the binding is only ever *resolved* when the
+     * Register a custom database driver so Laravel actually uses our handler.
+     * Registered unconditionally: the handler is only ever resolved when the
      * database session driver is selected, so a deployment using `array` or
      * `redis` never instantiates this — and a test that switches the driver at
      * runtime still gets tenant attribution.
      */
     private function registerTenantAwareSessions(): void
     {
-        $this->app->extend('db.session', function ($handler, $app) {
+        $this->app['session']->extend('database', function ($app) {
             return new TenantSessionHandler(
                 $app['db']->connection((string) config('session.connection')),
                 (string) config('session.table'),
@@ -176,43 +177,41 @@ final class TenancyServiceProvider extends ServiceProvider
      *
      * `select-database` is intentionally *not* bypassed for admins: operational
      * database access always requires an explicit `user_database_access`
-     * grant (Spec §16, §27). The `manage-*` abilities are administrative and are
-     * granted either by permission (`databases.*`, `users.*`) or by the `admin`
-     * role.
+     * grant (Spec §16, §27). Database management is restricted to tenant admins.
      */
     private function registerAuthorization(): void
     {
+        Gate::policy(Material::class, MaterialPolicy::class);
+        Gate::policy(TenantDatabase::class, TenantDatabasePolicy::class);
+
         Gate::define(
             'select-database',
-            fn (PrimaryUser $user, TenantDatabase $database): bool => $user->canAccessDatabase($database)
+            fn ($user, TenantDatabase $database): bool => Gate::forUser($user)->allows('select', $database)
         );
 
         Gate::define(
             'manage-databases',
-            fn (PrimaryUser $user): bool => $user->hasPermission('databases.*')
+            fn ($user): bool => Gate::forUser($user)->allows('manage', TenantDatabase::class)
         );
 
         Gate::define(
             'manage-users',
-            fn (PrimaryUser $user): bool => $user->hasPermission('users.*')
+            fn (PrimaryUser $user): bool => $user->hasRole('admin') || $user->hasPermission('users.*')
         );
 
-        // Any `can:<ability>` a route declares resolves against the tenant's
-        // RBAC, so a route (and the side-nav entry derived from it) follows the
-        // permissions stored in the database. An ability the user's roles grant
-        // is allowed outright; `null` leaves everything else to the definitions
-        // and the admin bypass below.
-        Gate::before(function (mixed $user, string $ability): ?bool {
-            return $user instanceof PrimaryUser && $user->hasPermission($ability)
-                ? true
-                : null;
-        });
+        // Keep route and view ability names stable while policies own decisions.
+        foreach (['view' => 'viewAny', 'create' => 'create', 'update' => 'update', 'delete' => 'delete'] as $verb => $method) {
+            Gate::define('materials.'.$verb, fn ($user): bool => Gate::forUser($user)->allows($method, Material::class));
+        }
 
+        // Legacy permissions must never short-circuit a resource policy.
         Gate::before(function (mixed $user, string $ability): ?bool {
-            if ($user instanceof PrimaryUser
-                && str_starts_with($ability, 'manage-')
-                && $user->hasRole('admin')) {
-                return true;
+            if (str_starts_with($ability, 'databases.')) {
+                return $user instanceof PrimaryUser && $user->hasRole('admin');
+            }
+
+            if (str_starts_with($ability, 'users.')) {
+                return $user instanceof PrimaryUser && $user->hasPermission($ability);
             }
 
             return null;

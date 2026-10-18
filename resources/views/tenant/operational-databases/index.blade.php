@@ -1,19 +1,22 @@
 @extends('layouts.tenant')
 
-@section('heading', 'Operational databases')
+@section('heading', __('Operational databases'))
 
-@section('subtitle', 'Only databases you have been granted access to are listed. Selecting one changes which operational database this session reads and writes.')
+@section('subtitle', __('Only databases you have been granted access to are listed. Selecting one changes which operational database this session reads and writes.'))
 
 @section('content')
     <div class="space-y-3">
+        @if (tenant_can('manage-databases'))
+            <x-ui.button :href="route('tenant.database-management.index')" variant="secondary">{{ __('Manage databases') }}</x-ui.button>
+        @endif
         <x-ui.table>
             <x-slot:head>
                 <tr>
-                    <x-ui.table.heading>Name</x-ui.table.heading>
-                    <x-ui.table.heading>Driver</x-ui.table.heading>
-                    <x-ui.table.heading>Size</x-ui.table.heading>
-                    <x-ui.table.heading>Status</x-ui.table.heading>
-                    <x-ui.table.heading><span class="sr-only">Actions</span></x-ui.table.heading>
+                    <x-ui.table.heading>{{ __('Name') }}</x-ui.table.heading>
+                    <x-ui.table.heading>{{ __('Driver') }}</x-ui.table.heading>
+                    <x-ui.table.heading>{{ __('Size') }}</x-ui.table.heading>
+                    <x-ui.table.heading>{{ __('Status') }}</x-ui.table.heading>
+                    <x-ui.table.heading><span class="sr-only">{{ __('Actions') }}</span></x-ui.table.heading>
                 </tr>
             </x-slot:head>
 
@@ -23,11 +26,11 @@
                         {{ $operationalDatabase->name }}
 
                         @if ($operationalDatabase->is_default)
-                            <x-ui.badge tone="info" class="ms-1">default</x-ui.badge>
+                            <x-ui.badge tone="info" class="ms-1">{{ __('default') }}</x-ui.badge>
                         @endif
 
                         @if ($operationalDatabase->id === $selectedId)
-                            <x-ui.badge tone="success" class="ms-1">selected</x-ui.badge>
+                            <x-ui.badge tone="success" class="ms-1">{{ __('selected') }}</x-ui.badge>
                         @endif
                     </x-ui.table.cell>
 
@@ -47,7 +50,7 @@
                         <form method="POST" action="{{ route('tenant.operational-databases.select') }}">
                             @csrf
                             <input type="hidden" name="database" value="{{ $operationalDatabase->id }}">
-                            <x-ui.button type="submit" size="sm">Select</x-ui.button>
+                            <x-ui.button type="submit" size="sm">{{ __('Select') }}</x-ui.button>
                         </form>
                     </x-ui.table.cell>
                 </x-ui.table.row>
@@ -56,7 +59,7 @@
                     <x-ui.table.cell colspan="5">
                         <x-ui.empty-state
                             icon="hdd-stack"
-                            title="No operational databases have been granted to you yet."
+                            :title="__('No operational databases have been granted to you yet.')"
                             compact
                         />
                     </x-ui.table.cell>

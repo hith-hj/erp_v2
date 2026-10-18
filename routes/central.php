@@ -7,6 +7,7 @@ use App\Http\Controllers\Central\DashboardController;
 use App\Http\Controllers\Central\FeatureController;
 use App\Http\Controllers\Central\PlanController;
 use App\Http\Controllers\Central\SubscriptionController;
+use App\Http\Controllers\Central\TenantAdminController;
 use App\Http\Controllers\Central\TenantController;
 use App\Http\Controllers\Central\TenantDatabaseController;
 use App\Providers\CentralRouteServiceProvider;
@@ -40,7 +41,7 @@ Route::middleware(CentralRouteServiceProvider::MIDDLEWARE)
     ->domain(central_host())
     ->name(CentralRouteServiceProvider::NAME_PREFIX)
     ->group(function (): void {
-        Route::get('/', fn () => redirect()->route('central.dashboard'))->name('home');
+        Route::get('/', [App\Http\Controllers\LandingController::class, 'central'])->name('home');
 
         Route::middleware(['guest:central', 'throttle:10,1'])->group(function (): void {
             Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
@@ -57,6 +58,8 @@ Route::middleware(CentralRouteServiceProvider::MIDDLEWARE)
             });
 
             Route::name('tenants.')->group(function () {
+                Route::get('/tenants/{tenant}/admins', [TenantAdminController::class, 'index'])->name('admins.index');
+                Route::put('/tenants/{tenant}/admins/{admin}', [TenantAdminController::class, 'update'])->name('admins.update');
                 Route::controller(TenantController::class)->group(function () {
                     Route::get('/tenants', 'index')->name('index');
                     Route::post('/tenants', 'store')->name('store');

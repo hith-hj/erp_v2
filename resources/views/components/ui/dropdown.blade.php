@@ -3,10 +3,10 @@
 
       <x-ui.dropdown>
           <x-slot:trigger>
-              <button type="button" class="…">Account</button>
+              <button type="button" class="…">{{ __('Account') }}</button>
           </x-slot:trigger>
 
-          <x-ui.dropdown.item :href="…">Profile</x-ui.dropdown.item>
+          <x-ui.dropdown.item :href="…">{{ __('Profile') }}</x-ui.dropdown.item>
       </x-ui.dropdown>
 
     The trigger slot is wrapped so a single click anywhere inside it opens the

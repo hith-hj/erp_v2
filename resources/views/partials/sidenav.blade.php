@@ -40,7 +40,7 @@
     <div class="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 px-1 dark:border-slate-800">
         <a href="{{ $brand['url'] }}"
            title="{{ $brand['name'] }}"
-           class="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-primary text-white [html[data-sidebar=icons]_&]:mx-auto">
+           class="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-primary text-primary-fg [html[data-sidebar=icons]_&]:mx-auto">
             <i class="bi {{ $brand['icon'] }}" aria-hidden="true"></i>
         </a>
         <a href="{{ $brand['url'] }}" class="truncate text-sm font-semibold [html[data-sidebar=icons]_&]:hidden">
@@ -50,6 +50,12 @@
 
     <nav class="flex-1 overflow-y-auto p-1" aria-label="Primary">
         @foreach ($navGroups as $group)
+            @if (isset($group['url']) || isset($group['route']))
+                <ul class="mb-2 space-y-1">
+                    @include('partials.nav-item', ['item' => $group, 'isActiveNav' => $isActiveNav, 'isDeepChildActive' => fn () => false, 'depth' => 0])
+                </ul>
+                @continue
+            @endif
             @php
                 $isDeepChildActive = function($items) use (&$isDeepChildActive, $isActiveNav) {
                     foreach ($items as $item) {
@@ -64,7 +70,7 @@
             @endphp
 
             <!-- Top-Level Group Wrapper -->
-            <div x-data="{ isGroupOpen: {{ $hasActiveChild ? 'true' : 'false' }} }"
+            <div x-data="{ isGroupOpen: true }"
                  class="mb-4 last:mb-0 [html[data-sidebar=icons]_&]:mb-1.5">
                 {{-- The group label is a small text divider. It is hidden
                      entirely in the rail so only item icons remain, and the
@@ -77,8 +83,8 @@
                         :aria-expanded="isGroupOpen.toString()"
                         title="{{ $group['label'] }}"
                         class="mb-1 flex w-full items-center gap-2 px-2 [html[data-sidebar=icons]_&]:hidden">
-                        <span class="text-sm font-semibold text-slate-400 dark:text-slate-500">
-                            {{ $group['label'] }}
+                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-300">
+                            {{ __($group['label']) }}
                         </span>
                         <span aria-hidden="true" class="h-px flex-1 bg-slate-200 dark:bg-slate-800"></span>
                     </button>
@@ -111,7 +117,7 @@
                 x-bind:title="sidebarStyleTitle"
                 class="flex w-full items-center gap-3  px-3 py-1 text-sm font-medium text-slate-500 transition hover:bg-slate-100 [html[data-sidebar=icons]_&]:justify-center [html[data-sidebar=icons]_&]:px-0 dark:text-slate-400 dark:hover:bg-slate-800">
             <i class="bi bi-layout-sidebar w-5 shrink-0 text-center text-base" aria-hidden="true"></i>
-            <span class="truncate [html[data-sidebar=icons]_&]:hidden" id="sidebar-style-label" x-text="sidebarStyleLabel">Hide</span>
+            <span class="truncate [html[data-sidebar=icons]_&]:hidden" id="sidebar-style-label" x-text="sidebarStyleLabel">{{ __('Hide') }}</span>
         </button>
     </div>
 </aside>

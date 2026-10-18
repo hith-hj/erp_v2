@@ -3,6 +3,7 @@
     "private": true,
     "type": "module",
     "scripts": {
+        "test:ui": "node --test tests/Frontend/*.test.mjs",
         "build": "vite build",
         "dev": "vite"
     },

@@ -7,6 +7,7 @@ namespace App\Models\Operational;
 use App\Events\OperationalRecordChanged;
 use App\Models\Concerns\AuditsActivity;
 use App\Models\Concerns\HasVersion;
+use App\Models\Concerns\RecordsCreator;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -29,13 +30,15 @@ use Illuminate\Support\Facades\Event;
  *    cannot silently overwrite each other.
  *  - **Audit trail** — every change lands in the tenant's append-only
  *    `activity_log` on the primary connection.
+ *  - **Creator attribution** — new records capture the authenticated tenant
+ *    user's identifier unless trusted code supplied an explicit creator.
  *  - **Bound to the `operational` connection** — configured per request by
  *    {@see \App\Services\Database\TenantConnectionManager}. Never rely on the
  *    default connection here.
  *
- * The schema side of this contract is a `deleted_at` and a `version` column on
- * every operational table. A migration that omits them will break the moment
- * the model is saved.
+ * Every operational table must include `deleted_at`, `version`, and a nullable
+ * `created_by_user_id` ULID column. Creator attribution is a logical reference
+ * to primary.users and imposes no record visibility restriction.
  */
 abstract class OperationalModel extends Model
 {
@@ -43,6 +46,7 @@ abstract class OperationalModel extends Model
     use HasFactory;
     use HasUlids;
     use HasVersion;
+    use RecordsCreator;
     use SoftDeletes;
 
     protected $connection = 'operational';

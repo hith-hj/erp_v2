@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Tenant\AuthController;
 use App\Http\Controllers\Tenant\DashboardController;
+use App\Http\Controllers\Tenant\DatabaseManagementController;
 use App\Http\Controllers\Tenant\HandoffController;
 use App\Http\Controllers\Tenant\MaterialController;
 use App\Http\Controllers\Tenant\OperationalDatabaseController;
@@ -39,6 +40,9 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
+Route::middleware(['web', 'clear-tenancy-context', 'tenant-host', 'tenant-identify'])
+    ->get('/', [App\Http\Controllers\LandingController::class, 'tenant'])->name('tenant.home');
+
 Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
     ->name(TenantRouteServiceProvider::NAME_PREFIX)
     ->group(function (): void {
@@ -72,6 +76,15 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                 Route::get('/databases', 'index')->name('index');
                 Route::post('/databases/select', 'select')->name('select');
             });
+
+            Route::middleware('can:manage-databases')
+                ->controller(DatabaseManagementController::class)
+                ->name('database-management.')
+                ->group(function (): void {
+                    Route::get('/databases/manage', 'index')->name('index');
+                    Route::post('/databases', 'store')->name('store');
+                    Route::put('/databases/{database}/access', 'updateAccess')->name('access');
+                });
 
             // Re-scope all three managers once the operational database is resolved, so
             // cache keys, queue payloads and storage roots all include

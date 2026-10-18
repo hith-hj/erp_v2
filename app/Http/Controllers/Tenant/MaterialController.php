@@ -12,7 +12,6 @@ use App\Http\Requests\Tenant\StoreMaterialRequest;
 use App\Http\Requests\Tenant\UpdateMaterialRequest;
 use App\Services\Materials\MaterialReader;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
@@ -20,11 +19,8 @@ use Illuminate\View\View;
  *
  * Every route runs behind `require-operational-database` + `open-operational-database`,
  * so the `operational` connection already points at the database this user
- * selected. That is not enough on its own, though: when a tenant has no
- * operational database at all those middleware pass the request through (they
- * must, so non-operational screens keep working). So every action re-asserts
- * that a database is actually open — fail closed rather than query the `''`
- * placeholder connection.
+ * selected. Every action also re-asserts that a database is open so callers
+ * outside those routes cannot query the placeholder connection.
  *
  * The controller itself holds no query and no validation: the reader owns the
  * reads, the actions own the writes, and the form requests own the rules.
@@ -62,7 +58,6 @@ final class MaterialController extends Controller
     {
         $create->handle(
             $request->materialAttributes(),
-            $request->user('tenant'),
         );
 
         return redirect()

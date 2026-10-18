@@ -15,7 +15,14 @@
     markup.
 --}}
 <script>
-    window.__APP_NAV_SEARCH__ = {!! json_encode($searchItems ?? []) !!};
+    window.__APP_NAV_SEARCH__ = {{ Illuminate\Support\Js::from($searchItems ?? []) }};
+    window.__APP_LABELS__ = {{ Illuminate\Support\Js::from([
+        'light' => __('Switch to light theme'), 'dark' => __('Switch to dark theme'),
+        'ltr' => __('Switch to left-to-right layout'), 'rtl' => __('Switch to right-to-left layout'),
+        'show' => __('Show'), 'hide' => __('Hide'),
+        'expand' => __('Expand Side-nav'), 'minimize' => __('Minimize Side-nav'),
+        'noMatches' => __('No matching pages.'),
+    ]) }};
 </script>
 <script>
     document.addEventListener('alpine:init', () => {
@@ -63,7 +70,7 @@
 
             /* ---------------------------------------------------- theme */
             get themeLabel() {
-                return this.dark ? 'Switch to light theme' : 'Switch to dark theme';
+                return this.dark ? window.__APP_LABELS__.light : window.__APP_LABELS__.dark;
             },
 
             get themeIcon() {
@@ -78,7 +85,7 @@
 
             /* ------------------------------------------------- direction */
             get directionLabel() {
-                return this.rtl ? 'Switch to left-to-right layout' : 'Switch to right-to-left layout';
+                return this.rtl ? window.__APP_LABELS__.ltr : window.__APP_LABELS__.rtl;
             },
 
             toggleDirection() {
@@ -88,11 +95,11 @@
             },
             /* --------------------------------------------- side-nav style */
             get sidebarStyleLabel() {
-                return this.iconsOnly ? 'Show' : 'Hide';
+                return this.iconsOnly ? window.__APP_LABELS__.show : window.__APP_LABELS__.hide;
             },
 
             get sidebarStyleTitle() {
-                return this.iconsOnly ? 'Expand Side-nav' : 'Minimize Side-nav';
+                return this.iconsOnly ? window.__APP_LABELS__.expand : window.__APP_LABELS__.minimize;
             },
 
             toggleSidebarStyle() {

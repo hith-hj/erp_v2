@@ -4,27 +4,24 @@ declare(strict_types=1);
 
 namespace App\Services\Tenancy;
 
+use App\Http\Middleware\ConfigureSessionContext;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Session\DatabaseSessionHandler;
 
 /**
- * Stamps the owning tenant onto every session row it writes.
+ * Records and enforces tenant ownership for database sessions.
  *
  * `tenant_sessions` lives on the central connection alongside every other
  * tenant's sessions, so a row cannot otherwise be traced back to the tenant that
  * owns it. With `tenant_id` present, the central registry can list and revoke a
  * specific tenant's sessions with a single indexed delete.
  *
- * The tenant is read from {@see TenantContext} at write time rather than
- * captured in the constructor, because the session store is resolved once and
- * reused: a captured context would be stale on the next request in a
- * long-lived process (Octane, `queue:work`) and wrong under the in-process
- * test harness.
+ * Ownership is resolved at query and write time rather than captured in the
+ * constructor, so a reused handler cannot retain a previous request's tenant.
  *
- * A session written before the tenant was identified (or on the central host,
- * which uses a different table) records a null tenant rather than failing —
- * this is an attribution aid, not a security boundary.
+ * The host-derived request attribute survives context teardown and is available
+ * before session reading. Unattributed sessions cannot be read or modified.
  */
 final class TenantSessionHandler extends DatabaseSessionHandler
 {
@@ -45,10 +42,41 @@ final class TenantSessionHandler extends DatabaseSessionHandler
     {
         $payload = parent::getDefaultPayload($data);
 
-        $tenant = $this->container->make(TenantContext::class)->tenant();
+        if (! $this->isTenantStore()) {
+            return $payload;
+        }
 
         return array_merge($payload, [
-            'tenant_id' => $tenant?->id,
+            'tenant_id' => $this->tenantId(),
         ]);
+    }
+
+    protected function getQuery()
+    {
+        $query = parent::getQuery();
+
+        if (! $this->isTenantStore()) {
+            return $query;
+        }
+
+        $tenantId = $this->tenantId();
+
+        return $tenantId === null ? $query->whereRaw('1 = 0') : $query->where('tenant_id', $tenantId);
+    }
+
+    private function isTenantStore(): bool
+    {
+        return $this->table === $this->container->make('config')->get('session.tables.tenant');
+    }
+
+    private function tenantId(): ?string
+    {
+        $request = $this->container->make('request');
+
+        if ($request->attributes->has(ConfigureSessionContext::TENANT_ID_ATTRIBUTE)) {
+            return $request->attributes->get(ConfigureSessionContext::TENANT_ID_ATTRIBUTE);
+        }
+
+        return $this->container->make(TenantContext::class)->tenant()?->id;
     }
 }

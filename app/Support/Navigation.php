@@ -71,6 +71,11 @@ final class Navigation
         $visible = [];
 
         foreach ($groups as $group) {
+            if (isset($group['route']) || isset($group['url'])) {
+                array_push($visible, ...self::visibleItems([$group], $user));
+
+                continue;
+            }
             $items = self::visibleItems($group['items'] ?? [], $user);
 
             // Drop emptied groups entirely, otherwise the shell renders a bare
