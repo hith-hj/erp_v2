@@ -12,10 +12,11 @@ use App\Models\Primary\User as PrimaryUser;
 use App\Services\Auth\PlanLimitHttpGuard;
 use App\Services\Database\PlanLimitGuard;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Select which operational database this session works against (Spec §16).
+ * Persist the workspace's active operational database until it is changed.
  *
  * Every check fails closed, and the order matters — the cheap ownership check
  * comes before the expensive plan check, and neither happens before the
@@ -30,8 +31,7 @@ use Illuminate\Support\Facades\Gate;
  * A caller that cannot satisfy all three gets a 404, a 403 or a 500 — never a
  * connection, and never a hint about another tenant's identifiers.
  *
- * Only the *identifier* is remembered afterwards: the session holds a safe ULID
- * and never credentials.
+ * The central registry's default flag is authoritative across all sessions.
  */
 final class SelectOperationalDatabase
 {
@@ -45,21 +45,28 @@ final class SelectOperationalDatabase
      */
     public function handle(Tenant $tenant, PrimaryUser $user, string $databaseId): TenantDatabase
     {
-        $operationalDatabase = RequireOperationalDatabase::resolveFor($tenant, $databaseId);
+        Gate::forUser($user)->authorize('manage-databases');
 
-        if (! $operationalDatabase instanceof TenantDatabase) {
-            // Unknown, foreign, non-operational, inactive — all indistinguishable
-            // to the caller, so nothing about other tenants leaks.
-            abort(404);
-        }
+        return DB::connection('central')->transaction(function () use ($tenant, $user, $databaseId): TenantDatabase {
+            $lockedTenant = Tenant::query()->whereKey($tenant->id)->lockForUpdate()->firstOrFail();
+            $operationalDatabase = RequireOperationalDatabase::resolveFor($lockedTenant, $databaseId);
 
-        $this->assertWithinPlanLimits($tenant);
+            if (! $operationalDatabase instanceof TenantDatabase) {
+                // Unknown, foreign, non-operational, inactive — all indistinguishable
+                // to the caller, so nothing about other tenants leaks.
+                abort(404);
+            }
 
-        if (! Gate::forUser($user)->allows('select', $operationalDatabase)) {
-            abort(403, 'You do not have access to the selected operational database.');
-        }
+            $this->assertWithinPlanLimits($lockedTenant);
 
-        return $operationalDatabase;
+            if (! Gate::forUser($user)->allows('select', $operationalDatabase)) {
+                abort(403, __('You do not have access to the selected operational database.'));
+            }
+
+            $lockedTenant->promoteDefaultOperationalDatabase($operationalDatabase);
+
+            return $operationalDatabase;
+        });
     }
 
     /**

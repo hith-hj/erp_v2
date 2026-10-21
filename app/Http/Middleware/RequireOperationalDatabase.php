@@ -20,22 +20,22 @@ use Symfony\Component\HttpFoundation\Response;
  * Validate the selected operational database before any connection is made
  * (Step 7.5 / Spec §12, §16).
  *
- * The operational database identifier lives in the session as a safe ULID only — never
- * credentials. Every request re-validates, in this order:
+ * The central registry stores the workspace selection. Sessions mirror only
+ * its safe ULID, never credentials. Every request re-validates, in this order:
  *
  *  1. tenant ownership + `type = operational` + `status = active`
  *     (never `TenantDatabase::find($id)` without tenant scoping),
  *  2. re-checked plan limits,
  *  3. the authenticated tenant user's `user_database_access` grant.
  *
- * Any failure is fail-closed. When no operational database has been selected yet the
- * tenant's default operational database is used (provisioning always creates
- * one) and remembered in the session.
+ * Only database managers can change the workspace database. Everyone resolves
+ * the persisted active default, ignoring personal selections. All connections
+ * still require an explicit grant and valid plan limits.
  */
 final class RequireOperationalDatabase
 {
     /**
-     * Session key holding the selected operational database ULID (safe identifier only).
+     * Session key mirroring the workspace database ULID (never authoritative).
      */
     public const SESSION_KEY = 'operational_database_ulid';
 
@@ -76,18 +76,12 @@ final class RequireOperationalDatabase
             abort(503, __('Tenant context has not been resolved.'));
         }
 
-        $selectedUlid = $this->selectedUlid($request);
-
-        $operationalDatabase = $this->resolveFor($tenant, $selectedUlid);
+        // Sessions only mirror the selection. The central registry remains
+        // authoritative, including for managers with an older session.
+        $this->forgetSelection($request);
+        $operationalDatabase = $this->resolveFor($tenant, null);
 
         if ($operationalDatabase === null) {
-            if ($selectedUlid !== null) {
-                // Stale or forged identifier: drop it and refuse the request.
-                $this->forgetSelection($request);
-
-                abort(403, __('The selected operational database is not available for this tenant.'));
-            }
-
             abort(409, __('No operational database is selected and no active default is configured.'));
         }
 
@@ -101,25 +95,9 @@ final class RequireOperationalDatabase
 
         $request->attributes->set(self::OPERATIONAL_DATABASE_ATTRIBUTE, $operationalDatabase);
 
-        if ($selectedUlid === null) {
-            // Remember the auto-selected default so subsequent requests are
-            // stable (Spec §7: a tenant always interacts with the default
-            // operational database until another one is selected).
-            $this->rememberSelection($request, (string) $operationalDatabase->id);
-        }
+        $this->rememberSelection($request, (string) $operationalDatabase->id);
 
         return $next($request);
-    }
-
-    private function selectedUlid(Request $request): ?string
-    {
-        if (! $request->hasSession()) {
-            return null;
-        }
-
-        $ulid = $request->session()->get(self::SESSION_KEY);
-
-        return is_string($ulid) && $ulid !== '' ? $ulid : null;
     }
 
     private function rememberSelection(Request $request, string $ulid): void
@@ -140,6 +118,6 @@ final class RequireOperationalDatabase
     {
         $user = $request->user('tenant');
 
-        return $user instanceof User && Gate::forUser($user)->allows('select', $operationalDatabase);
+        return $user instanceof User && Gate::forUser($user)->allows('access', $operationalDatabase);
     }
 }

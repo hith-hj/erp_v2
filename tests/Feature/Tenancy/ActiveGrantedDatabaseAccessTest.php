@@ -11,6 +11,7 @@ beforeEach(function () {
     create_tenant_primary_database($this->tenant);
     $this->database = create_operational_database($this->tenant);
     $this->user = create_tenant_user();
+    $this->user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
 });
 
 it('requires both active status and an explicit grant in the user access check', function (DatabaseStatus $status, bool $granted) {
@@ -55,7 +56,7 @@ it('removes access on the next request when a selected granted database becomes 
         'web', 'tenant-host', 'tenant-identify', 'tenant-primary-database',
         'require-operational-database', 'open-operational-database',
     ]);
-    $this->get('http://acme.localhost'.$probe)->assertForbidden()
+    $this->get('http://acme.localhost'.$probe)->assertStatus(409)
         ->assertSessionMissing(RequireOperationalDatabase::SESSION_KEY);
 
     $this->get('http://acme.localhost/databases')->assertOk()

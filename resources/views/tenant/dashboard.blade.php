@@ -4,7 +4,9 @@
 @section('heading', $tenant?->name ?? __('Dashboard'))
 @section('subtitle', __('Your workspace at a glance.'))
 @section('actions')
+    @can('manage-databases')
     <x-ui.button :href="route('tenant.operational-databases.index')" icon="database">{{ __('Choose operational database') }}</x-ui.button>
+    @endcan
 @endsection
 
 @section('content')
@@ -15,12 +17,12 @@
                 <div class="min-w-0">
                     <p class="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{{ __('Your workspace') }}</p>
                     <h2 id="workspace-welcome" class="break-words text-2xl font-semibold tracking-tight sm:text-3xl">{{ __('Welcome back, :name.', ['name' => $dashboardUser->name]) }}</h2>
-                    <p class="mt-2 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-300">{{ __('Choose where you work, pick up your daily tasks, and manage your workspace from one place.') }}</p>
+                    <p class="mt-2 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-300">{{ __('Continue your daily tasks in your workspace’s active operational database.') }}</p>
                 </div>
                 <div class="min-w-0 rounded-xl border border-primary/15 bg-white/80 p-4 dark:bg-slate-900/80 lg:w-80 lg:shrink-0">
-                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('Selected operational database') }}</p>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('Current operational database') }}</p>
                     <p class="mt-2 break-words text-base font-semibold">{{ $selectedOperationalDatabase?->name ?? __('No database selected') }}</p>
-                    <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ $selectedOperationalDatabase ? __('Your operational screens use this database.') : __('Select a database below to start working with its records.') }}</p>
+                    <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ $selectedOperationalDatabase ? __('Your operational screens use this database.') : (tenant_can('manage-databases') ? __('Select a database below to start working with its records.') : __('Contact your administrator to enable access to the active workspace database.')) }}</p>
                 </div>
             </div>
         </section>
@@ -46,6 +48,7 @@
 
         <div class="grid items-start gap-6 xl:grid-cols-3">
             <div class="space-y-6 xl:col-span-2">
+                @can('manage-databases')
                 <x-ui.card :title="__('Your operational databases')" :subtitle="__('Only active databases you have been granted are shown.')" :padded="false">
                     <x-slot:header><x-ui.button :href="route('tenant.operational-databases.index')" variant="ghost" size="sm">{{ __('View all databases') }}</x-ui.button></x-slot:header>
                     <ul class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -58,10 +61,10 @@
                                 @if ($selectedOperationalDatabase?->id === $database->id)
                                     <x-ui.badge tone="success">{{ __('Selected') }}</x-ui.badge>
                                 @else
-                                    <form method="POST" action="{{ route('tenant.operational-databases.select') }}">
+                                    <form method="POST" action="{{ route('tenant.operational-databases.select') }}" data-confirm="{{ __('Activate this database for the entire workspace? All users with access will use it on their next request.') }}">
                                         @csrf
                                         <input type="hidden" name="database" value="{{ $database->id }}">
-                                        <x-ui.button type="submit" variant="secondary" size="sm">{{ __('Select') }}</x-ui.button>
+                                        <x-ui.button type="submit" variant="secondary" size="sm">{{ __('Activate database') }}</x-ui.button>
                                     </form>
                                 @endif
                             </li>
@@ -80,6 +83,7 @@
                         <x-slot:footer><p class="text-xs text-slate-500 dark:text-slate-400">{{ __('Showing :shown of :total databases.', ['shown' => $dashboardDatabases->count(), 'total' => $accessibleOperationalDatabaseCount]) }}</p></x-slot:footer>
                     @endif
                 </x-ui.card>
+                @endcan
 
                 <x-ui.card :title="__('Quick actions')">
                     @php

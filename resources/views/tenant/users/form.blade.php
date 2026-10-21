@@ -31,7 +31,7 @@
                 @endforeach
             </div>
         </x-ui.card>
-        <p class="text-sm">{{ __('Only the admin role can manage users, roles, or database grants. Database access also requires an active database and an explicit grant.') }}</p>
+        <p class="text-sm">{{ __('Only administrators manage users and roles. Database managers manage database grants. Employees use the active default database and need an explicit grant.') }}</p>
         <div class="flex gap-3">
             <x-ui.button type="submit">{{ __('Save user') }}</x-ui.button>
             <x-ui.button :href="$managedUser->exists ? route('tenant.users.show', $managedUser) : route('tenant.users.index')" variant="secondary">{{ __('Cancel') }}</x-ui.button>

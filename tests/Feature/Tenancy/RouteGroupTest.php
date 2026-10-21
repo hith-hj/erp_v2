@@ -213,16 +213,14 @@ it('gates each material route behind its own verb', function () {
     }
 });
 
-it('leaves the operational database selector ungated so its nav entry mirrors reachability', function () {
-    // The selector carries no permission — every authenticated user may open it
-    // (it lists only granted databases) — so its nav entry stays visible to all.
+it('restricts the operational database selector to database managers', function () {
     foreach (['tenant.operational-databases.index', 'tenant.operational-databases.select'] as $name) {
         $guarded = array_filter(
             Route::getRoutes()->getByName($name)->gatherMiddleware(),
             static fn ($middleware): bool => is_string($middleware) && str_starts_with($middleware, 'can:')
         );
 
-        expect($guarded)->toBeEmpty();
+        expect($guarded)->toContain('can:manage-databases');
     }
 });
 

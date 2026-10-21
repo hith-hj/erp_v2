@@ -14,7 +14,8 @@ final class TenantDatabasePolicy
 {
     public function manage(Authenticatable $user): bool
     {
-        return $user instanceof User && $user->hasRole('admin');
+        return $user instanceof User && $user->is_active && ! $user->trashed()
+            && ($user->hasRole('admin') || $user->hasPermission('databases.manage'));
     }
 
     public function updateAccess(Authenticatable $user, TenantDatabase $database): bool
@@ -25,6 +26,11 @@ final class TenantDatabasePolicy
     }
 
     public function select(Authenticatable $user, TenantDatabase $database): bool
+    {
+        return $this->manage($user) && $this->access($user, $database);
+    }
+
+    public function access(Authenticatable $user, TenantDatabase $database): bool
     {
         return $user instanceof User
             && tenant()?->id === $database->tenant_id

@@ -29,6 +29,7 @@ it('auto-selects and remembers the default operational database', function () {
 
     $default = create_operational_database($acme);
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $default);
 
     $this->actingAs($user, 'tenant')
@@ -38,14 +39,16 @@ it('auto-selects and remembers the default operational database', function () {
         ->assertJsonPath('session_operational_database', $default->id);
 });
 
-it('honours an explicitly selected operational database', function () {
+it('honours a persisted workspace database even with a different session selection', function () {
     $acme = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($acme);
 
     create_operational_database($acme);
     $germany = create_operational_database($acme, ['is_default' => false, 'name' => 'germany']);
+    $acme->promoteDefaultOperationalDatabase($germany);
 
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $germany);
 
     $this->actingAs($user, 'tenant')
@@ -64,12 +67,13 @@ it('rejects a operational database belonging to another tenant', function () {
     $globexOperationalDatabase = create_operational_database($globex);
 
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $globexOperationalDatabase);
 
     $this->actingAs($user, 'tenant')
         ->withSession([RequireOperationalDatabase::SESSION_KEY => $globexOperationalDatabase->id])
         ->get('http://acme.localhost'.$this->probeUri)
-        ->assertForbidden();
+        ->assertStatus(409);
 });
 
 it('rejects a primary database selected as a operational database', function () {
@@ -77,12 +81,13 @@ it('rejects a primary database selected as a operational database', function () 
     $primary = create_tenant_primary_database($acme);
 
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $primary);
 
     $this->actingAs($user, 'tenant')
         ->withSession([RequireOperationalDatabase::SESSION_KEY => $primary->id])
         ->get('http://acme.localhost'.$this->probeUri)
-        ->assertForbidden();
+        ->assertStatus(409);
 });
 
 it('rejects a operational database that is not active', function () {
@@ -96,12 +101,13 @@ it('rejects a operational database that is not active', function () {
     ]);
 
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $suspended);
 
     $this->actingAs($user, 'tenant')
         ->withSession([RequireOperationalDatabase::SESSION_KEY => $suspended->id])
         ->get('http://acme.localhost'.$this->probeUri)
-        ->assertForbidden();
+        ->assertStatus(409);
 });
 
 it('rejects a user without an explicit access grant', function () {
@@ -110,6 +116,7 @@ it('rejects a user without an explicit access grant', function () {
     create_operational_database($acme);
 
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
 
     $this->actingAs($user, 'tenant')
         ->get('http://acme.localhost'.$this->probeUri)
@@ -124,6 +131,7 @@ it('allows a user granted access to the selected operational database only', fun
     $france = create_operational_database($acme, ['name' => 'france', 'is_default' => false]);
 
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $germany);
 
     $this->actingAs($user, 'tenant')
@@ -132,6 +140,7 @@ it('allows a user granted access to the selected operational database only', fun
         ->assertOk()
         ->assertJsonPath('validated_operational_database', $germany->id);
 
+    $acme->promoteDefaultOperationalDatabase($france);
     $this->actingAs($user, 'tenant')
         ->withSession([RequireOperationalDatabase::SESSION_KEY => $france->id])
         ->get('http://acme.localhost'.$this->probeUri)
@@ -151,6 +160,7 @@ it('rejects requests once the tenant exceeds its plan size cap', function () {
 
     $operationalDatabase = create_operational_database($acme, ['size_bytes' => 2 * 1_048_576]);
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $operationalDatabase);
 
     $this->actingAs($user, 'tenant')
@@ -164,6 +174,7 @@ it('fails closed when the tenant has no subscription', function () {
 
     $operationalDatabase = create_operational_database($acme);
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $operationalDatabase);
 
     $this->actingAs($user, 'tenant')
@@ -176,6 +187,7 @@ it('rejects operational requests when the tenant has no database', function () {
     create_tenant_primary_database($acme);
 
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
 
     $this->actingAs($user, 'tenant')
         ->get('http://acme.localhost'.$this->probeUri)
@@ -188,6 +200,7 @@ it('forgets a stale operational database identifier instead of trusting it', fun
 
     $default = create_operational_database($acme);
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $default);
 
     $stale = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
@@ -195,10 +208,10 @@ it('forgets a stale operational database identifier instead of trusting it', fun
     $this->actingAs($user, 'tenant')
         ->withSession([RequireOperationalDatabase::SESSION_KEY => $stale])
         ->get('http://acme.localhost'.$this->probeUri)
-        ->assertForbidden();
+        ->assertOk()
+        ->assertJsonPath('validated_operational_database', $default->id);
 
-    // The stale identifier has been dropped, so the next request falls back to
-    // the tenant's default operational database.
+    // An old session never overrides the persisted workspace default.
     $this->actingAs($user, 'tenant')
         ->get('http://acme.localhost'.$this->probeUri)
         ->assertOk()

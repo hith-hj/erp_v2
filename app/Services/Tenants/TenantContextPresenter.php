@@ -6,7 +6,6 @@ namespace App\Services\Tenants;
 
 use App\Enums\DatabaseStatus;
 use App\Enums\DatabaseType;
-use App\Http\Middleware\RequireOperationalDatabase;
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
 use App\Models\Primary\User as PrimaryUser;
@@ -80,11 +79,12 @@ final class TenantContextPresenter
     {
         $tenant = tenant();
         $user = $this->requireUser($request);
+        $accessible = $this->accessibleOperationalDatabases($tenant, $user);
 
         return [
             'tenant' => $tenant,
-            'operationalDatabases' => $this->accessibleOperationalDatabases($tenant, $user),
-            'selectedId' => $this->selectedUlid($request),
+            'operationalDatabases' => $accessible,
+            'selectedId' => $this->selected($accessible)?->id,
         ];
     }
 
@@ -94,6 +94,8 @@ final class TenantContextPresenter
      * Grants only ever reference operational databases, but the type and status
      * filters are kept explicit so a suspended or deleted database can never
      * appear as selectable.
+     * Employees receive only the active default they can actually work in;
+     * database managers may choose from all their active grants.
      *
      * @return Collection<int, TenantDatabase>
      */
@@ -109,6 +111,7 @@ final class TenantContextPresenter
             ->where('type', DatabaseType::OPERATIONAL)
             ->where('status', DatabaseStatus::ACTIVE)
             ->whereIn('id', $grantedIds)
+            ->when(! Gate::forUser($user)->allows('manage-databases'), fn ($query) => $query->where('is_default', true))
             ->orderByDesc('is_default')
             ->orderBy('name')
             ->get();
@@ -120,27 +123,7 @@ final class TenantContextPresenter
      */
     public function selected(?Collection $accessible): ?TenantDatabase
     {
-        $ulid = $this->selectedUlid(request());
-
-        if ($accessible === null || $ulid === null) {
-            return null;
-        }
-
-        return $accessible->firstWhere('id', $ulid);
-    }
-
-    /**
-     * The raw session value — a safe ULID, never credentials.
-     */
-    public function selectedUlid(Request $request): ?string
-    {
-        if (! $request->hasSession()) {
-            return null;
-        }
-
-        $ulid = $request->session()->get(RequireOperationalDatabase::SESSION_KEY);
-
-        return is_string($ulid) && $ulid !== '' ? $ulid : null;
+        return $accessible?->firstWhere('is_default', true);
     }
 
     /**

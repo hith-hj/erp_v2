@@ -2,7 +2,7 @@
 
 @section('heading', __('Operational databases'))
 
-@section('subtitle', __('Only databases you have been granted access to are listed. Selecting one changes which operational database this session reads and writes.'))
+@section('subtitle', __('Only active databases granted to you are listed. Activating one changes the database for the entire workspace until changed again.'))
 
 @section('content')
     <div class="space-y-3">
@@ -47,10 +47,10 @@
                     </x-ui.table.cell>
 
                     <x-ui.table.cell class="text-end">
-                        <form method="POST" action="{{ route('tenant.operational-databases.select') }}">
+                        <form method="POST" action="{{ route('tenant.operational-databases.select') }}" data-confirm="{{ __('Activate this database for the entire workspace? All users with access will use it on their next request.') }}">
                             @csrf
                             <input type="hidden" name="database" value="{{ $operationalDatabase->id }}">
-                            <x-ui.button type="submit" size="sm">{{ __('Select') }}</x-ui.button>
+                            <x-ui.button type="submit" size="sm">{{ __('Activate database') }}</x-ui.button>
                         </form>
                     </x-ui.table.cell>
                 </x-ui.table.row>

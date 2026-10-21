@@ -107,7 +107,8 @@ it('guards tenant screens behind tenant authentication', function () {
     expect($response->headers->get('Location'))->toContain('/login');
 });
 
-it('lists only the operational databases the user may select', function () {
+it('lists only the operational databases a database manager may select', function () {
+    $this->user->permissions()->attach(Permission::where('name', 'databases.manage')->firstOrFail());
     $this->actingAs($this->user, 'tenant')
         ->get('http://acme.localhost/databases')
         ->assertOk()
@@ -117,6 +118,7 @@ it('lists only the operational databases the user may select', function () {
 
 it('does not list operational databases the user has no grant for', function () {
     $other = create_tenant_user('other@acme.test');
+    $other->permissions()->attach(Permission::where('name', 'databases.manage')->firstOrFail());
 
     $this->actingAs($other, 'tenant')
         ->get('http://acme.localhost/databases')

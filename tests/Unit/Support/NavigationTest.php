@@ -34,8 +34,8 @@ beforeEach(function () {
 function registerNavRoutes(): void
 {
     Route::get('/_nav/dashboard', fn () => '')->name('nav.dashboard');
-    Route::get('/_nav/databases', fn () => '')->name('nav.databases.index');
-    Route::get('/_nav/databases/select', fn () => '')->name('nav.databases.select');
+    Route::get('/_nav/databases', fn () => '')->name('nav.databases.index')->can('manage-databases');
+    Route::get('/_nav/databases/select', fn () => '')->name('nav.databases.select')->can('manage-databases');
     Route::get('/_nav/materials', fn () => '')->name('nav.materials.index')->can('materials.view');
     Route::get('/_nav/materials/create', fn () => '')->name('nav.materials.create')->can('materials.create');
     Route::get('/_nav/users', fn () => '')->name('nav.users.index')->can('users.view');
@@ -136,9 +136,8 @@ function navLabels(array $groups): array
 it('keeps unguarded entries and drops ones the user cannot reach', function () {
     $groups = Navigation::visible(navFixture(), navUser('plain'));
 
-    // Dashboard and Databases point at unguarded routes; Materials and Users
-    // are behind `can:` middleware the user has no grant for.
-    expect(navLabels($groups))->toBe(['Dashboard', 'Databases']);
+    // Only Dashboard is unguarded; the other screens require permissions.
+    expect(navLabels($groups))->toBe(['Dashboard']);
 });
 
 it('shows a permission-gated entry to a holder of that permission', function () {
@@ -147,7 +146,12 @@ it('shows a permission-gated entry to a holder of that permission', function () 
     // `materials.*` reveals Materials and the nested `Parent` (plus its
     // unguarded `Child open`); it says nothing about Users, so the
     // `users.*`-gated entry and `Child guarded` stay hidden.
-    expect(navLabels($groups))->toBe(['Dashboard', 'Databases', 'Materials', 'Parent', 'Child open']);
+    expect(navLabels($groups))->toBe(['Dashboard', 'Materials', 'Parent', 'Child open']);
+});
+
+it('shows database navigation only to delegated database managers', function () {
+    expect(navLabels(Navigation::visible(navFixture(), navUser('database-manager', ['databases.manage']))))
+        ->toBe(['Dashboard', 'Databases']);
 });
 
 it('shows a write-only grant because it implies the read verb', function () {
@@ -156,7 +160,7 @@ it('shows a write-only grant because it implies the read verb', function () {
     // open the list, so the entry must be shown.
     $groups = Navigation::visible(navFixture(), navUser('clerk', ['materials.create']));
 
-    expect(navLabels($groups))->toBe(['Dashboard', 'Databases', 'Materials', 'Parent', 'Child open']);
+    expect(navLabels($groups))->toBe(['Dashboard', 'Materials', 'Parent', 'Child open']);
 });
 
 it('gates an entry on its landing route, not on every route it highlights', function () {
@@ -190,7 +194,7 @@ it('shows every entry to an admin', function () {
 it('drops a group once its last item is filtered out', function () {
     $labels = array_column(Navigation::visible(navFixture(), navUser('plain')), 'label');
 
-    // 'Management' keeps Dashboard + Databases; the other three groups go.
+    // 'Management' keeps Dashboard; the other three groups go.
     expect($labels)->toBe(['Management']);
 });
 
@@ -228,7 +232,7 @@ it('fails closed for a user model without rbac methods', function () {
     $central = new App\Models\Central\User(['name' => 'Root']);
 
     expect(navLabels(Navigation::visible(navFixture(), $central)))
-        ->toBe(['Dashboard', 'Databases']);
+        ->toBe(['Dashboard']);
 });
 
 it('leaves the definition intact when there is no user', function () {

@@ -25,6 +25,7 @@ it('selects an operational database the user has been granted', function () {
     $germany = create_operational_database($acme, ['name' => 'germany', 'is_default' => false]);
 
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $default);
     grant_operational_database_access($user, $germany);
 
@@ -44,6 +45,7 @@ it('switches the operational connection on the next request', function () {
     $france = create_operational_database($acme, ['name' => 'france', 'is_default' => false]);
 
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $germany);
     grant_operational_database_access($user, $france);
 
@@ -80,6 +82,7 @@ it('rejects a operational database belonging to another tenant', function () {
     $globexOperationalDatabase = create_operational_database($globex);
 
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $globexOperationalDatabase);
 
     $this->actingAs($user, 'tenant')
@@ -94,6 +97,7 @@ it('rejects a database that is not operational', function () {
     $primary = create_tenant_primary_database($acme);
 
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $primary);
 
     $this->actingAs($user, 'tenant')
@@ -111,6 +115,7 @@ it('rejects a operational database that is not active', function () {
     ]);
 
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $suspended);
 
     $this->actingAs($user, 'tenant')
@@ -127,6 +132,7 @@ it('refuses a operational database the user has no grant for', function () {
 
     // The user may only open Germany.
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $germany);
 
     $this->actingAs($user, 'tenant')
@@ -154,6 +160,7 @@ it('refuses selection once the tenant exceeds its plan size cap', function () {
 
     $operationalDatabase = create_operational_database($acme, ['size_bytes' => 2 * 1_048_576]);
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $operationalDatabase);
 
     $this->actingAs($user, 'tenant')
@@ -167,6 +174,7 @@ it('fails closed when the tenant has no subscription', function () {
 
     $operationalDatabase = create_operational_database($acme);
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $operationalDatabase);
 
     $this->actingAs($user, 'tenant')
@@ -180,6 +188,7 @@ it('requires a valid identifier', function () {
 
     $operationalDatabase = create_operational_database($acme);
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $operationalDatabase);
 
     $this->actingAs($user, 'tenant')
@@ -207,6 +216,7 @@ it('is not reachable from the central host', function () {
     create_tenant_primary_database($acme);
     $operationalDatabase = create_operational_database($acme);
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $operationalDatabase);
 
     $this->actingAs($user, 'tenant')

@@ -35,6 +35,7 @@ it('initialises the operational connection for the selected operational database
 
     $operationalDatabase = create_operational_database($acme);
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $operationalDatabase);
 
     $this->actingAs($user, 'tenant')
@@ -50,6 +51,7 @@ it('makes operational models usable on the selected operational database', funct
 
     $operationalDatabase = create_operational_database($acme);
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $operationalDatabase);
 
     Route::middleware([
@@ -125,6 +127,7 @@ it('rejects operational requests when the tenant has no database', function () {
     create_tenant_primary_database($acme);
 
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
 
     $this->actingAs($user, 'tenant')
         ->get('http://acme.localhost'.$this->probeUri)
@@ -136,6 +139,7 @@ it('rejects an unselected database when no active default is configured', functi
     create_tenant_primary_database($acme);
     $database = create_operational_database($acme, ['is_default' => false]);
     $user = create_tenant_user();
+    $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $database);
 
     $this->actingAs($user, 'tenant')
@@ -144,8 +148,7 @@ it('rejects an unselected database when no active default is configured', functi
 
     $this->withSession([RequireOperationalDatabase::SESSION_KEY => $database->id])
         ->get('http://acme.localhost'.$this->probeUri)
-        ->assertOk()
-        ->assertJsonPath('resolved_operational_database', $database->id);
+        ->assertStatus(409);
 });
 
 it('does not continue connection middleware without a validated database', function () {

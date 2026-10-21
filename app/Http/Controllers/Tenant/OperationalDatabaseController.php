@@ -17,10 +17,8 @@ use Illuminate\View\View;
 /**
  * Operational database listing and selection (Step 10.1 / Spec §16).
  *
- * The selected operational database is stored in the session as a **safe ULID
- * only**; credentials never touch the session. Every later request re-validates
- * the identifier through {@see RequireOperationalDatabase} before any connection
- * is made, so a tampered session value can never reach a database.
+ * Selection persists the tenant-wide default in the central registry. Sessions
+ * only mirror its safe identifier; every request validates the persisted default.
  */
 final class OperationalDatabaseController extends Controller
 {
@@ -40,7 +38,7 @@ final class OperationalDatabaseController extends Controller
     }
 
     /**
-     * Select an operational database for the current session (Spec §16).
+     * Change the operational database for the workspace across all sessions.
      *
      * Every check — tenant ownership, plan limits, explicit user grant — lives
      * in {@see SelectOperationalDatabase}, and each one fails closed.
@@ -61,11 +59,11 @@ final class OperationalDatabaseController extends Controller
             $request->databaseId(),
         );
 
-        // Safe identifier only (Spec §16, §27).
+        // Mirror only the safe identifier. Later requests resolve the registry.
         $request->session()->put(RequireOperationalDatabase::SESSION_KEY, (string) $operationalDatabase->id);
 
         return redirect()
             ->route('tenant.operational-databases.index')
-            ->with('status', __('Data source ":name" selected.', ['name' => $operationalDatabase->name]));
+            ->with('status', __('Operational database ":name" is now active for this workspace.', ['name' => $operationalDatabase->name]));
     }
 }

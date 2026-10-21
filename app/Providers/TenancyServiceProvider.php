@@ -207,7 +207,8 @@ final class TenancyServiceProvider extends ServiceProvider
         // Legacy permissions must never short-circuit a resource policy.
         Gate::before(function (mixed $user, string $ability): ?bool {
             if (str_starts_with($ability, 'databases.')) {
-                return $user instanceof PrimaryUser && $user->hasRole('admin');
+                return $user instanceof PrimaryUser && $user->is_active && ! $user->trashed()
+                    && ($user->hasRole('admin') || $user->hasPermission($ability));
             }
 
             if (str_starts_with($ability, 'users.')) {

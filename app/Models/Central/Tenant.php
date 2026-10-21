@@ -165,7 +165,7 @@ final class Tenant extends Model
     }
 
     /**
-     * The operational database used when the session has no explicit selection.
+     * The persisted operational database used by every workspace session.
      *
      * Scoped to *active* databases on purpose: a suspended or deleting database
      * must never be auto-selected, even if it is still flagged as the default.

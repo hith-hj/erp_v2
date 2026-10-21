@@ -19,9 +19,8 @@ return [
                 'icon' => 'bi-database',
                 'route' => 'tenant.operational-databases.index',
                 'routes' => ['tenant.operational-databases.*', 'tenant.database-management.*'],
-                // Unguarded route ⇒ visible to every signed-in user, matching
-                // the selector itself (Spec §16). Visibility is derived from
-                // the route's `can:` middleware, never declared here.
+                // Database selection and management share the route's
+                // manage-databases authorization requirement.
             ],
             [
                 'label' => 'Users',

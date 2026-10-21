@@ -41,6 +41,7 @@ final class RbacSeeder extends Seeder
         'users.delete',
 
         'databases.*',
+        'databases.manage',
         'databases.view',
         'databases.create',
         'databases.delete',

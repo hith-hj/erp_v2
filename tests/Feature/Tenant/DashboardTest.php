@@ -19,6 +19,7 @@ beforeEach(function () {
 });
 
 it('shows only active granted databases and their combined storage', function () {
+    $this->user->roles()->attach(Role::where('name', 'admin')->firstOrFail());
     $allowed = create_operational_database($this->tenant, ['name' => 'Visible records', 'size_bytes' => 2097152]);
     $inactive = create_operational_database($this->tenant, ['name' => 'Suspended records', 'status' => DatabaseStatus::SUSPENDED]);
     create_operational_database($this->tenant, ['name' => 'Private records', 'size_bytes' => 99999999]);
@@ -38,7 +39,7 @@ it('works without an operational connection or a database grant', function () {
             $operationalQueries[] = $query->sql;
         }
     });
-    $this->get($this->url)->assertOk()->assertSee('No databases available yet')
+    $this->get($this->url)->assertOk()->assertSee('Contact your administrator to enable access')
         ->assertSee('No database selected')->assertDontSee('Team overview')
         ->assertDontSee('Manage your team and their database access.')
         ->assertViewHas('activeUserCount', 0);
@@ -49,7 +50,8 @@ it('shows operational shortcuts only with a valid selection and the matching per
     $database = create_operational_database($this->tenant);
     grant_operational_database_access($this->user, $database);
     $this->user->roles()->attach(Role::where('name', 'manager')->firstOrFail());
-    $this->get($this->url)->assertOk()->assertDontSee('Browse and maintain records in your selected database.');
+    $this->user->permissions()->attach(App\Models\Primary\Permission::where('name', 'databases.manage')->firstOrFail());
+    $this->get($this->url)->assertOk()->assertSee('Browse and maintain records in your selected database.');
     $this->withSession([RequireOperationalDatabase::SESSION_KEY => $database->id])->get($this->url)
         ->assertOk()->assertSee('Browse and maintain records in your selected database.');
     $database->update(['status' => DatabaseStatus::SUSPENDED]);
@@ -58,6 +60,7 @@ it('shows operational shortcuts only with a valid selection and the matching per
 });
 
 it('limits database previews while keeping complete counts', function () {
+    $this->user->roles()->attach(Role::where('name', 'admin')->firstOrFail());
     for ($index = 1; $index <= 6; $index++) {
         $database = create_operational_database($this->tenant, ['name' => 'Workspace '.$index, 'is_default' => false]);
         grant_operational_database_access($this->user, $database);

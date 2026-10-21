@@ -87,6 +87,7 @@ it('keeps ACME selecting its own operational database while refusing Globex', fu
     $acmeOwn = create_operational_database($acme, ['name' => 'acme-germany']);
 
     $acmeUser = create_tenant_user('admin@acme.test');
+    $acmeUser->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($acmeUser, $acmeOwn);
 
     $globex = create_tenant_with_domain('globex.localhost');

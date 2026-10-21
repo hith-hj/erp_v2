@@ -27,10 +27,10 @@ it('shows admins the management screen without requiring a database grant', func
     $this->get('http://acme.localhost/databases')->assertOk()->assertSee('Manage databases');
 });
 
-it('denies managers even with legacy database and policy-named permissions', function () {
+it('denies managers with unrelated and policy-named permissions', function () {
     $manager = create_tenant_user('manager@acme.test');
     $role = Role::where('name', 'manager')->firstOrFail();
-    foreach (['databases.*', 'manage-databases', 'manage', 'updateAccess', 'select'] as $name) {
+    foreach (['databases.view', 'manage-databases', 'manage', 'updateAccess', 'select'] as $name) {
         $role->permissions()->attach(Permission::firstOrCreate(['name' => $name]));
     }
     $manager->roles()->attach($role);
@@ -39,7 +39,7 @@ it('denies managers even with legacy database and policy-named permissions', fun
     $this->get('http://acme.localhost/databases/manage')->assertForbidden();
     $this->post('http://acme.localhost/databases', ['driver' => 'sqlite'])->assertForbidden();
     $this->put('http://acme.localhost/databases/'.$this->database->id.'/access', ['users' => [$manager->id]])->assertForbidden();
-    $this->get('http://acme.localhost/databases')->assertOk()->assertDontSee('Manage databases');
+    $this->get('http://acme.localhost/databases')->assertForbidden();
     expect(Gate::forUser($manager)->allows('select', $this->database))->toBeFalse();
 });
 
@@ -61,7 +61,7 @@ it('lets admins replace and revoke grants and enforces revocation on subsequent 
     $this->put($url, ['users' => [$this->reader->id]])->assertRedirect();
 
     $this->actingAs($this->reader, 'tenant')
-        ->post('http://acme.localhost/databases/select', ['database' => $this->database->id])->assertRedirect();
+        ->post('http://acme.localhost/databases/select', ['database' => $this->database->id])->assertForbidden();
     $this->get('http://acme.localhost/materials')->assertOk();
 
     $this->actingAs($this->admin, 'tenant')->put($url, ['users' => []])->assertRedirect();
@@ -100,7 +100,7 @@ it('never permits a granted inactive database to be selected', function () {
     grant_operational_database_access($this->reader, $this->database);
     $this->database->update(['status' => DatabaseStatus::SUSPENDED]);
     $this->actingAs($this->reader, 'tenant')
-        ->post('http://acme.localhost/databases/select', ['database' => $this->database->id])->assertNotFound();
+        ->post('http://acme.localhost/databases/select', ['database' => $this->database->id])->assertForbidden();
 });
 
 it('rejects duplicate names and preserves plan limits during tenant provisioning', function () {

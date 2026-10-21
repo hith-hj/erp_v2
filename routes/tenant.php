@@ -85,10 +85,10 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                 Route::put('/settings', 'updateSettings')->name('settings.update');
             });
 
-            // Listing/selecting stays reachable even when the currently
+            // For database managers, listing/selecting stays reachable even when the currently
             // selected operational database has become unavailable — that is exactly the
             // screen a user needs in order to switch away from it (Spec §16).
-            Route::controller(OperationalDatabaseController::class)->name('operational-databases.')->group(function () {
+            Route::middleware('can:manage-databases')->controller(OperationalDatabaseController::class)->name('operational-databases.')->group(function () {
                 Route::get('/databases', 'index')->name('index');
                 Route::post('/databases/select', 'select')->name('select');
             });
