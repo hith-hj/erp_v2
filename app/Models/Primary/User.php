@@ -11,6 +11,7 @@ use App\Models\Concerns\HasRoles;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -20,6 +21,7 @@ final class User extends Authenticatable
     use HasRoles;
     use HasUlids;
     use Notifiable;
+    use SoftDeletes;
 
     protected $connection = 'primary';
 
@@ -36,7 +38,10 @@ final class User extends Authenticatable
 
     protected $casts = [
         'password' => 'hashed',
+        'is_active' => 'boolean',
     ];
+
+    protected $attributes = ['is_active' => true];
 
     public function databases(): HasMany
     {
@@ -53,6 +58,7 @@ final class User extends Authenticatable
             ->where('type', DatabaseType::OPERATIONAL)
             ->where('status', DatabaseStatus::ACTIVE)
             ->exists()
-            && $this->databases()->where('tenant_database_id', $db->getKey())->exists();
+            && $this->databases()->where('tenant_database_id', $db->getKey())
+                ->whereHas('user', fn ($query) => $query->where('is_active', true))->exists();
     }
 }

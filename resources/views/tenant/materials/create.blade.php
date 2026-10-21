@@ -3,7 +3,7 @@
 @section('heading', __('New material'))
 
 @section('subtitle')
-    Created in <span class="font-mono">{{ $operationalDatabase?->name ?? 'no operational database' }}</span>.
+    {{ __('Created in') }} <span class="font-mono">{{ $operationalDatabase?->name ?? __('no operational database') }}</span>.
 @endsection
 
 @section('crumbs')

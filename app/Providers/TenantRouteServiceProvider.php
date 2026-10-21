@@ -57,6 +57,7 @@ final class TenantRouteServiceProvider extends ServiceProvider
         'scoped-cache',
         'scoped-queue',
         'scoped-storage',
+        \App\Http\Middleware\EnsureTenantUserActive::class,
     ];
 
     /**

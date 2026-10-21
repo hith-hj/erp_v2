@@ -80,7 +80,7 @@ final class PlanPresenter
     {
         return Plan::query()->orderBy('name')->get()
             ->mapWithKeys(fn (Plan $plan): array => [
-                $plan->id => $plan->is_active ? $plan->name : $plan->name.' (retired)',
+                $plan->id => $plan->is_active ? $plan->name : $plan->name.' ('.__('retired').')',
             ])
             ->all();
     }
@@ -117,7 +117,7 @@ final class PlanPresenter
             }
 
             $rows[] = [
-                'label' => ucfirst(str_replace('_', ' ', $key)),
+                'label' => __(ucfirst(str_replace('_', ' ', $key))),
                 'key' => $key,
                 'template' => $template,
                 'override' => $override,

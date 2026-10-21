@@ -67,7 +67,7 @@ final class PlanController extends Controller
 
         return redirect()
             ->route('central.plans.edit', $plan)
-            ->with('status', 'Plan "'.$plan->name.'" created.');
+            ->with('status', __('Plan ":name" created.', ['name' => $plan->name]));
     }
 
     public function update(UpdatePlanRequest $request, Plan $plan, UpdatePlanTemplate $update): RedirectResponse
@@ -82,7 +82,7 @@ final class PlanController extends Controller
 
         return redirect()
             ->route('central.plans.edit', $plan)
-            ->with('status', 'Plan "'.$plan->name.'" updated.');
+            ->with('status', __('Plan ":name" updated.', ['name' => $plan->name]));
     }
 
     /**
@@ -101,7 +101,7 @@ final class PlanController extends Controller
 
         return redirect()
             ->route('central.plans.edit', $fork)
-            ->with('status', 'Forked "'.$plan->name.'" into "'.$fork->name.'".');
+            ->with('status', __('Forked ":name" into ":fork".', ['name' => $plan->name, 'fork' => $fork->name]));
     }
 
     /**
@@ -114,7 +114,7 @@ final class PlanController extends Controller
 
         return redirect()
             ->route('central.plans.index')
-            ->with('status', 'Plan "'.$plan->name.'" retired. Existing subscriptions are unaffected.');
+            ->with('status', __('Plan ":name" retired. Existing subscriptions are unaffected.', ['name' => $plan->name]));
     }
 
     /**
@@ -126,6 +126,6 @@ final class PlanController extends Controller
 
         return redirect()
             ->route('central.plans.index')
-            ->with('status', 'Plan "'.$plan->name.'" restored to the picker.');
+            ->with('status', __('Plan ":name" restored to the picker.', ['name' => $plan->name]));
     }
 }

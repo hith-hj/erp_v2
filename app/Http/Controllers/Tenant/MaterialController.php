@@ -62,7 +62,7 @@ final class MaterialController extends Controller
 
         return redirect()
             ->route('tenant.materials.index')
-            ->with('status', 'Material created.');
+            ->with('status', __('Material created.'));
     }
 
     public function update(UpdateMaterialRequest $request, string $material, UpdateMaterial $update): RedirectResponse
@@ -71,7 +71,7 @@ final class MaterialController extends Controller
 
         return redirect()
             ->route('tenant.materials.show', $model)
-            ->with('status', 'Material updated.');
+            ->with('status', __('Material updated.'));
     }
 
     public function destroy(string $material, DeleteMaterial $delete): RedirectResponse
@@ -80,6 +80,6 @@ final class MaterialController extends Controller
 
         return redirect()
             ->route('tenant.materials.index')
-            ->with('status', 'Material deleted.');
+            ->with('status', __('Material deleted.'));
     }
 }

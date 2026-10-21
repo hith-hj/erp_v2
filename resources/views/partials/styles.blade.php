@@ -28,8 +28,9 @@
         --primary-foreground: {{ primary_foreground($primary ?? '67 56 202') }};
         --accent-light: {{ primary_text_color($primary ?? '67 56 202') }};
         --accent-dark: {{ primary_text_color($primary ?? '67 56 202', true) }};
-        --sidebar-offset: 12rem;
-        --drawer-w: 12rem;
+        --sidebar-offset: 16rem;
+        --drawer-w: 16rem;
+        --shell-footer-h: 3rem;
         --drawer-off: -100%;
         --crumb-sep: "\203A";
     }

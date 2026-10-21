@@ -20,7 +20,7 @@
                :subtitle="__('The key is the identity: it is what a plan grant and a subscription extension reference.')">
         <div class="grid gap-4 sm:grid-cols-2">
             <x-ui.input name="key" :label="__('Key')" :value="old('key', $feature?->key)"
-                        hint="Dotted namespaces, e.g. reporting.export." required />
+                        :hint="__('Dotted namespaces, e.g. reporting.export.')" required />
 
             <x-ui.input name="name" :label="__('Name')" :value="old('name', $feature?->name)" required />
         </div>

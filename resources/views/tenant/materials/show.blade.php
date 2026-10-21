@@ -3,7 +3,7 @@
 @section('heading', $material->name)
 
 @section('subtitle')
-    In <span class="font-mono">{{ $operationalDatabase?->name ?? 'no operational database' }}</span>
+    {{ __('In') }} <span class="font-mono">{{ $operationalDatabase?->name ?? __('no operational database') }}</span>
     Material created {{ $material->created_at?->toDateTimeString() }}
 @endsection
 

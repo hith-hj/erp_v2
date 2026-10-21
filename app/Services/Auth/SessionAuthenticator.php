@@ -36,6 +36,10 @@ final class SessionAuthenticator
     {
         $this->ensureTenantConnection($request, $guard);
 
+        if ($guard === 'tenant') {
+            $credentials['is_active'] = true;
+        }
+
         if (! Auth::guard($guard)->attempt($credentials, $request->boolean('remember'))) {
             throw ValidationException::withMessages([
                 'email' => __('auth.failed'),
@@ -53,6 +57,8 @@ final class SessionAuthenticator
      */
     public function loginAs(PrimaryUser $user, Request $request, string $guard): void
     {
+        abort_unless($user->is_active && ! $user->trashed(), 403, 'This account is not active.');
+
         Auth::guard($guard)->login($user, remember: false);
 
         $request->session()->regenerate();
@@ -75,7 +81,7 @@ final class SessionAuthenticator
         $tenant = IdentifyTenant::tenantFrom($request);
 
         if ($tenant === null) {
-            abort(503, 'Tenant context has not been resolved.');
+            abort(503, __('Tenant context has not been resolved.'));
         }
 
         $this->connections->initializeTenant($tenant);

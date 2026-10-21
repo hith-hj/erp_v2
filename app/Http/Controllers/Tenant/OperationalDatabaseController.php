@@ -52,7 +52,7 @@ final class OperationalDatabaseController extends Controller
         $tenant = tenant();
 
         if (! $tenant instanceof Tenant) {
-            abort(503, 'Tenant context has not been resolved.');
+            abort(503, __('Tenant context has not been resolved.'));
         }
 
         $operationalDatabase = $select->handle(
@@ -66,6 +66,6 @@ final class OperationalDatabaseController extends Controller
 
         return redirect()
             ->route('tenant.operational-databases.index')
-            ->with('status', 'Data source "'.$operationalDatabase->name.'" selected.');
+            ->with('status', __('Data source ":name" selected.', ['name' => $operationalDatabase->name]));
     }
 }

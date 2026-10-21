@@ -6,7 +6,7 @@
 
 @section('crumbs')
     <li><a href="{{ route('central.tenants.index') }}">{{ __('Tenants') }}</a></li>
-    <li><a href="{{ route('central.tenants.show', $tenant) }}">{{ $tenant->name }} Databases</a></li>
+    <li><a href="{{ route('central.tenants.show', $tenant) }}">{{ $tenant->name }} {{ __('Databases') }}</a></li>
 @endsection
 
 @section('actions')
@@ -37,12 +37,12 @@
                             @endif
                         </x-ui.table.cell>
 
-                        <x-ui.table.cell>{{ $database->type->value }}</x-ui.table.cell>
+                        <x-ui.table.cell>{{ __($database->type->value) }}</x-ui.table.cell>
                         <x-ui.table.cell>{{ $database->driver->value }}</x-ui.table.cell>
 
                         <x-ui.table.cell>
                             <x-ui.badge :tone="$database->status->value === 'active' ? 'success' : 'warning'">
-                                {{ $database->status->value }}
+                                {{ __($database->status->value) }}
                             </x-ui.badge>
                         </x-ui.table.cell>
 
@@ -67,7 +67,7 @@
                 <x-ui.input name="name" :label="__('Name')" icon="hdd" :value="old('name')" :placeholder="__('germany')" />
 
                 <x-ui.select name="driver" :label="__('Driver')" :selected="old('driver', 'sqlite')"
-                             :options="['sqlite' => 'sqlite', 'mysql' => 'mysql']" />
+                             :options="['sqlite' => __('sqlite'), 'mysql' => __('mysql')]" />
 
                 <x-ui.checkbox name="is_default" value="1" :label="__('Make default')" />
 

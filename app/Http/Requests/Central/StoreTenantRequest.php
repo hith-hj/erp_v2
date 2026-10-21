@@ -82,7 +82,7 @@ final class StoreTenantRequest extends FormRequest
 
         if ($plan === null) {
             throw ValidationException::withMessages([
-                'plan' => 'No plan is available to provision this tenant.',
+                'plan' => __('No plan is available to provision this tenant.'),
             ]);
         }
 

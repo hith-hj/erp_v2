@@ -29,6 +29,37 @@ it('rejects unsupported locales and external return addresses', function () {
     }
 });
 
+it('keeps English and Arabic catalogues complete with matching replacement parameters', function () {
+    $english = json_decode(file_get_contents(lang_path('en.json')), true, flags: JSON_THROW_ON_ERROR);
+    $arabic = json_decode(file_get_contents(lang_path('ar.json')), true, flags: JSON_THROW_ON_ERROR);
+    $englishKeys = array_keys($english);
+    $arabicKeys = array_keys($arabic);
+    sort($englishKeys);
+    sort($arabicKeys);
+    expect($arabicKeys)->toBe($englishKeys);
+
+    foreach ($english as $key => $value) {
+        expect(trim($arabic[$key]))->not->toBe('');
+        preg_match_all('/:[a-zA-Z_]+/', $value, $englishParameters);
+        preg_match_all('/:[a-zA-Z_]+/', $arabic[$key], $arabicParameters);
+        sort($englishParameters[0]);
+        sort($arabicParameters[0]);
+        expect($arabicParameters[0])->toBe($englishParameters[0]);
+    }
+});
+
+it('translates login validation and authentication failures into Arabic', function () {
+    $url = 'http://'.central_host().'/login';
+    $this->withSession(['locale' => 'ar'])->post($url, [])->assertSessionHasErrors([
+        'email' => 'حقل البريد الإلكتروني مطلوب.',
+        'password' => 'حقل كلمة المرور مطلوب.',
+    ]);
+    $this->withSession(['locale' => 'ar'])->post($url, [
+        'email' => 'missing@example.test', 'password' => 'wrong-password',
+    ])->assertSessionHasErrors(['email' => 'بيانات تسجيل الدخول غير صحيحة.']);
+    expect(app()->getLocale())->toBe('en');
+});
+
 it('renders standalone navigation items', function () {
     $uri = '/_standalone-navigation';
     Illuminate\Support\Facades\Route::middleware('web')->get($uri, fn () => view('partials.sidenav', [

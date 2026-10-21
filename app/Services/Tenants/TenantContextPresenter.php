@@ -12,6 +12,7 @@ use App\Models\Central\TenantDatabase;
 use App\Models\Primary\User as PrimaryUser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Builds the read model behind the tenant dashboard and the operational
@@ -46,11 +47,23 @@ final class TenantContextPresenter
         $tenant?->setRelation('databases', $accessible);
         $tenant?->setRelation('primaryDatabase', $tenant->primaryDatabase());
 
+        $canManageUsers = Gate::forUser($user)->allows('manage-users');
+        $teamSummary = $canManageUsers
+            ? PrimaryUser::query()->selectRaw('is_active, COUNT(*) as total')->groupBy('is_active')->pluck('total', 'is_active')
+            : collect();
+
         return [
             'tenant' => $tenant,
             'primaryDatabase' => $tenant?->getRelation('primaryDatabase'),
             'accessibleOperationalDatabaseCount' => $accessible->count(),
             'selectedOperationalDatabase' => $this->selected($accessible),
+            'dashboardUser' => $user,
+            'dashboardDatabases' => $accessible->take(5),
+            'accessibleStorageBytes' => $accessible->sum('size_bytes'),
+            'dashboardRoles' => $user instanceof PrimaryUser ? $user->roles->pluck('name') : collect(),
+            'canManageUsers' => $canManageUsers,
+            'activeUserCount' => (int) $teamSummary->get(1, 0),
+            'suspendedUserCount' => (int) $teamSummary->get(0, 0),
         ];
     }
 

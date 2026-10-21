@@ -44,6 +44,12 @@ final class TenantSessionManager
         return $this->connection()->table($this->table())->where('tenant_id', $tenant->id)->delete();
     }
 
+    public function revokeForUser(Tenant $tenant, string $userId): int
+    {
+        return $this->connection()->table($this->table())
+            ->where('tenant_id', $tenant->id)->where('user_id', $userId)->delete();
+    }
+
     /**
      * Forget session rows that predate tenant attribution, so the nullable
      * column does not accumulate unattributable rows forever.

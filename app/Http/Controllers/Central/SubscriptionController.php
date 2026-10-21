@@ -81,7 +81,7 @@ final class SubscriptionController extends Controller
 
         return redirect()
             ->route('central.subscriptions.show', $tenant)
-            ->with('status', 'Tenant "'.$tenant->name.'" is now bound to "'.$plan->name.'".');
+            ->with('status', __('Tenant ":tenant" is now bound to ":plan".', ['tenant' => $tenant->name, 'plan' => $plan->name]));
     }
 
     /**
@@ -104,7 +104,7 @@ final class SubscriptionController extends Controller
 
         return redirect()
             ->route('central.subscriptions.show', $tenant)
-            ->with('status', 'Term extended by '.$request->extraDays().' day(s).');
+            ->with('status', __('Term extended by :days day(s).', ['days' => $request->extraDays()]));
     }
 
     /**
@@ -126,7 +126,7 @@ final class SubscriptionController extends Controller
 
         return redirect()
             ->route('central.subscriptions.show', $tenant)
-            ->with('status', 'Feature "'.$request->featureKey().'" granted on top of the plan.');
+            ->with('status', __('Feature ":key" granted on top of the plan.', ['key' => $request->featureKey()]));
     }
 
     /**
@@ -148,7 +148,7 @@ final class SubscriptionController extends Controller
 
         return redirect()
             ->route('central.subscriptions.show', $tenant)
-            ->with('status', 'Limit "'.$request->limitKey().'" raised by '.$request->delta().'.');
+            ->with('status', __('Limit ":key" raised by :delta.', ['key' => $request->limitKey(), 'delta' => $request->delta()]));
     }
 
     /**
@@ -165,7 +165,7 @@ final class SubscriptionController extends Controller
 
         return redirect()
             ->route('central.subscriptions.show', $tenant)
-            ->with('status', 'Subscription cancelled. The tenant is now read-only.');
+            ->with('status', __('Subscription cancelled. The tenant is now read-only.'));
     }
 
     /**

@@ -32,7 +32,7 @@ final class HandoffController extends Controller
         $tenant = tenant();
 
         if (! $tenant instanceof Tenant) {
-            abort(503, 'Tenant context has not been resolved.');
+            abort(503, __('Tenant context has not been resolved.'));
         }
 
         try {
@@ -45,6 +45,6 @@ final class HandoffController extends Controller
 
         return redirect()
             ->route('tenant.dashboard')
-            ->with('status', 'Signed in to '.$tenant->name.' from the central console.');
+            ->with('status', __('Signed in to :name from the central console.', ['name' => $tenant->name]));
     }
 }

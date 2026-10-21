@@ -27,17 +27,17 @@
                 $features = $plan->features();
 
                 $limitSummary = $limits === []
-                    ? 'inherits everything'
-                    : collect($limits)->map(fn ($value, $key): string => $key.' = '.$value)->implode(', ');
+                    ? __('inherits everything')
+                    : collect($limits)->map(fn ($value, $key): string => __($key).' = '.$value)->implode(', ');
 
                 // An explicit deny is shown as such: a child that writes
                 // `false` is overriding its parent, not staying silent.
                 $featureSummary = $features === []
-                    ? 'inherits everything'
+                    ? __('inherits everything')
                     : collect($features)->map(
                         fn ($definition, $key): string => ($definition['enabled'] ?? false)
                             ? $key
-                            : 'no '.$key
+                            : __('no').' '.$key
                     )->implode(', ');
             @endphp
 
@@ -52,7 +52,7 @@
 
                     @if ($plan->parent_id !== null)
                         <div class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                            inherits {{ $plan->parent?->name ?? 'a missing template' }}
+                            {{ __('inherits') }} {{ $plan->parent?->name ?? __('a missing template') }}
                         </div>
                     @endif
                 </x-ui.table.cell>

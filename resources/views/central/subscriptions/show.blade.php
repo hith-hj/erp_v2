@@ -36,7 +36,7 @@
                     <div>
                         <dt class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ __('Plan') }}</dt>
                         <dd class="mt-1 text-sm font-medium">
-                            {{ $plan?->name ?? 'a missing template' }}
+                            {{ $plan?->name ?? __('a missing template') }}
                             @if ($plan !== null)
                                 <span class="ms-2 font-mono text-xs text-slate-500 dark:text-slate-400">{{ $plan->slug }}</span>
                             @endif
@@ -46,7 +46,7 @@
                     <div>
                         <dt class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ __('Status') }}</dt>
                         <dd class="mt-1">
-                            <x-ui.badge :tone="$statusTone">{{ $subscription->status->value }}</x-ui.badge>
+                            <x-ui.badge :tone="$statusTone">{{ __($subscription->status->value) }}</x-ui.badge>
 
                             <x-ui.badge :tone="$subscription->allowsWrite() ? 'success' : 'danger'" class="ms-1">
                                 {{ $subscription->allowsWrite() ? 'writes allowed' : 'read-only' }}
@@ -59,7 +59,7 @@
                         <dd class="mt-1 text-sm">
                             {{ $subscription->starts_at?->toFormattedDateString() ?? '—' }}
                             <span class="mx-1 text-slate-400">→</span>
-                            {{ $subscription->ends_at?->toFormattedDateString() ?? 'perpetual' }}
+                            {{ $subscription->ends_at?->toFormattedDateString() ?? __('perpetual') }}
                         </dd>
                     </div>
 
@@ -109,7 +109,7 @@
                             <x-ui.table.cell numeric>{{ $row['override'] ?? '—' }}</x-ui.table.cell>
                             <x-ui.table.cell numeric>{{ $row['delta'] > 0 ? '+'.$row['delta'] : '—' }}</x-ui.table.cell>
                             <x-ui.table.cell numeric class="font-semibold">
-                                {{ $row['effective'] ?? 'unbounded' }}
+                                {{ $row['effective'] ?? __('unbounded') }}
                             </x-ui.table.cell>
                         </x-ui.table.row>
                     @endforeach
@@ -146,7 +146,7 @@
 
                     <x-ui.input name="ends_at" type="date" :label="__('Ends')"
                                 :value="old('ends_at', $subscription?->ends_at?->toDateString())"
-                                hint="Blank means perpetual." />
+                                :hint="__('Blank means perpetual.')" />
                 </div>
 
                 @if ($limitKeys !== [])
@@ -157,12 +157,12 @@
                             @foreach ($limitKeys as $limit)
                                 <x-ui.input
                                     :name="'limits['.$limit->value.']'"
-                                    :label="$limit->value"
+                                    :label="__($limit->value)"
                                     type="number"
                                     min="0"
                                     step="1"
                                     :value="$oldLimits[$limit->value] ?? $overrides[$limit->value] ?? ''"
-                                    hint="Blank inherits the plan's value."
+                                    :hint="__('Blank inherits the plan\'s value.')"
                                 />
                             @endforeach
                         </div>
@@ -186,7 +186,7 @@
                                     :id="'override-'.str_replace('.', '-', $key)"
                                     :label="$key"
                                     :selected="$current"
-                                    :options="['' => 'Use the plan', '1' => 'Force allow', '0' => 'Opt out']"
+                                    :options="['' => __('Use the plan'), '1' => __('Force allow'), '0' => __('Opt out')]"
                                 />
                             @endforeach
                         </div>
@@ -244,7 +244,7 @@
                                      :selected="old('feature_key')" required />
 
                         <x-ui.input name="ends_at" type="date" :label="__('Until')" :value="old('ends_at')"
-                                    hint="Blank = permanent grant." />
+                                    :hint="__('Blank = permanent grant.')" />
 
                         <x-ui.input name="reason" :label="__('Reason')" :value="old('reason')" />
 
@@ -265,7 +265,7 @@
                                 :value="old('delta', 1)" required />
 
                     <x-ui.input name="ends_at" type="date" :label="__('Until')" :value="old('ends_at')"
-                                hint="Blank = permanent." />
+                                :hint="__('Blank = permanent.')" />
 
                     <x-ui.input name="reason" :label="__('Reason')" :value="old('reason')" />
 
@@ -301,7 +301,7 @@
 
                         <x-ui.table.row>
                             <x-ui.table.cell>
-                                <x-ui.badge tone="info">{{ $extension->kind->value }}</x-ui.badge>
+                                <x-ui.badge tone="info">{{ __($extension->kind->value) }}</x-ui.badge>
                             </x-ui.table.cell>
                             <x-ui.table.cell class="font-medium">{{ $effect }}</x-ui.table.cell>
                             <x-ui.table.cell muted>
@@ -345,7 +345,7 @@
 
                     @foreach ($history as $row)
                         <x-ui.table.row>
-                            <x-ui.table.cell class="font-medium">{{ $row->plan?->name ?? 'a missing template' }}</x-ui.table.cell>
+                            <x-ui.table.cell class="font-medium">{{ $row->plan?->name ?? __('a missing template') }}</x-ui.table.cell>
 
                             <x-ui.table.cell>
                                 <x-ui.badge :tone="match ($row->status->value) {
@@ -354,12 +354,12 @@
                                     'expired' => 'danger',
                                     default => 'neutral',
                                 }">
-                                    {{ $row->status->value }}
+                                    {{ __($row->status->value) }}
                                 </x-ui.badge>
                             </x-ui.table.cell>
 
                             <x-ui.table.cell muted>{{ $row->starts_at?->toFormattedDateString() ?? '—' }}</x-ui.table.cell>
-                            <x-ui.table.cell muted>{{ $row->ends_at?->toFormattedDateString() ?? 'perpetual' }}</x-ui.table.cell>
+                            <x-ui.table.cell muted>{{ $row->ends_at?->toFormattedDateString() ?? __('perpetual') }}</x-ui.table.cell>
                         </x-ui.table.row>
                     @endforeach
                 </x-ui.table>

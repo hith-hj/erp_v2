@@ -7,6 +7,25 @@ serving connection resolved per request.
 This is the base layer. ERP domain features (inventory, invoicing, ledgers) are
 built on top of it.
 
+## Tenant user administration
+
+Tenant administrators can open **Users** and **Roles and permissions** to create
+and edit employees, assign roles and additional permissions, grant or revoke
+operational databases, review user audit history, suspend or activate accounts,
+and delete accounts. User administration does not require selecting an operational
+database. Only the `admin` role can administer users and database access.
+
+Suspended accounts cannot sign in or continue an existing session. Deletion
+revokes grants and preserves the account and audit history for read-only review.
+An administrator cannot suspend, delete, or demote their own account. The admin
+role is protected; custom roles can be created and assigned permissions from the
+application's permission catalog. Direct user permissions add to role permissions.
+
+After updating an existing installation, run `php artisan tenant:migrate-primary`
+to add account status, soft deletion, and direct permission assignments to each
+tenant primary database. Existing accounts remain active. No operational database
+migration is required for user administration.
+
 ## The three databases per tenant
 
 | Database | Connection | Holds | Migrations |
@@ -34,6 +53,10 @@ composer run setup     # install, .env, key:generate, migrate, npm install, buil
 composer run fresh     # wipe and re-seed every database (development)
 composer run dev       # serve + queue + vite
 ```
+
+## Translations
+
+The interface supports English (`en`) and Arabic (`ar`), with right-to-left layout for Arabic. The language selector stores the choice in the session. Interface messages live in `lang/en.json` and `lang/ar.json`; authentication, validation, and pagination messages use the framework language files under `lang/`. Wrap interface text in `__()`, add matching entries to both JSON catalogues, and use named placeholders such as `:name` for dynamic values. Keep user-entered names and technical identifiers unchanged. `PresentationTest` checks catalogue parity, replacement parameters, and Arabic login feedback; `UserManagementTest` checks Arabic user and role screens.
 
 ## Testing
 

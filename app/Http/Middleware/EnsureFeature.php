@@ -43,7 +43,7 @@ final class EnsureFeature
 
         foreach ($features as $feature) {
             if (! $this->features->allows($tenant, $feature)) {
-                abort(403, 'Your plan does not include ['.$feature.'].');
+                abort(403, __('Your plan does not include [:feature].', ['feature' => $feature]));
             }
         }
 

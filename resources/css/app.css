@@ -20,5 +20,14 @@
 
 html.dark { --accent-light: var(--accent-dark, #a5b4fc); }
 
+/* Hide scrollbar chrome while preserving native scrolling. */
+* {
+    scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+    display: none;
+}
+
 [x-cloak] { display: none !important; }
 dialog::backdrop { background: rgb(15 23 42 / .6); }

@@ -23,6 +23,20 @@ return [
                 // the selector itself (Spec §16). Visibility is derived from
                 // the route's `can:` middleware, never declared here.
             ],
+            [
+                'label' => 'Users',
+                'url' => route('tenant.users.index'),
+                'icon' => 'bi-people',
+                'route' => 'tenant.users.index',
+                'routes' => ['tenant.users.*'],
+            ],
+            [
+                'label' => 'Roles and permissions',
+                'url' => route('tenant.roles.index'),
+                'icon' => 'bi-shield-lock',
+                'route' => 'tenant.roles.index',
+                'routes' => ['tenant.roles.*'],
+            ],
         ],
     ],
     [

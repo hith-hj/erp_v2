@@ -1,0 +1,289 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\DatabaseStatus;
+use App\Models\Primary\ActivityLog;
+use App\Models\Primary\Permission;
+use App\Models\Primary\Role;
+use App\Models\Primary\User;
+use App\Services\Database\TenantConnectionManager;
+use App\Services\Users\TenantUserAdministration;
+use Database\Seeders\Primary\RbacSeeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+
+beforeEach(function () {
+    $this->tenant = create_tenant_with_domain('acme.localhost');
+    create_tenant_primary_database($this->tenant);
+    $this->database = create_operational_database($this->tenant);
+    $this->seed(RbacSeeder::class);
+    $this->admin = create_tenant_user('admin@acme.test');
+    $this->adminRole = Role::where('name', 'admin')->firstOrFail();
+    $this->admin->roles()->attach($this->adminRole);
+    $this->employee = create_tenant_user('employee@acme.test');
+    $this->actingAs($this->admin, 'tenant');
+    $this->base = 'http://acme.localhost';
+});
+
+function tenantUserPayload(User $user, array $extra = []): array
+{
+    return array_merge(['name' => $user->name, 'email' => $user->email, 'roles' => [], 'permissions' => []], $extra);
+}
+
+it('renders user and role management in Arabic including filters hints and feedback', function () {
+    $this->withSession(['locale' => 'ar'])->get($this->base.'/users')->assertOk()
+        ->assertSee('lang="ar" dir="rtl"', false)->assertSee('المستخدمون')->assertSee('جميع المستخدمين الحاليين')
+        ->assertDontSee('All current users');
+    $this->get($this->base.'/roles/create')->assertOk()->assertSee('دور جديد')
+        ->assertSee('استخدم أحرفاً لاتينية صغيرة')->assertDontSee('Use lowercase letters');
+    $this->get($this->base.'/users/'.$this->employee->id)->assertOk()
+        ->assertSee('سجل التدقيق')->assertSee('إجراءات نفذها هذا المستخدم أو تتعلق به');
+    $this->put($this->base.'/users/'.$this->employee->id, tenantUserPayload($this->employee))
+        ->assertRedirect()->assertSessionHas('status', 'تم تحديث المستخدم.');
+    expect(app()->getLocale())->toBe('en');
+});
+
+it('serves user and role screens without requiring an operational database grant', function () {
+    foreach (['/users', '/users/create', '/users/'.$this->employee->id, '/users/'.$this->employee->id.'/edit', '/users/'.$this->employee->id.'/databases', '/roles', '/roles/create', '/roles/'.$this->adminRole->id.'/edit'] as $path) {
+        $this->get($this->base.$path)->assertOk();
+    }
+    $this->get($this->base.'/dashboard')->assertSee('Users')->assertSee('Roles and permissions');
+    $this->database->delete();
+    $this->get($this->base.'/users')->assertOk();
+});
+
+it('creates a user with tenant local roles and additional permissions and a secret free audit entry', function () {
+    $role = Role::where('name', 'user')->firstOrFail();
+    $permission = Permission::where('name', 'materials.view')->firstOrFail();
+    $this->post($this->base.'/users', [
+        'name' => 'New employee', 'email' => 'new@acme.test',
+        'password' => 'password123', 'password_confirmation' => 'password123',
+        'roles' => [$role->id], 'permissions' => [$permission->id],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $user = User::where('email', 'new@acme.test')->firstOrFail();
+    expect($user->is_active)->toBeTrue()->and(Hash::check('password123', $user->password))->toBeTrue()
+        ->and($user->hasRole('user'))->toBeTrue()->and($user->hasPermission('materials.view'))->toBeTrue()
+        ->and($user->hasPermission('materials.create'))->toBeFalse()->and($user->databases()->count())->toBe(0);
+    $audit = ActivityLog::where('actionable_id', $user->id)->firstOrFail();
+    expect($audit->action_type)->toBe('user.created')->and($audit->actor_id)->toBe($this->admin->id)
+        ->and(json_encode($audit->new_values))->not->toContain('password123')->not->toContain($user->password);
+});
+
+it('updates account details and replaces roles and permissions while preserving a blank password', function () {
+    $this->employee->roles()->attach(Role::where('name', 'manager')->firstOrFail());
+    $permission = Permission::where('name', 'materials.view')->firstOrFail();
+    $this->employee->permissions()->attach($permission);
+    $hash = $this->employee->password;
+    $this->put($this->base.'/users/'.$this->employee->id, tenantUserPayload($this->employee, [
+        'name' => 'Updated employee', 'password' => '',
+    ]))->assertRedirect()->assertSessionHasNoErrors();
+    $user = $this->employee->fresh();
+    expect($user->name)->toBe('Updated employee')->and($user->password)->toBe($hash)
+        ->and($user->roles()->count())->toBe(0)->and($user->permissions()->count())->toBe(0);
+});
+
+it('validates duplicate email invalid role and mismatched passwords', function () {
+    $this->post($this->base.'/users', [
+        'name' => 'Bad input', 'email' => $this->admin->email, 'roles' => ['not-a-role'],
+        'password' => 'short', 'password_confirmation' => 'different',
+    ])->assertSessionHasErrors(['email', 'roles.0', 'password']);
+    expect(User::count())->toBe(2);
+});
+
+it('denies every administration action to non admins even with wildcard user permissions', function () {
+    $this->employee->permissions()->attach(Permission::where('name', 'users.*')->firstOrFail());
+    $this->actingAs($this->employee->fresh(), 'tenant');
+    foreach (['/users', '/users/create', '/users/'.$this->admin->id, '/users/'.$this->admin->id.'/databases', '/roles'] as $path) {
+        $this->get($this->base.$path)->assertForbidden();
+    }
+    $this->post($this->base.'/users', [])->assertForbidden();
+    $this->put($this->base.'/users/'.$this->admin->id, [])->assertForbidden();
+    $this->patch($this->base.'/users/'.$this->admin->id.'/status', ['is_active' => false])->assertForbidden();
+    $this->delete($this->base.'/users/'.$this->admin->id)->assertForbidden();
+    $this->put($this->base.'/users/'.$this->admin->id.'/databases', [])->assertForbidden();
+    $this->post($this->base.'/roles', [])->assertForbidden();
+    $this->get($this->base.'/dashboard')->assertDontSee('Roles and permissions');
+});
+
+it('suspends and activates an employee and revokes only their tenant sessions', function () {
+    $table = config('session.tables.tenant');
+    foreach ([['own', $this->tenant->id, $this->employee->id], ['admin', $this->tenant->id, $this->admin->id], ['foreign', '01ARZ3NDEKTSV4RRFFQ69G5FAV', $this->employee->id]] as [$id, $tenant, $user]) {
+        DB::connection(config('session.connections.tenant'))->table($table)->insert([
+            'id' => $id, 'tenant_id' => $tenant, 'user_id' => $user, 'payload' => '', 'last_activity' => time(),
+        ]);
+    }
+    $url = $this->base.'/users/'.$this->employee->id.'/status';
+    $this->patch($url, ['is_active' => false])->assertRedirect()->assertSessionHasNoErrors();
+    expect($this->employee->fresh()->is_active)->toBeFalse();
+    $rows = DB::connection(config('session.connections.tenant'))->table($table)->pluck('id')->all();
+    expect($rows)->not->toContain('own')->toContain('admin')->toContain('foreign');
+    $this->patch($url, ['is_active' => true])->assertRedirect();
+    expect($this->employee->fresh()->is_active)->toBeTrue();
+});
+
+it('blocks suspended login and terminates an already authenticated suspended account', function () {
+    $this->employee->is_active = false;
+    $this->employee->save();
+    auth('tenant')->logout();
+    $this->post($this->base.'/login', ['email' => $this->employee->email, 'password' => 'password'])
+        ->assertSessionHasErrors('email');
+    $this->assertGuest('tenant');
+    $this->actingAs($this->employee, 'tenant')->get($this->base.'/dashboard')->assertRedirect($this->base.'/login');
+    $this->assertGuest('tenant');
+});
+
+it('allows activated accounts to log in again', function () {
+    $this->patch($this->base.'/users/'.$this->employee->id.'/status', ['is_active' => false])->assertRedirect();
+    $this->patch($this->base.'/users/'.$this->employee->id.'/status', ['is_active' => true])->assertRedirect();
+    auth('tenant')->logout();
+    $this->post($this->base.'/login', ['email' => $this->employee->email, 'password' => 'password'])->assertRedirect($this->base.'/dashboard');
+    $this->assertAuthenticatedAs($this->employee->fresh(), 'tenant');
+});
+
+it('prevents self suspension deletion and removal of the administrator role', function () {
+    $this->patch($this->base.'/users/'.$this->admin->id.'/status', ['is_active' => false])->assertSessionHasErrors('user');
+    $this->delete($this->base.'/users/'.$this->admin->id)->assertSessionHasErrors('user');
+    $this->put($this->base.'/users/'.$this->admin->id, tenantUserPayload($this->admin))->assertSessionHasErrors('user');
+    expect($this->admin->fresh()->is_active)->toBeTrue()->and($this->admin->fresh()->hasRole('admin'))->toBeTrue();
+});
+
+it('allows another administrator to be demoted without losing the last active admin', function () {
+    $this->employee->roles()->attach($this->adminRole);
+    $this->put($this->base.'/users/'.$this->employee->id, tenantUserPayload($this->employee))->assertRedirect()->assertSessionHasNoErrors();
+    expect($this->employee->fresh()->hasRole('admin'))->toBeFalse()->and($this->admin->fresh()->hasRole('admin'))->toBeTrue();
+});
+
+it('assigns and revokes databases on a page without touching other grants', function () {
+    $other = create_operational_database($this->tenant, ['name' => 'Other', 'is_default' => false]);
+    grant_operational_database_access($this->employee, $other);
+    $url = $this->base.'/users/'.$this->employee->id.'/databases';
+    $this->put($url, ['scope' => [$this->database->id], 'databases' => [$this->database->id]])->assertRedirect()->assertSessionHasNoErrors();
+    expect($this->employee->canAccessDatabase($this->database))->toBeTrue()->and($this->employee->canAccessDatabase($other))->toBeTrue();
+    $this->put($url, ['scope' => [$this->database->id]])->assertRedirect()->assertSessionHasNoErrors();
+    expect($this->employee->canAccessDatabase($this->database))->toBeFalse()->and($this->employee->canAccessDatabase($other))->toBeTrue();
+    expect(ActivityLog::where('actionable_id', $this->employee->id)->where('action_type', 'user.database-access-updated')->count())->toBe(2);
+});
+
+it('rejects inactive new grants but allows revoking an existing inactive grant', function () {
+    $url = $this->base.'/users/'.$this->employee->id.'/databases';
+    $this->database->update(['status' => DatabaseStatus::SUSPENDED]);
+    $this->put($url, ['scope' => [$this->database->id], 'databases' => [$this->database->id]])->assertSessionHasErrors('databases');
+    grant_operational_database_access($this->employee, $this->database);
+    $this->put($url, ['scope' => [$this->database->id], 'databases' => []])->assertRedirect()->assertSessionHasNoErrors();
+    expect($this->employee->databases()->count())->toBe(0);
+});
+
+it('rejects foreign primary out of scope and missing scope database edits', function () {
+    $foreignTenant = create_tenant_with_domain('globex.localhost');
+    $foreign = create_operational_database($foreignTenant);
+    $url = $this->base.'/users/'.$this->employee->id.'/databases';
+    foreach ([$foreign->id, $this->tenant->primaryDatabase()->id] as $id) {
+        $this->put($url, ['scope' => [$id], 'databases' => [$id]])->assertSessionHasErrors('scope.0');
+    }
+    $this->put($url, ['scope' => [], 'databases' => [$this->database->id]])->assertSessionHasErrors('scope');
+    $other = create_operational_database($this->tenant, ['name' => 'Other', 'is_default' => false]);
+    $this->put($url, ['scope' => [$other->id], 'databases' => [$this->database->id]])->assertSessionHasErrors('databases');
+});
+
+it('deletes a user revokes their grants and preserves their audit history', function () {
+    grant_operational_database_access($this->employee, $this->database);
+    $this->employee->roles()->attach(Role::where('name', 'user')->firstOrFail());
+    $this->delete($this->base.'/users/'.$this->employee->id)->assertRedirect();
+    expect(User::find($this->employee->id))->toBeNull()
+        ->and(User::withTrashed()->findOrFail($this->employee->id)->trashed())->toBeTrue()
+        ->and($this->employee->databases()->count())->toBe(0)->and($this->employee->roles()->count())->toBe(0);
+    $this->get($this->base.'/users/'.$this->employee->id)->assertOk()->assertSee('user.deleted');
+    $this->get($this->base.'/users?status=deleted')->assertOk()->assertSee($this->employee->email);
+    $this->get($this->base.'/users/'.$this->employee->id.'/edit')->assertNotFound();
+    $this->patch($this->base.'/users/'.$this->employee->id.'/status', ['is_active' => true])->assertNotFound();
+});
+
+it('rolls back changes when the administration audit cannot be written', function () {
+    DB::connection('primary')->statement('DROP TABLE activity_log');
+    try {
+        app(TenantUserAdministration::class)->save($this->admin, $this->employee, tenantUserPayload($this->employee, ['name' => 'Must roll back']));
+        $this->fail('Expected audit failure.');
+    } catch (Illuminate\Database\QueryException) {
+        expect($this->employee->fresh()->name)->toBe($this->employee->name);
+    }
+});
+
+it('includes user performed operations in the audit view and isolates unrelated entries', function () {
+    foreach ([[$this->employee->id, 'performed-by-employee'], [$this->admin->id, 'unrelated-admin-operation']] as [$actor, $action]) {
+        $log = new ActivityLog;
+        $log->fill(['action_type' => $action, 'actionable_type' => 'test-record', 'actionable_id' => 'record', 'actor_id' => $actor]);
+        $log->created_at = now();
+        $log->save();
+    }
+    $this->get($this->base.'/users/'.$this->employee->id)->assertOk()->assertSee('performed-by-employee')->assertDontSee('unrelated-admin-operation');
+});
+
+it('creates edits and deletes custom roles and their permission grants', function () {
+    $permission = Permission::where('name', 'materials.view')->firstOrFail();
+    $this->post($this->base.'/roles', ['name' => 'reader', 'permissions' => [$permission->id]])->assertRedirect()->assertSessionHasNoErrors();
+    $role = Role::where('name', 'reader')->firstOrFail();
+    $this->employee->roles()->attach($role);
+    expect($this->employee->fresh()->hasPermission('materials.view'))->toBeTrue();
+    $this->delete($this->base.'/roles/'.$role->id)->assertSessionHasErrors('role');
+    $this->put($this->base.'/roles/'.$role->id, ['name' => 'reader', 'permissions' => []])->assertRedirect()->assertSessionHasNoErrors();
+    expect($this->employee->fresh()->hasPermission('materials.view'))->toBeFalse();
+    $this->employee->roles()->detach($role);
+    $this->delete($this->base.'/roles/'.$role->id)->assertRedirect()->assertSessionHasNoErrors();
+    expect(Role::find($role->id))->toBeNull();
+});
+
+it('protects the administrator role against renaming permission replacement and deletion', function () {
+    $this->put($this->base.'/roles/'.$this->adminRole->id, ['name' => 'renamed', 'permissions' => []])->assertSessionHasErrors('role');
+    $this->delete($this->base.'/roles/'.$this->adminRole->id)->assertSessionHasErrors('role');
+    expect($this->adminRole->fresh()->name)->toBe('admin');
+});
+
+it('does not expose users from another tenant', function () {
+    $otherTenant = create_tenant_with_domain('globex.localhost');
+    create_tenant_primary_database($otherTenant);
+    $foreign = create_tenant_user('foreign@globex.test');
+    app(TenantConnectionManager::class)->initializeTenant($this->tenant);
+    $this->get($this->base.'/users/'.$foreign->id)->assertNotFound();
+    $this->get($this->base.'/users')->assertDontSee('foreign@globex.test');
+    $this->put($this->base.'/users/'.$foreign->id, tenantUserPayload($this->employee))->assertNotFound();
+});
+
+it('revokes database access for suspended accounts without discarding dormant grants', function () {
+    grant_operational_database_access($this->employee, $this->database);
+    $this->patch($this->base.'/users/'.$this->employee->id.'/status', ['is_active' => false])->assertRedirect();
+    expect($this->employee->fresh()->canAccessDatabase($this->database))->toBeFalse()
+        ->and($this->employee->databases()->count())->toBe(1);
+    $this->patch($this->base.'/users/'.$this->employee->id.'/status', ['is_active' => true])->assertRedirect();
+    expect($this->employee->fresh()->canAccessDatabase($this->database))->toBeTrue();
+});
+
+it('resets a password and removes sessions without exposing secrets in audit history', function () {
+    $this->put($this->base.'/users/'.$this->employee->id, tenantUserPayload($this->employee, [
+        'password' => 'new-password123', 'password_confirmation' => 'new-password123',
+    ]))->assertRedirect()->assertSessionHasNoErrors();
+    expect(Hash::check('new-password123', $this->employee->fresh()->password))->toBeTrue();
+    $audit = ActivityLog::where('actionable_id', $this->employee->id)->firstOrFail();
+    expect($audit->new_values['password_changed'])->toBeTrue()
+        ->and(json_encode($audit->toArray()))->not->toContain('new-password123')->not->toContain($this->employee->fresh()->password);
+});
+
+it('rejects malformed role names and unknown permissions without changing roles', function () {
+    $this->post($this->base.'/roles', ['name' => ['invalid'], 'permissions' => ['invalid']])
+        ->assertSessionHasErrors(['name', 'permissions.0']);
+    expect(Role::count())->toBe(3);
+});
+
+it('escapes employee names and audit values in rendered screens', function () {
+    $name = '<script>alert(1)</script>';
+    $this->put($this->base.'/users/'.$this->employee->id, tenantUserPayload($this->employee, ['name' => $name]))->assertRedirect();
+    $this->get($this->base.'/users/'.$this->employee->id)->assertOk()->assertSee($name)->assertDontSee($name, false);
+});
+
+it('paginates employees and filters the account list', function () {
+    User::factory()->count(27)->create();
+    $this->get($this->base.'/users')->assertOk()->assertViewHas('users', fn ($users) => $users->count() === 25 && $users->total() === 29);
+    $this->get($this->base.'/users?search=employee%40acme.test')->assertOk()
+        ->assertViewHas('users', fn ($users) => $users->total() === 1);
+});

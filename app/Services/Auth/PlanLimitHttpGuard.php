@@ -25,9 +25,9 @@ final class PlanLimitHttpGuard
         try {
             $this->limits->assertUsageWithinLimits($tenant);
         } catch (PlanLimitExceededException) {
-            abort(403, 'The tenant has exceeded its plan database limits.');
+            abort(403, __('The tenant has exceeded its plan database limits.'));
         } catch (TenantException) {
-            abort(500, 'The tenant plan is not configured.');
+            abort(500, __('The tenant plan is not configured.'));
         }
     }
 }

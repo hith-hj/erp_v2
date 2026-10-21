@@ -72,6 +72,6 @@ final class DashboardController extends Controller
 
         return redirect()
             ->route('tenant.settings')
-            ->with('status', 'Appearance settings saved.');
+            ->with('status', __('Appearance settings saved.'));
     }
 }

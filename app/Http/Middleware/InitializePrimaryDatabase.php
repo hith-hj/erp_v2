@@ -29,13 +29,13 @@ final class InitializePrimaryDatabase
         $tenant = app(TenantContext::class)->tenant();
 
         if ($tenant === null) {
-            abort(503, 'Tenant context has not been resolved.');
+            abort(503, __('Tenant context has not been resolved.'));
         }
 
         try {
             $this->connections->initializeTenant($tenant);
         } catch (TenantException) {
-            abort(503, 'The tenant primary database is unavailable.');
+            abort(503, __('The tenant primary database is unavailable.'));
         }
 
         return $next($request);

@@ -12,7 +12,7 @@
                 @csrf
                 <x-ui.input name="name" :label="__('Name')" :value="old('name')" />
                 <x-ui.select name="driver" :label="__('Driver')" :selected="old('driver', 'sqlite')"
-                             :options="['sqlite' => 'sqlite', 'mysql' => 'mysql']" />
+                             :options="['sqlite' => __('sqlite'), 'mysql' => __('mysql')]" />
                 <x-ui.checkbox name="is_default" value="1" :label="__('Make default')" />
                 <x-ui.button type="submit">{{ __('Provision database') }}</x-ui.button>
             </form>
@@ -22,7 +22,7 @@
         <p>{{ __('Access changes apply only to users shown on this page.') }}</p>
         @forelse ($databases as $database)
             <x-ui.card :title="$database->name">
-                <p class="mb-3">{{ $database->status->value }}{{ $database->is_default ? ' · Default' : '' }}</p>
+                <p class="mb-3">{{ __($database->status->value) }}{{ $database->is_default ? ' · '.__('Default') : '' }}</p>
                 @if ($users->isNotEmpty())
                     <form method="POST" action="{{ route('tenant.database-management.access', $database) }}" class="space-y-3"
                           data-confirm="{{ __('Update access to :name? Removed users lose access immediately.', ['name' => $database->name]) }}">

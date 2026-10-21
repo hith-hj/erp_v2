@@ -27,7 +27,7 @@ final class OperationalDatabaseGuard
         $operationalDatabase = operationalDatabase();
 
         if (! $operationalDatabase instanceof TenantDatabase) {
-            abort(409, 'No operational database is selected for this session.');
+            abort(409, __('No operational database is selected for this session.'));
         }
 
         return $operationalDatabase;

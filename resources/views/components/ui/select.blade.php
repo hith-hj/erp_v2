@@ -1,7 +1,7 @@
 {{--
     Labelled select.
 
-      <x-ui.select name="status" :label="__('Status')" :options="['active' => 'Active']" />
+      <x-ui.select name="status" :label="__('Status')" :options="['active' => __('Active')]" />
 
     `options` is a value => label map; pass `selected` to preselect (otherwise
     `old()` and the `value` prop are honoured, in that order).

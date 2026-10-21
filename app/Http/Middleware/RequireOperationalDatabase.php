@@ -73,7 +73,7 @@ final class RequireOperationalDatabase
         $tenant = app(TenantContext::class)->tenant();
 
         if ($tenant === null) {
-            abort(503, 'Tenant context has not been resolved.');
+            abort(503, __('Tenant context has not been resolved.'));
         }
 
         $selectedUlid = $this->selectedUlid($request);
@@ -85,16 +85,16 @@ final class RequireOperationalDatabase
                 // Stale or forged identifier: drop it and refuse the request.
                 $this->forgetSelection($request);
 
-                abort(403, 'The selected operational database is not available for this tenant.');
+                abort(403, __('The selected operational database is not available for this tenant.'));
             }
 
-            abort(409, 'No operational database is selected and no active default is configured.');
+            abort(409, __('No operational database is selected and no active default is configured.'));
         }
 
         if (! $this->userCanAccess($request, $operationalDatabase)) {
             $this->forgetSelection($request);
 
-            abort(403, 'You do not have access to the selected operational database.');
+            abort(403, __('You do not have access to the selected operational database.'));
         }
 
         $this->access->assertWithinPlanLimits($tenant);

@@ -9,6 +9,7 @@ declare(strict_types=1);
 */
 
 use App\Http\Middleware\EnsureCentralHost;
+use App\Http\Middleware\EnsureTenantUserActive;
 use App\Http\Middleware\IdentifyTenant;
 use App\Http\Middleware\InitializePrimaryDatabase;
 use App\Providers\CentralRouteServiceProvider;
@@ -37,6 +38,7 @@ it('defines the canonical tenant middleware chain', function () {
         'scoped-cache',
         'scoped-queue',
         'scoped-storage',
+        EnsureTenantUserActive::class,
     ]);
 });
 

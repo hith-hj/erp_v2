@@ -110,12 +110,12 @@
     </nav>
         
 
-    <div class="shrink-0 border-t border-slate-200  dark:border-slate-800">
+    <div class="h-[var(--shell-footer-h)] shrink-0 border-t border-slate-200 dark:border-slate-800">
         <button type="button"
                 id="sidebar-style-toggle"
                 x-on:click="toggleSidebarStyle()"
                 x-bind:title="sidebarStyleTitle"
-                class="flex w-full items-center gap-3  px-3 py-1 text-sm font-medium text-slate-500 transition hover:bg-slate-100 [html[data-sidebar=icons]_&]:justify-center [html[data-sidebar=icons]_&]:px-0 dark:text-slate-400 dark:hover:bg-slate-800">
+                class="flex h-full w-full items-center gap-1 px-3 text-sm font-medium text-slate-500 transition hover:bg-slate-100 [html[data-sidebar=icons]_&]:justify-center [html[data-sidebar=icons]_&]:px-0 dark:text-slate-400 dark:hover:bg-slate-800">
             <i class="bi bi-layout-sidebar w-5 shrink-0 text-center text-base" aria-hidden="true"></i>
             <span class="truncate [html[data-sidebar=icons]_&]:hidden" id="sidebar-style-label" x-text="sidebarStyleLabel">{{ __('Hide') }}</span>
         </button>

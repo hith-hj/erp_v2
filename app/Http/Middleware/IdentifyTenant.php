@@ -63,7 +63,7 @@ final class IdentifyTenant
         }
 
         if (! $tenant->canAuthenticate()) {
-            abort(403, 'This tenant is not active.');
+            abort(403, __('This tenant is not active.'));
         }
 
         app(TenantContext::class)->setTenant($tenant);

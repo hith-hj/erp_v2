@@ -62,6 +62,22 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
         Route::middleware('auth:tenant')->group(function (): void {
             Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
+            Route::middleware('can:manage-users')->group(function (): void {
+                Route::controller(App\Http\Controllers\Tenant\UserManagementController::class)->name('users.')->group(function (): void {
+                    Route::get('/users', 'index')->name('index');
+                    Route::get('/users/create', 'create')->name('create');
+                    Route::post('/users', 'store')->name('store');
+                    Route::get('/users/{user}/edit', 'edit')->name('edit');
+                    Route::put('/users/{user}', 'update')->name('update');
+                    Route::patch('/users/{user}/status', 'status')->name('status');
+                    Route::delete('/users/{user}', 'destroy')->name('destroy');
+                    Route::get('/users/{user}/databases', 'databases')->name('databases');
+                    Route::put('/users/{user}/databases', 'updateDatabases')->name('databases.update');
+                    Route::get('/users/{user}', 'show')->name('show');
+                });
+                Route::resource('roles', App\Http\Controllers\Tenant\RoleManagementController::class)->except('show');
+            });
+
             Route::controller(DashboardController::class)->group(function () {
                 Route::get('/dashboard', 'index')->name('dashboard');
                 Route::get('/profile', 'profile')->name('profile');

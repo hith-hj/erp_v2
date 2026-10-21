@@ -25,9 +25,9 @@ final class FeatureRequest extends FormRequest
     public static function typeOptions(): array
     {
         return [
-            'bool' => 'Capability — on or off',
-            'limit' => 'Limit — a ceiling described elsewhere',
-            'quota' => 'Quota — a metered allowance',
+            'bool' => __('Capability — on or off'),
+            'limit' => __('Limit — a ceiling described elsewhere'),
+            'quota' => __('Quota — a metered allowance'),
         ];
     }
 

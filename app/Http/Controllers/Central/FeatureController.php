@@ -57,7 +57,7 @@ final class FeatureController extends Controller
 
         return redirect()
             ->route('central.features.index')
-            ->with('status', 'Feature "'.$feature->key.'" added to the catalogue.');
+            ->with('status', __('Feature ":key" added to the catalogue.', ['key' => $feature->key]));
     }
 
     public function update(FeatureRequest $request, Feature $feature, UpdateFeature $update): RedirectResponse
@@ -66,7 +66,7 @@ final class FeatureController extends Controller
 
         return redirect()
             ->route('central.features.index')
-            ->with('status', 'Feature "'.$feature->key.'" updated.');
+            ->with('status', __('Feature ":key" updated.', ['key' => $feature->key]));
     }
 
     /**
@@ -79,6 +79,6 @@ final class FeatureController extends Controller
 
         return redirect()
             ->route('central.features.index')
-            ->with('status', 'Feature "'.$key.'" removed from the catalogue. Existing grants still work.');
+            ->with('status', __('Feature ":key" removed from the catalogue. Existing grants still work.', ['key' => $key]));
     }
 }

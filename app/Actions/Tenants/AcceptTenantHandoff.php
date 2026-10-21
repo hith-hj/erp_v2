@@ -103,6 +103,7 @@ final class AcceptTenantHandoff
     private function resolveImpersonatee(): ?PrimaryUser
     {
         return PrimaryUser::query()
+            ->where('is_active', true)
             ->whereHas('roles', fn (Builder $query) => $query->where('name', 'admin'))
             ->orderBy('id')
             ->first();

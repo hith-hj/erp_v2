@@ -42,7 +42,7 @@
 
                     <x-ui.table.cell>
                         <x-ui.badge :tone="$operationalDatabase->status->value === 'active' ? 'success' : 'warning'">
-                            {{ $operationalDatabase->status->value }}
+                            {{ __($operationalDatabase->status->value) }}
                         </x-ui.badge>
                     </x-ui.table.cell>
 

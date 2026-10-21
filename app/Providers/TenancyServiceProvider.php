@@ -196,7 +196,7 @@ final class TenancyServiceProvider extends ServiceProvider
 
         Gate::define(
             'manage-users',
-            fn (PrimaryUser $user): bool => $user->hasRole('admin') || $user->hasPermission('users.*')
+            fn ($user): bool => $user instanceof PrimaryUser && $user->is_active && ! $user->trashed() && $user->hasRole('admin')
         );
 
         // Keep route and view ability names stable while policies own decisions.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models\Concerns;
 
+use App\Models\Primary\Permission;
 use App\Models\Primary\Role;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Str;
@@ -44,6 +45,11 @@ trait HasRoles
         return $this->loadMissing('roles')->roles->contains('name', $roleName);
     }
 
+    public function permissions(): BelongsToMany
+    {
+        return $this->belongsToMany(Permission::class, 'permission_user', 'user_id', 'permission_id');
+    }
+
     /**
      * Whether the user holds any of the given roles.
      *
@@ -55,7 +61,7 @@ trait HasRoles
     }
 
     /**
-     * Whether any of the user's roles grants the given ability.
+     * Whether a role or a direct user permission grants the given ability.
      *
      * An ability is granted by any of the names {@see self::permissionNames()}
      * lists: the exact permission, every ability that implies it (see
@@ -70,8 +76,9 @@ trait HasRoles
      */
     public function hasPermission(string $ability): bool
     {
-        return $this->loadMissing('roles.permissions')->roles
+        return $this->loadMissing(['roles.permissions', 'permissions'])->roles
             ->flatMap(fn (Role $role) => $role->permissions)
+            ->concat($this->permissions)
             ->whereIn('name', $this->permissionNames($ability))
             ->isNotEmpty();
     }

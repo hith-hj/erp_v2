@@ -30,13 +30,13 @@ final class ConnectOperationalDatabase
         $operationalDatabase = $request->attributes->get(RequireOperationalDatabase::OPERATIONAL_DATABASE_ATTRIBUTE);
 
         if (! $operationalDatabase instanceof TenantDatabase) {
-            abort(409, 'No validated operational database is available for this request.');
+            abort(409, __('No validated operational database is available for this request.'));
         }
 
         try {
             $this->connections->initialize($operationalDatabase);
         } catch (TenantException) {
-            abort(503, 'The selected operational database is unavailable.');
+            abort(503, __('The selected operational database is unavailable.'));
         }
 
         app(OperationalDatabaseContext::class)->setOperationalDatabase($operationalDatabase);

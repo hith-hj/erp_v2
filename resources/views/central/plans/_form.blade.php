@@ -47,7 +47,7 @@
     <x-ui.card :title="__('Identity')" :subtitle="__('How this template is named and referred to.')">
         <div class="grid gap-4 sm:grid-cols-2">
             <x-ui.input name="name" :label="__('Name')" :value="old('name', $plan?->name)"
-                        hint="A display label — two templates may share one." required />
+                        :hint="__('A display label — two templates may share one.')" required />
 
             @if ($isEdit)
                 <div class="w-full">
@@ -59,7 +59,7 @@
                 </div>
             @else
                 <x-ui.input name="slug" :label="__('Slug')" :value="old('slug')"
-                            hint="Lowercase and dash separated, e.g. enterprise-eu." required />
+                            :hint="__('Lowercase and dash separated, e.g. enterprise-eu.')" required />
             @endif
         </div>
 
@@ -69,7 +69,7 @@
         <x-ui.select name="parent_id" :label="__('Parent template')"
                      :placeholder="__('No parent — this template declares everything itself')"
                      :options="$parentOptions" :selected="old('parent_id', $plan?->parent_id)"
-                     hint="A regional or tiered variant restates only what it changes." />
+                     :hint="__('A regional or tiered variant restates only what it changes.')" />
     </x-ui.card>
 
     <x-ui.card :title="__('Limits')"
@@ -78,12 +78,12 @@
             @foreach ($limitKeys as $limit)
                 <x-ui.input
                     :name="'limits['.$limit->value.']'"
-                    :label="$limit->value"
+                    :label="__($limit->value)"
                     type="number"
                     min="0"
                     step="1"
                     :value="$oldLimits[$limit->value] ?? $declaredLimits[$limit->value] ?? ''"
-                    :hint="isset($declaredLimits[$limit->value]) ? null : 'inherited'"
+                    :hint="isset($declaredLimits[$limit->value]) ? null : __('inherited')"
                 />
             @endforeach
         </div>
@@ -109,7 +109,7 @@
                         :id="'feature-'.str_replace('.', '-', $key)"
                         :label="$key"
                         :selected="$current"
-                        :options="['' => 'Inherit', '1' => 'Grant', '0' => 'Deny']"
+                        :options="['' => __('Inherit'), '1' => __('Grant'), '0' => __('Deny')]"
                     />
                 @endforeach
             </div>

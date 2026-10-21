@@ -50,10 +50,10 @@ final class DatabaseManagementController extends Controller
             throw ValidationException::withMessages(['driver' => $exception->getMessage()]);
         } catch (TenantException $exception) {
             report($exception);
-            throw ValidationException::withMessages(['driver' => 'The database could not be provisioned.']);
+            throw ValidationException::withMessages(['driver' => __('The database could not be provisioned.')]);
         }
 
-        return redirect()->route('tenant.database-management.index')->with('status', 'Operational database provisioned.');
+        return redirect()->route('tenant.database-management.index')->with('status', __('Operational database provisioned.'));
     }
 
     public function updateAccess(UpdateDatabaseAccessRequest $request, string $database, UpdateDatabaseAccess $update): RedirectResponse
@@ -62,6 +62,6 @@ final class DatabaseManagementController extends Controller
         $update->handle($request->user('tenant'), $model, $request->validated('users'), $request->validated('scope'));
 
         return redirect()->route('tenant.database-management.index', $request->only(['users_page', 'databases_page']))
-            ->with('status', 'Database access updated.');
+            ->with('status', __('Database access updated.'));
     }
 }

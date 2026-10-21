@@ -25,15 +25,15 @@
                 <x-ui.select name="plan" :label="__('Plan')" :placeholder="__('System default')"
                             :options="$plans->mapWithKeys(fn ($plan) => [$plan->id => $plan->name])->all()" />
                 <x-ui.select name="driver" :label="__('Database driver')" :selected="old('driver', 'sqlite')"
-                :options="['sqlite' => 'sqlite', 'mysql' => 'mysql']" />
+                :options="['sqlite' => __('sqlite'), 'mysql' => __('mysql')]" />
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2">
                 <x-ui.input name="plan_starts_at" type="date" :label="__('Term starts')"
-                            :value="old('plan_starts_at')" hint="Blank = today." />
+                            :value="old('plan_starts_at')" :hint="__('Blank = today.')" />
 
                 <x-ui.input name="plan_ends_at" type="date" :label="__('Term ends')"
-                            :value="old('plan_ends_at')" hint="Blank = perpetual." />
+                            :value="old('plan_ends_at')" :hint="__('Blank = perpetual.')" />
             </div>                
 
             <p class="text-xs text-slate-500 dark:text-slate-400">
@@ -73,7 +73,7 @@
                                 'failed' => 'danger',
                                 default => 'neutral',
                             }">
-                                {{ $tenant->status->value }}
+                                {{ __($tenant->status->value) }}
                             </x-ui.badge>
                         </x-ui.table.cell>
 

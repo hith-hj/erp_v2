@@ -5,7 +5,7 @@
 @section('heading', __('Materials'))
 
 @section('subtitle')
-    Database: <span class="font-mono">{{ $operationalDatabase?->name ?? 'none' }}</span>
+    {{ __('Database') }}: <span class="font-mono">{{ $operationalDatabase?->name ?? __('none') }}</span>
 @endsection
 
 @section('actions')

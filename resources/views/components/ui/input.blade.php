@@ -62,8 +62,7 @@
             type="{{ $type }}"
             @if ($value !== null) value="{{ $value }}" @endif
             @if ($error) aria-invalid="true" aria-describedby="{{ $id }}-error" @endif
-            autocomplete
-            {{ $attributes->class($field) }}
+            {{ $attributes->merge(['autocomplete' => 'on'])->class($field) }}
         >
     </div>
 

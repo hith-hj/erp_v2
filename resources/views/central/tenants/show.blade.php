@@ -17,12 +17,12 @@
 @section('heading', $tenant->name)
 
 @section('subtitle')
-    <x-ui.badge :tone="$statusTone">{{ $tenant->status->value }}</x-ui.badge>
+    <x-ui.badge :tone="$statusTone">{{ __($tenant->status->value) }}</x-ui.badge>
 
-    <span class="ms-2">{{ $plan?->name ?? 'No plan assigned' }}</span>
+    <span class="ms-2">{{ $plan?->name ?? __('No plan assigned') }}</span>
 
     @if ($subscription !== null)
-        <span class="ms-2">. subscription {{ $subscription->status->value }}</span>
+        <span class="ms-2">· {{ __('Subscription') }} {{ __($subscription->status->value) }}</span>
     @endif
 @endsection
 
@@ -134,12 +134,12 @@
                 @forelse ($databases as $database)
                     <x-ui.table.row>
                         <x-ui.table.cell class="font-medium">{{ $database->name }}</x-ui.table.cell>
-                        <x-ui.table.cell>{{ $database->type->value }}</x-ui.table.cell>
+                        <x-ui.table.cell>{{ __($database->type->value) }}</x-ui.table.cell>
                         <x-ui.table.cell>{{ $database->driver->value }}</x-ui.table.cell>
 
                         <x-ui.table.cell>
                             <x-ui.badge :tone="$database->status->value === 'active' ? 'success' : 'warning'">
-                                {{ $database->status->value }}
+                                {{ __($database->status->value) }}
                             </x-ui.badge>
                         </x-ui.table.cell>
 

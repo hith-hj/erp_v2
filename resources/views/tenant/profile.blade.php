@@ -52,7 +52,7 @@
 
                 <div class="flex justify-between">
                     <dt class="text-slate-500 dark:text-slate-400">{{ __('Roles') }}</dt>
-                    <dd class="font-medium">{{ $roles->implode(', ') ?: 'none' }}</dd>
+                    <dd class="font-medium">{{ $roles->implode(', ') ?: __('none') }}</dd>
                 </div>
             </dl>
         </x-ui.card>
@@ -79,7 +79,7 @@
 
                         <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 dark:border-slate-800">
                             <dt class="text-slate-500 dark:text-slate-400">{{ __('Status') }}</dt>
-                            <dd><x-ui.badge :tone="$statusTone">{{ $subscription->status->value }}</x-ui.badge></dd>
+                            <dd><x-ui.badge :tone="$statusTone">{{ __($subscription->status->value) }}</x-ui.badge></dd>
                         </div>
 
                         <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 dark:border-slate-800">

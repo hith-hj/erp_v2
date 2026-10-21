@@ -16,7 +16,10 @@ return new class extends Migration
             $table->string('email')->unique();
             $table->string('password');
             $table->string('remember_token', 100)->nullable();
+            $table->boolean('is_active')->default(true);
+            $table->softDeletes();
             $table->timestamps();
+            $table->index(['deleted_at', 'is_active', 'name'], 'users_status_name_index');
         });
     }
 

@@ -54,6 +54,6 @@ final class TenantDatabaseController extends Controller
 
         return redirect()
             ->route('central.tenants.databases.index', $tenant)
-            ->with('status', 'Database "'.$database->name.'" provisioned.');
+            ->with('status', __('Database ":name" provisioned.', ['name' => $database->name]));
     }
 }

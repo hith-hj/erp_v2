@@ -72,7 +72,7 @@ final class TenantController extends Controller
 
         return redirect()
             ->route('central.tenants.show', $tenant)
-            ->with('status', 'Tenant "'.$tenant->name.'" provisioned.');
+            ->with('status', __('Tenant ":name" provisioned.', ['name' => $tenant->name]));
     }
 
     /**
@@ -129,7 +129,7 @@ final class TenantController extends Controller
         }
 
         return $back->with('status', $status === TenantStatus::SUSPENDED
-            ? 'Tenant "'.$tenant->name.'" suspended. Its subscription and term are untouched.'
-            : 'Tenant "'.$tenant->name.'" is active again.');
+            ? __('Tenant ":name" suspended. Its subscription and term are untouched.', ['name' => $tenant->name])
+            : __('Tenant ":name" is active again.', ['name' => $tenant->name]));
     }
 }
