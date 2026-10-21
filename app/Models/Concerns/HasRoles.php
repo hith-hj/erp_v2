@@ -41,7 +41,7 @@ trait HasRoles
 
     public function hasRole(string $roleName): bool
     {
-        return $this->roles()->where('name', $roleName)->exists();
+        return $this->loadMissing('roles')->roles->contains('name', $roleName);
     }
 
     /**
@@ -51,7 +51,7 @@ trait HasRoles
      */
     public function hasAnyRole(array $roleNames): bool
     {
-        return $this->roles()->whereIn('name', $roleNames)->exists();
+        return $this->loadMissing('roles')->roles->whereIn('name', $roleNames)->isNotEmpty();
     }
 
     /**
@@ -70,9 +70,10 @@ trait HasRoles
      */
     public function hasPermission(string $ability): bool
     {
-        return $this->roles()
-            ->whereHas('permissions', fn ($query) => $query->whereIn('name', $this->permissionNames($ability)))
-            ->exists();
+        return $this->loadMissing('roles.permissions')->roles
+            ->flatMap(fn (Role $role) => $role->permissions)
+            ->whereIn('name', $this->permissionNames($ability))
+            ->isNotEmpty();
     }
 
     /**

@@ -227,3 +227,15 @@ it('refuses to add a database beyond the plan cap', function () {
     // Fail closed: nothing was created.
     expect($tenant->databases()->count())->toBe($before);
 });
+
+it('reopens the tenant creation dialog after validation fails', function () {
+    $this->actingAs($this->admin, 'central')
+        ->from($this->baseUrl.'/tenants')
+        ->post($this->baseUrl.'/tenants', ['name' => 'Keep this name'])
+        ->assertRedirect($this->baseUrl.'/tenants')->assertSessionHasErrors();
+    $this->get($this->baseUrl.'/tenants')->assertOk()
+        ->assertSee('open: true', false)
+        ->assertSee('Keep this name')
+        ->assertSee('<dialog', false)
+        ->assertSee('showModal()', false);
+});

@@ -176,6 +176,27 @@ it('refuses a template save built on a stale version', function () {
     expect(fn () => $stale->saveWithVersion(1))
         ->toThrow(StaleRecordException::class);
 });
+
+it('rejects a concurrent template change between the version check and update', function () {
+    $plan = Plan::factory()->create();
+
+    Plan::updating(function (Plan $record) use ($plan): void {
+        if ($record !== $plan) {
+            return;
+        }
+
+        DB::connection('central')->table('plans')->where('id', $record->id)
+            ->update(['description' => 'Concurrent writer', 'version' => 2]);
+    });
+
+    $plan->description = 'Stale writer';
+
+    expect(fn () => $plan->saveWithVersion(1))->toThrow(StaleRecordException::class);
+
+    expect($plan->fresh()->description)->toBe('Concurrent writer')
+        ->and($plan->fresh()->version)->toBe(2);
+});
+
 it('returns the default for a limit nobody in the chain declares', function () {
     $plan = Plan::factory()->create();
 

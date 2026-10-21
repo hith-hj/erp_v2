@@ -26,11 +26,13 @@ final class UpdateMaterial
     {
         $this->databases->require();
 
-        $model = $this->findOrFail($material);
+        return Material::transactional(function () use ($material, $attributes): Material {
+            $model = $this->findOrFail($material);
 
-        $model->update($attributes);
+            $model->update($attributes);
 
-        return $model;
+            return $model;
+        });
     }
 
     private function findOrFail(string $id): Material

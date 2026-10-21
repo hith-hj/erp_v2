@@ -4,7 +4,7 @@
 @section('subtitle', __('Tenants mangamants'))
 
 @section('actions')
-<x-ui.modal name="new tenant" :title="__('Create Tenant')" triggerIcon="plus" triggerLabel="New Tenant" triggerVariant="secondary">
+<x-ui.modal name="new-tenant" :initially-open="$errors->any()" :title="__('Create Tenant')" triggerIcon="plus" triggerLabel="New Tenant" triggerVariant="secondary">
     <x-ui.card>
         <form method="POST" action="{{ route('central.tenants.store') }}" class="space-y-3">
             @csrf

@@ -23,13 +23,16 @@ final class DatabaseManagementController extends Controller
 {
     public function index(): View
     {
-        $databases = tenant()->operationalDatabases()->orderBy('name')->get();
+        $databases = tenant()->operationalDatabases()->orderBy('name')->orderBy('id')->paginate(5, ['*'], 'databases_page')->withQueryString();
+
+        $users = User::query()->select(['id', 'name', 'email'])->orderBy('name')->orderBy('id')
+            ->paginate(25, ['*'], 'users_page')->withQueryString();
 
         return view('tenant.operational-databases.manage', [
             'databases' => $databases,
-            'users' => User::query()->orderBy('name')->get(),
-            'grants' => UserDatabaseAccess::query()->whereIn('tenant_database_id', $databases->modelKeys())
-                ->get()->groupBy('tenant_database_id'),
+            'users' => $users,
+            'grants' => UserDatabaseAccess::query()->whereIn('tenant_database_id', $databases->getCollection()->modelKeys())
+                ->whereIn('user_id', $users->getCollection()->modelKeys())->get()->groupBy('tenant_database_id'),
         ]);
     }
 
@@ -56,8 +59,9 @@ final class DatabaseManagementController extends Controller
     public function updateAccess(UpdateDatabaseAccessRequest $request, string $database, UpdateDatabaseAccess $update): RedirectResponse
     {
         $model = tenant()->databases()->where('type', DatabaseType::OPERATIONAL)->whereKey($database)->firstOrFail();
-        $update->handle($request->user('tenant'), $model, $request->validated('users'));
+        $update->handle($request->user('tenant'), $model, $request->validated('users'), $request->validated('scope'));
 
-        return redirect()->route('tenant.database-management.index')->with('status', 'Database access updated.');
+        return redirect()->route('tenant.database-management.index', $request->only(['users_page', 'databases_page']))
+            ->with('status', 'Database access updated.');
     }
 }

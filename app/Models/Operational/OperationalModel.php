@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Throwable;
 
 /**
  * Base class for every tenant business record.
@@ -52,12 +53,36 @@ abstract class OperationalModel extends Model
     protected $connection = 'operational';
 
     /**
-     * Run a write so that the business row and its audit row move together.
+     * Announce a persisted change to domain listeners.
      *
-     * Plain `$model->save()` still writes the audit row, but nothing then stops
-     * the *operational* transaction from failing afterwards and leaving an
-     * orphan audit entry. Wrapping the work here keeps the two steps adjacent,
-     * which is the guarantee {@see AuditsActivity} documents.
+     * Fires *after* the model is written and *outside* the audit path, so
+     * listeners (cache invalidation, projections, notifications) can never block
+     * a save the way a failed audit row deliberately does. Anything that must
+     * be transactional belongs in the audit trait, not here.
+     */
+    final protected static function booted(): void
+    {
+        $announce = static function (self $model, string $action): void {
+            try {
+                Event::dispatch(new OperationalRecordChanged($model, $action, $model->getChanges()));
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        };
+
+        static::created(static fn (self $model) => $announce($model, 'created'));
+        static::updated(static fn (self $model) => $announce($model, 'updated'));
+        static::deleted(static fn (self $model) => $announce($model, 'deleted'));
+        static::restored(static fn (self $model) => $announce($model, 'restored'));
+    }
+
+    /**
+     * Roll back the business write if its audit row cannot be written.
+     *
+     * Plain `$model->save()` commits the business row before auditing unless
+     * the caller opens a transaction. This wrapper keeps it uncommitted until
+     * auditing succeeds. A later operational commit failure can still leave an
+     * orphan audit row because the connections commit independently.
      *
      * @template TReturn
      *
@@ -68,25 +93,5 @@ abstract class OperationalModel extends Model
     {
         return DB::connection((new static())->getConnectionName())
             ->transaction($work);
-    }
-
-    /**
-     * Announce a persisted change to domain listeners.
-     *
-     * Fires *after* the model is written and *outside* the audit path, so
-     * listeners (cache invalidation, projections, notifications) can never block
-     * a save the way a failed audit row deliberately does. Anything that must
-     * be transactional belongs in the audit trait, not here.
-     */
-    final public static function bootOperationalModel(): void
-    {
-        $announce = static function (self $model, string $action): void {
-            Event::dispatch(new OperationalRecordChanged($model, $action, $model->getChanges()));
-        };
-
-        static::created(static fn (self $model) => $announce($model, 'created'));
-        static::updated(static fn (self $model) => $announce($model, 'updated'));
-        static::deleted(static fn (self $model) => $announce($model, 'deleted'));
-        static::restored(static fn (self $model) => $announce($model, 'restored'));
     }
 }

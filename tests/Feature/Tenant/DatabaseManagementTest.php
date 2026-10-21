@@ -113,3 +113,27 @@ it('rejects duplicate names and preserves plan limits during tenant provisioning
 
     expect($this->tenant->operationalDatabases()->count())->toBe(1);
 });
+
+it('preserves grants outside the edited user page', function () {
+    grant_operational_database_access($this->reader, $this->database);
+    grant_operational_database_access($this->admin, $this->database);
+    $this->put('http://acme.localhost/databases/'.$this->database->id.'/access', [
+        'scope' => [$this->admin->id], 'users' => [],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+    expect($this->reader->canAccessDatabase($this->database))->toBeTrue()
+        ->and($this->admin->canAccessDatabase($this->database))->toBeFalse();
+});
+
+it('rejects grants outside the submitted page scope', function () {
+    $this->put('http://acme.localhost/databases/'.$this->database->id.'/access', [
+        'scope' => [$this->admin->id], 'users' => [$this->reader->id],
+    ])->assertSessionHasErrors('users');
+    expect($this->reader->canAccessDatabase($this->database))->toBeFalse();
+});
+
+it('bounds the access matrix to five databases and twenty five users', function () {
+    App\Models\Primary\User::factory()->count(28)->create();
+    $this->get('http://acme.localhost/databases/manage')->assertOk()
+        ->assertViewHas('users', fn ($users) => $users->count() === 25 && $users->total() === 30)
+        ->assertViewHas('databases', fn ($databases) => $databases->perPage() === 5);
+});

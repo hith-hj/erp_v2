@@ -118,6 +118,18 @@ final class TenantConnectionManager
     }
 
     /**
+     * Remove a worker's tenant binding entirely, including its credentials.
+     * An unbound connection must fail rather than reconnect to the last tenant.
+     */
+    public function reset(DatabaseType $type): void
+    {
+        $connection = $this->factory->connectionFor($type);
+
+        $this->db->purge($connection);
+        $this->config->set('database.connections.'.$connection, null);
+    }
+
+    /**
      * Recalculate and persist `size_bytes` for a database record.
      */
     public function refreshSize(TenantDatabase $database): void

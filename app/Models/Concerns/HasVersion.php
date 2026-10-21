@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models\Concerns;
 
 use App\Exceptions\StaleRecordException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -12,8 +13,8 @@ use Illuminate\Database\Eloquent\Model;
  *
  * Two users open the same record, both save, and the second silently wins.
  * That is how stock counts and invoice amounts go missing. Every write through
- * {@see saveWithVersion()} instead re-reads the persisted version and refuses
- * to write when the row moved in the meantime.
+ * {@see saveWithVersion()} conditions the UPDATE on the expected version and
+ * refuses to write when the row moved in the meantime.
  *
  * The version is bumped automatically on every save, so a plain `$model->save()`
  * still records that *something* changed — it just does not detect the conflict.
@@ -22,17 +23,57 @@ use Illuminate\Database\Eloquent\Model;
 trait HasVersion
 {
     /**
-     * Set by {@see saveWithVersion()} so the automatic bump does not overwrite
-     * the version that method already computed against a freshly read value.
+     * Non-null only during a versioned save: pins the version bump and supplies
+     * the compare-and-swap predicate used by performUpdate().
      */
-    protected bool $versionIsPinned = false;
+    protected ?int $expectedVersionForSave = null;
+
+    /**
+     * Preserve Eloquent's update lifecycle, checking the affected row count
+     * before firing updated (which writes the audit) or syncing model state.
+     * Ordinary saves continue through the framework's implementation.
+     */
+    protected function performUpdate(Builder $query): bool
+    {
+        if ($this->expectedVersionForSave === null) {
+            return parent::performUpdate($query);
+        }
+
+        if ($this->fireModelEvent('updating') === false) {
+            return false;
+        }
+
+        if ($this->usesTimestamps()) {
+            $this->updateTimestamps();
+        }
+
+        $this->setAttribute('version', $this->expectedVersionForSave + 1);
+
+        $affected = $this->setKeysForSaveQuery($query)
+            ->where('version', $this->expectedVersionForSave)
+            ->update($this->getDirtyForUpdate());
+
+        if ($affected !== 1) {
+            throw StaleRecordException::for(
+                static::class,
+                (string) $this->getKey(),
+                $this->expectedVersionForSave,
+                $this->persistedVersion(),
+            );
+        }
+
+        $this->syncChanges();
+        $this->fireModelEvent('updated', false);
+
+        return true;
+    }
 
     public static function bootHasVersion(): void
     {
         // Closure is defined in this trait's scope, so it may touch the
-        // protected flag above on the model instance.
+        // protected expected version above on the model instance.
         static::saving(static function (Model $model): void {
-            if ($model->versionIsPinned) {
+            if ($model->expectedVersionForSave !== null) {
                 return;
             }
 
@@ -51,15 +92,17 @@ trait HasVersion
      */
     public function saveWithVersion(int $expectedVersion): static
     {
+        // Reject already-stale or missing rows early. The conditional UPDATE
+        // remains authoritative if another writer commits after this read.
         $this->assertVersionIs($expectedVersion);
 
         $this->setAttribute('version', $expectedVersion + 1);
-        $this->versionIsPinned = true;
+        $this->expectedVersionForSave = $expectedVersion;
 
         try {
             $this->save();
         } finally {
-            $this->versionIsPinned = false;
+            $this->expectedVersionForSave = null;
         }
 
         return $this;

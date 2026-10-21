@@ -21,7 +21,7 @@ final class DeleteMaterial
     {
         $this->databases->require();
 
-        $this->findOrFail($material)->delete();
+        Material::transactional(fn () => $this->findOrFail($material)->delete());
     }
 
     private function findOrFail(string $id): Material

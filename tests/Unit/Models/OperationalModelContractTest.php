@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Actions\Materials\CreateMaterial;
+use App\Actions\Materials\DeleteMaterial;
+use App\Actions\Materials\UpdateMaterial;
 use App\Exceptions\StaleRecordException;
 use App\Models\Central\Tenant;
 use App\Models\Operational\Material;
@@ -133,6 +136,82 @@ it('accepts a save built on the current version', function () {
         ->and($material->fresh()->name)->toBe('Bolt');
 });
 
+it('rejects a writer that loses the race after checking the version', function () {
+    $material = Material::create(['name' => 'Original']);
+    $interleaved = false;
+    $updated = 0;
+    $saved = 0;
+
+    Material::updating(function (Material $record) use ($material, &$interleaved): void {
+        if ($record !== $material || $interleaved) {
+            return;
+        }
+
+        $interleaved = true;
+        // Interleave another committed write after saveWithVersion's initial
+        // check but before its UPDATE, without sleeps or competing processes.
+        DB::connection('operational')->table('materials')->where('id', $record->id)
+            ->update(['name' => 'Concurrent writer', 'version' => 2]);
+    });
+    Material::updated(function () use (&$updated): void {
+        $updated++;
+    });
+    Material::saved(function () use (&$saved): void {
+        $saved++;
+    });
+
+    $material->name = 'Stale writer';
+
+    expect(fn () => $material->saveWithVersion(1))->toThrow(StaleRecordException::class);
+
+    expect($material->fresh()->name)->toBe('Concurrent writer')
+        ->and($material->fresh()->version)->toBe(2)
+        ->and(ActivityLog::query()->where('actionable_id', $material->id)->count())->toBe(1)
+        ->and($updated)->toBe(0)
+        ->and($saved)->toBe(0);
+
+    // A rejected attempt must not leave the instance's version pinned.
+    $material->refresh();
+    $material->name = 'Retried';
+    Material::transactional(fn () => $material->save());
+
+    expect($material->fresh()->name)->toBe('Retried')
+        ->and($material->fresh()->version)->toBe(3);
+});
+
+it('preserves audit diffs and model state after an atomic versioned save', function () {
+    $material = Material::create(['name' => 'Original']);
+    $material->name = 'Revised';
+
+    Material::transactional(fn () => $material->saveWithVersion(1));
+
+    $entry = ActivityLog::query()->where('actionable_id', $material->id)
+        ->where('action_type', 'updated')->sole();
+
+    expect($material->fresh()->name)->toBe('Revised')
+        ->and($material->fresh()->version)->toBe(2)
+        ->and($entry->old_values)->toBe(['name' => 'Original'])
+        ->and($entry->new_values)->toBe(['name' => 'Revised'])
+        ->and($material->isDirty())->toBeFalse()
+        ->and($material->wasChanged('name'))->toBeTrue();
+});
+
+it('rejects a versioned save if the row is removed after the version check', function () {
+    $material = Material::create(['name' => 'Original']);
+
+    Material::updating(function (Material $record) use ($material): void {
+        if ($record === $material) {
+            DB::connection('operational')->table('materials')->where('id', $record->id)->delete();
+        }
+    });
+
+    $material->name = 'Stale writer';
+
+    expect(fn () => $material->saveWithVersion(1))->toThrow(StaleRecordException::class)
+        ->and(Material::withTrashed()->whereKey($material->id)->exists())->toBeFalse()
+        ->and(ActivityLog::query()->where('actionable_id', $material->id)->count())->toBe(1);
+});
+
 it('soft deletes, and hides the row from normal queries', function () {
     $material = Material::create(['name' => 'Obsolete']);
 
@@ -222,6 +301,37 @@ it('needs a transaction for that rollback guarantee to hold', function () {
     expect(Material::query()->where('name', 'Unprotected')->exists())->toBeTrue();
 });
 
+it('rolls material creation back when auditing fails', function () {
+    DB::connection('primary')->statement('DROP TABLE activity_log');
+
+    expect(fn () => app(CreateMaterial::class)->handle(['name' => 'Unaudited']))
+        ->toThrow(QueryException::class);
+
+    expect(Material::withTrashed()->where('name', 'Unaudited')->exists())->toBeFalse();
+});
+
+it('rolls material updates back when auditing fails', function () {
+    $material = app(CreateMaterial::class)->handle(['name' => 'Original']);
+    DB::connection('primary')->statement('DROP TABLE activity_log');
+
+    expect(fn () => app(UpdateMaterial::class)->handle($material->id, ['name' => 'Unaudited']))
+        ->toThrow(QueryException::class);
+
+    expect($material->fresh()->name)->toBe('Original')
+        ->and($material->fresh()->version)->toBe($material->version);
+});
+
+it('rolls material deletion back when auditing fails', function () {
+    $material = app(CreateMaterial::class)->handle(['name' => 'Retained']);
+    DB::connection('primary')->statement('DROP TABLE activity_log');
+
+    expect(fn () => app(DeleteMaterial::class)->handle($material->id))
+        ->toThrow(QueryException::class);
+
+    expect($material->fresh())->not->toBeNull()
+        ->and($material->fresh()->deleted_at)->toBeNull();
+});
+
 it('refuses to rewrite an existing audit row', function () {
     Material::create(['name' => 'Bolt']);
 
@@ -248,4 +358,28 @@ it('skips auditing when no tenant is resolved', function () {
     Material::query()->create(['name' => 'System material']);
 
     expect(ActivityLog::query()->count())->toBe(0);
+});
+
+it('persists the record and audit when a domain listener fails', function () {
+    Illuminate\Support\Facades\Event::listen(App\Events\OperationalRecordChanged::class, function () {
+        throw new RuntimeException('Projection unavailable');
+    });
+    $material = Material::transactional(fn () => Material::create(['name' => 'Durable']));
+    expect($material->fresh()->name)->toBe('Durable')
+        ->and(ActivityLog::where('actionable_id', $material->id)->exists())->toBeTrue();
+});
+
+it('continues domain delivery when cache invalidation fails', function () {
+    $cache = Mockery::mock(Illuminate\Cache\CacheManager::class);
+    $cache->shouldReceive('forgetDriver')->andReturnSelf();
+    $cache->shouldReceive('store')->once()->andThrow(new RuntimeException('Cache unavailable'));
+    $this->instance(App\Services\Tenancy\TenantAwareCacheManager::class, new App\Services\Tenancy\TenantAwareCacheManager(
+        app('config'), $cache, app(TenantContext::class), app(OperationalDatabaseContext::class),
+    ));
+    $delivered = false;
+    Illuminate\Support\Facades\Event::listen(App\Events\OperationalRecordChanged::class, function () use (&$delivered) {
+        $delivered = true;
+    });
+    $material = Material::transactional(fn () => Material::create(['name' => 'Cache outage']));
+    expect($material->fresh()->name)->toBe('Cache outage')->and($delivered)->toBeTrue();
 });

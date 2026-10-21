@@ -219,3 +219,21 @@ it('seeds tenant settings idempotently', function () {
 
     expect(TenantSetting::count())->toBe(count(TenantSettingsSeeder::DEFAULTS));
 });
+
+it('reuses loaded roles and permissions and refreshes grants with the user', function () {
+    $user = navRbacUser('cached-reader', ['materials.view']);
+    $connection = $user->getConnection();
+    $connection->enableQueryLog();
+    $connection->flushQueryLog();
+    expect($user->hasPermission('materials.view'))->toBeTrue();
+    $initial = count($connection->getQueryLog());
+    for ($i = 0; $i < 5; $i++) {
+        expect($user->hasRole('cached-reader'))->toBeTrue()
+            ->and($user->hasAnyRole(['cached-reader']))->toBeTrue()
+            ->and($user->hasPermission('materials.create'))->toBeFalse();
+    }
+    expect(count($connection->getQueryLog()))->toBe($initial);
+    $connection->disableQueryLog();
+    Role::where('name', 'cached-reader')->firstOrFail()->permissions()->detach();
+    expect($user->fresh()->hasPermission('materials.view'))->toBeFalse();
+});

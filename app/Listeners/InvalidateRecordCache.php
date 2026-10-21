@@ -6,13 +6,13 @@ namespace App\Listeners;
 
 use App\Events\OperationalRecordChanged;
 use App\Services\Tenancy\TenantAwareCacheManager;
+use Throwable;
 
 /**
  * Drop cached reads of a record that has just changed.
  *
- * The first of the two listeners on {@see OperationalRecordChanged}, and the
- * reason the event exists: keeping a derived cache honest without the write
- * path having to know a cache exists.
+ * Keeps derived cache entries current without coupling the write path to
+ * cache availability. Failures are reported without interrupting other listeners.
  *
  * Tenant-scoped for free — {@see TenantAwareCacheManager} keys every entry
  * under the current tenant and operational database, so this clears only the
@@ -32,6 +32,10 @@ final class InvalidateRecordCache
             (string) $model->getKey(),
         );
 
-        $this->cache->forget($key);
+        try {
+            $this->cache->forget($key);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 }

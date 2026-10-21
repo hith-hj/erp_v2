@@ -7,6 +7,7 @@ namespace App\Services\Tenancy;
 use Illuminate\Cache\CacheManager;
 use Illuminate\Config\Repository as Config;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 
 /**
  * Tenant/operational database aware cache key prefixing (Step 12.1 / Spec §36).
@@ -21,6 +22,9 @@ use Illuminate\Support\Facades\DB;
  * The prefix always *replaces* the store prefix, which is why the central
  * scope (`central:`) can never collide with a tenant scope (every tenant
  * prefix starts with `tenant:`).
+ *
+ * File stores do not support key prefixes, so their data and lock directories
+ * are scoped instead, including a separate directory for the central scope.
  *
  * Only ULIDs taken from the request-scoped contexts are ever used — never
  * request input (Spec §27, §36).
@@ -78,6 +82,10 @@ final class TenantAwareCacheManager
 
         $this->config->set('cache.stores.'.$store.'.prefix', $prefix);
 
+        if ($this->config->get('cache.stores.'.$store.'.driver') === 'file') {
+            $this->scopeFileStore($store, $prefix);
+        }
+
         // Config alone is not enough: stores are memoised once resolved.
         $this->cache->forgetDriver($store);
 
@@ -88,18 +96,28 @@ final class TenantAwareCacheManager
      * Flush **only** the current scope's keys (Step 12.1 / Spec §36).
      *
      * The `database` driver (the production default) is flushed by deleting
-     * the rows whose key carries the current prefix. Redis scopes `flush()`
-     * to its key prefix natively. Stores without a per-key prefix — `file`,
-     * `array`, `memcached` — have no way to express a partial flush, so they
-     * fall back to their own full flush.
+     * the rows whose key carries the current prefix. File stores flush only
+     * their scoped data directory. Process-local array and null stores are
+     * also supported. Shared backends without a scoped flush are rejected:
+     * Redis FLUSHDB and Memcached flush ignore key prefixes.
+     *
+     * @throws LogicException when the driver cannot guarantee a scoped flush
      */
     public function flush(?string $store = null): void
     {
         $store ??= (string) $this->config->get('cache.default');
 
+        $driver = $this->config->get('cache.stores.'.$store.'.driver');
+
+        if (! in_array($driver, ['database', 'file', 'array', 'null'], true)) {
+            throw new LogicException(
+                'Scoped cache flushing is not supported for ['.($driver ?? $store).']. Forget individual keys instead.',
+            );
+        }
+
         $prefix = $this->apply($store);
 
-        if ($this->config->get('cache.stores.'.$store.'.driver') === 'database') {
+        if ($driver === 'database') {
             $this->flushDatabaseScope($store, $prefix);
         } else {
             $this->cache->store($store)->flush();
@@ -144,6 +162,35 @@ final class TenantAwareCacheManager
             }
 
             $connection->table($table)->where('key', 'like', $prefix.'%')->delete();
+        }
+    }
+
+    /**
+     * Scope both file entries and locks without nesting paths on every apply.
+     */
+    private function scopeFileStore(string $store, string $prefix): void
+    {
+        $key = 'cache.stores.'.$store;
+        $roots = $this->config->get($key.'.tenancy_roots');
+
+        if ($roots === null) {
+            $roots = [
+                'path' => $this->config->get($key.'.path'),
+                'lock_path' => $this->config->get($key.'.lock_path')
+                    ?? $this->config->get($key.'.path'),
+            ];
+
+            // Config survives request-scoped service recreation in a worker.
+            // Keep the original roots there, rather than in this instance.
+            $this->config->set($key.'.tenancy_roots', $roots);
+        }
+
+        // A hash keeps the directory portable: scope prefixes contain colons,
+        // which cannot appear in Windows directory names.
+        $suffix = DIRECTORY_SEPARATOR.'scopes'.DIRECTORY_SEPARATOR.hash('sha256', $prefix);
+
+        foreach ($roots as $setting => $root) {
+            $this->config->set($key.'.'.$setting, rtrim((string) $root, '/\\').$suffix);
         }
     }
 }

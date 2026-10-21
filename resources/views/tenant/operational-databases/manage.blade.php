@@ -18,23 +18,31 @@
             </form>
         </x-ui.card>
 
+        {{ $users->links() }}
+        <p>{{ __('Access changes apply only to users shown on this page.') }}</p>
         @forelse ($databases as $database)
             <x-ui.card :title="$database->name">
                 <p class="mb-3">{{ $database->status->value }}{{ $database->is_default ? ' · Default' : '' }}</p>
-                <form method="POST" action="{{ route('tenant.database-management.access', $database) }}" class="space-y-3"
-                      data-confirm="{{ __('Update access to :name? Removed users lose access immediately.', ['name' => $database->name]) }}">
-                    @csrf
-                    @method('PUT')
-                    @foreach ($users as $user)
-                        <x-ui.checkbox name="users[]" :value="$user->id" :id="'access-'.$database->id.'-'.$user->id"
-                                       :label="$user->name.' ('.$user->email.')'"
-                                       :checked="$grants->get($database->id, collect())->contains('user_id', $user->id)" />
-                    @endforeach
-                    <x-ui.button type="submit" variant="secondary">{{ __('Save access') }}</x-ui.button>
-                </form>
+                @if ($users->isNotEmpty())
+                    <form method="POST" action="{{ route('tenant.database-management.access', $database) }}" class="space-y-3"
+                          data-confirm="{{ __('Update access to :name? Removed users lose access immediately.', ['name' => $database->name]) }}">
+                        @csrf
+                        @method('PUT')
+                        <input type="hidden" name="users_page" value="{{ $users->currentPage() }}">
+                        <input type="hidden" name="databases_page" value="{{ $databases->currentPage() }}">
+                        @foreach ($users as $user)
+                            <input type="hidden" name="scope[]" value="{{ $user->id }}">
+                            <x-ui.checkbox name="users[]" :value="$user->id" :id="'access-'.$database->id.'-'.$user->id"
+                                           :label="$user->name.' ('.$user->email.')'"
+                                           :checked="$grants->get($database->id, collect())->contains('user_id', $user->id)" />
+                        @endforeach
+                        <x-ui.button type="submit" variant="secondary">{{ __('Save access') }}</x-ui.button>
+                    </form>
+                @endif
             </x-ui.card>
         @empty
             <x-ui.empty-state :title="__('No operational databases have been provisioned.')" />
         @endforelse
+        {{ $databases->links() }}
     </div>
 @endsection

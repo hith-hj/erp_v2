@@ -25,7 +25,9 @@ final class UpdateDatabaseAccessRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'users' => ['present', 'array'],
+            'users' => ['present', 'array', 'max:1000'],
+            'scope' => ['sometimes', 'array', 'max:25'],
+            'scope.*' => ['required', 'string', 'distinct', Rule::exists('primary.users', 'id')],
             'users.*' => ['required', 'string', 'distinct', Rule::exists('primary.users', 'id')],
         ];
     }

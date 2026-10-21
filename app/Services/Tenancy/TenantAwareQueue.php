@@ -6,12 +6,20 @@ namespace App\Services\Tenancy;
 
 use App\Enums\DatabaseStatus;
 use App\Enums\DatabaseType;
+use App\Exceptions\TenantException;
 use App\Models\Central\Tenant;
 use App\Services\Database\TenantConnectionManager;
 use Illuminate\Contracts\Container\Container;
+use Illuminate\Queue\Events\JobExceptionOccurred;
+use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Queue\Queue;
 use Illuminate\Queue\QueueManager;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Carries the tenant identity with every queued job and rebuilds it on the
@@ -23,8 +31,9 @@ use Illuminate\Queue\QueueManager;
  *
  * Worker side — `JobProcessing` re-resolves the tenant from the central
  * registry *by ULID*, reconnects `primary` (and `operational`), and
- * `JobProcessed` / `JobExceptionOccurred` / `JobFailed` clear the contexts so
- * the next job on the same long-lived worker process starts clean.
+ * `JobProcessed` / `JobExceptionOccurred` / `JobFailed` clear the contexts and
+ * database bindings so the next job on the same worker process starts clean.
+ * Synchronous jobs inherit the caller's context and open transactions.
  *
  * Registered as an application **singleton**: the static payload hook and the
  * queue event listeners must exist exactly once per process. The contexts are
@@ -65,7 +74,7 @@ final class TenantAwareQueue
         $this->registered = true;
 
         // Dispatch side (Spec §36: "attach tenant_ulid to job payload").
-        Queue::createPayloadUsing(function (?string $connection, string $queue): array {
+        Queue::createPayloadUsing(function (?string $connection, ?string $queue): array {
             $tenant = $this->tenantContext()->tenant();
 
             if ($tenant === null) {
@@ -86,12 +95,15 @@ final class TenantAwareQueue
         // Worker side (Spec §36: "Queue::before reads tenant_ulid, calls
         // TenantContext::setTenant, reconnects primary").
         $this->queue->before(function (JobProcessing $event): void {
-            $this->restoreFromPayload($event->job->payload());
+            if (! $event->job instanceof SyncJob) {
+                $this->restoreFromPayload($event->job->payload());
+            }
         });
 
-        $clear = function (): void {
-            $this->tenantContext()->clear();
-            $this->operationalDatabaseContext()->clear();
+        $clear = function (JobProcessed|JobExceptionOccurred|JobFailed $event): void {
+            if (! $event->job instanceof SyncJob) {
+                $this->clearWorkerContext();
+            }
         };
 
         $this->queue->after($clear);
@@ -107,45 +119,81 @@ final class TenantAwareQueue
      */
     public function restoreFromPayload(array $payload): bool
     {
-        $tenantUlid = $payload[self::TENANT_PAYLOAD_KEY] ?? null;
+        // Reset before restoration too: never depend on a previous job having
+        // emitted its cleanup event, or on the next job selecting both databases.
+        $this->clearWorkerContext();
 
-        if (! is_string($tenantUlid) || $tenantUlid === '') {
-            // Central job: TenantContext stays null, `primary` untouched.
-            return false;
-        }
+        try {
+            if (! array_key_exists(self::TENANT_PAYLOAD_KEY, $payload)) {
+                if (array_key_exists(self::OPERATIONAL_DATABASE_PAYLOAD_KEY, $payload)) {
+                    throw new TenantException('A queued operational database requires a tenant.');
+                }
 
-        $tenant = Tenant::query()->find($tenantUlid);
+                return false;
+            }
 
-        if (! $tenant instanceof Tenant) {
-            return false;
-        }
+            $tenantUlid = $payload[self::TENANT_PAYLOAD_KEY];
 
-        $this->tenantContext()->setTenant($tenant);
+            if (! is_string($tenantUlid) || ! Str::isUlid($tenantUlid)) {
+                throw new TenantException('The queued tenant identifier is invalid.');
+            }
 
-        // Fail loudly when the tenant's primary database is gone: a job must
-        // never silently run against another tenant's data (Spec §27).
-        $this->connections()->initializeTenant($tenant);
+            $tenant = Tenant::query()->find($tenantUlid);
 
-        $operationalDatabaseUlid = $payload[self::OPERATIONAL_DATABASE_PAYLOAD_KEY] ?? null;
+            if (! $tenant instanceof Tenant || ! $tenant->isActive()) {
+                throw new TenantException('The queued tenant is unavailable.');
+            }
 
-        if (! is_string($operationalDatabaseUlid) || $operationalDatabaseUlid === '') {
+            $this->tenantContext()->setTenant($tenant);
+            $this->connections()->initializeTenant($tenant);
+            DB::connection('primary')->getPdo();
+
+            if (array_key_exists(self::OPERATIONAL_DATABASE_PAYLOAD_KEY, $payload)) {
+                $operationalDatabaseUlid = $payload[self::OPERATIONAL_DATABASE_PAYLOAD_KEY];
+
+                if (! is_string($operationalDatabaseUlid) || ! Str::isUlid($operationalDatabaseUlid)) {
+                    throw new TenantException('The queued operational database identifier is invalid.');
+                }
+
+                $operationalDatabase = $tenant->databases()
+                    ->where('type', DatabaseType::OPERATIONAL)
+                    ->where('status', DatabaseStatus::ACTIVE)
+                    ->whereKey($operationalDatabaseUlid)
+                    ->first();
+
+                if ($operationalDatabase === null) {
+                    throw new TenantException('The queued operational database is unavailable.');
+                }
+
+                $this->connections()->initialize($operationalDatabase);
+                DB::connection('operational')->getPdo();
+                $this->operationalDatabaseContext()->setOperationalDatabase($operationalDatabase);
+            }
+
+            $this->applyScope();
+
             return true;
+        } catch (Throwable $exception) {
+            // Restoration may have opened primary before operational failed.
+            $this->clearWorkerContext();
+
+            throw $exception;
         }
+    }
 
-        // Re-resolved and re-validated on the worker: the payload is data from
-        // outside, so it only ever selects among this tenant's own databases.
-        $operationalDatabase = $tenant->databases()
-            ->where('type', DatabaseType::OPERATIONAL)
-            ->where('status', DatabaseStatus::ACTIVE)
-            ->whereKey($operationalDatabaseUlid)
-            ->first();
+    private function clearWorkerContext(): void
+    {
+        $this->tenantContext()->clear();
+        $this->operationalDatabaseContext()->clear();
+        $this->connections()->reset(DatabaseType::PRIMARY);
+        $this->connections()->reset(DatabaseType::OPERATIONAL);
+        $this->applyScope();
+    }
 
-        if ($operationalDatabase !== null) {
-            $this->connections()->initialize($operationalDatabase);
-            $this->operationalDatabaseContext()->setOperationalDatabase($operationalDatabase);
-        }
-
-        return true;
+    private function applyScope(): void
+    {
+        $this->app->make(TenantAwareCacheManager::class)->apply();
+        $this->app->make(TenantAwareStorageManager::class)->apply();
     }
 
     private function tenantContext(): TenantContext

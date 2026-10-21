@@ -25,6 +25,6 @@ final class CreateMaterial
     {
         $this->databases->require();
 
-        return Material::create($attributes);
+        return Material::transactional(fn () => Material::create($attributes));
     }
 }

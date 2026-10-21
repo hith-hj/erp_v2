@@ -19,11 +19,12 @@
     'triggerIcon' => null,
     'triggerVariant' => 'primary',
     'width' => 'sm:max-w-lg',
+    'initiallyOpen' => false,
 ])
 
-<div x-data="{ open: false }"
+<div x-data="{ open: @js((bool) $initiallyOpen) }"
+     x-init="$watch('open', value => value ? $refs.dialog.showModal() : $refs.dialog.close()); if (open) $nextTick(() => $refs.dialog.showModal())"
      x-on:open-{{ $name }}.window="open = true"
-     x-on:keydown.escape.window="open && (open = false)"
      {{ $attributes->only('class')->merge(['class' => 'contents']) }}>
     @if ($triggerLabel !== null || $triggerIcon !== null)
         <x-ui.button :variant="$triggerVariant" :icon="$triggerIcon" @click="open = true">
@@ -35,9 +36,9 @@
         <span class="contents" @click="open = true">{{ $trigger }}</span>
     @endif
 
-    <div x-cloak
-         x-show="open"
-         class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-sm sm:items-center"
+    <dialog x-ref="dialog"
+         @close="open = false"
+         class="fixed inset-0 m-0 h-full max-h-none w-full max-w-none items-start justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-sm open:flex sm:items-center"
          role="dialog"
          aria-modal="true"
          aria-label="{{ $title ?? $name }}"
@@ -78,5 +79,5 @@
                 </footer>
             @endisset
         </div>
-    </div>
+    </dialog>
 </div>

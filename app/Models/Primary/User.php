@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models\Primary;
 
+use App\Enums\DatabaseStatus;
+use App\Enums\DatabaseType;
 use App\Models\Central\TenantDatabase;
 use App\Models\Concerns\HasRoles;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -42,12 +44,15 @@ final class User extends Authenticatable
     }
 
     /**
-     * Whether this user has explicit access to the given operational database.
+     * Whether this user has a grant for a currently active operational database.
+     * Read the registry so an older model cannot bypass a status change.
      */
     public function canAccessDatabase(TenantDatabase $db): bool
     {
-        return $this->databases()
-            ->where('tenant_database_id', $db->id)
-            ->exists();
+        return $db->newQuery()->whereKey($db->getKey())
+            ->where('type', DatabaseType::OPERATIONAL)
+            ->where('status', DatabaseStatus::ACTIVE)
+            ->exists()
+            && $this->databases()->where('tenant_database_id', $db->getKey())->exists();
     }
 }
