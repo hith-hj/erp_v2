@@ -25,9 +25,12 @@ final class TenantDatabaseController extends Controller
 {
     public function index(Tenant $tenant): View
     {
+        $query = $tenant->databases()->getQuery();
+        $perPage = \App\Support\TableQuery::apply($query, request(), ['name'], ['name', 'type', 'driver', 'status', 'size_bytes']);
+
         return view('central.tenants.databases', [
             'tenant' => $tenant,
-            'databases' => $tenant->databases()->orderBy('type')->orderBy('created_at')->get(),
+            'databases' => $query->paginate($perPage)->withQueryString(),
         ]);
     }
 

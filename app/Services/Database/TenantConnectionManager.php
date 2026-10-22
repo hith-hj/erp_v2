@@ -162,7 +162,15 @@ final class TenantConnectionManager
             return 0;
         }
 
-        return (int) filesize($database->path);
+        $size = 0;
+        foreach ([$database->path, $database->path.'-wal'] as $path) {
+            clearstatcache(true, $path);
+            if (is_file($path)) {
+                $size += (int) filesize($path);
+            }
+        }
+
+        return $size;
     }
 
     private function mysqlSizeBytes(TenantDatabase $database): int

@@ -27,11 +27,9 @@ final class UserManagementController extends Controller
         } elseif (in_array($filters['status'] ?? '', ['active', 'suspended'], true)) {
             $query->where('is_active', $filters['status'] === 'active');
         }
-        if (filled($filters['search'] ?? null)) {
-            $query->where(fn ($q) => $q->where('name', 'like', '%'.$filters['search'].'%')->orWhere('email', 'like', '%'.$filters['search'].'%'));
-        }
+        $perPage = \App\Support\TableQuery::apply($query, $request, ['name', 'email'], ['name', 'email', 'created_at']);
 
-        return view('tenant.users.index', ['users' => $query->orderBy('name')->orderBy('id')->paginate(25)->withQueryString()]);
+        return view('tenant.users.index', ['users' => $query->paginate($perPage)->withQueryString()]);
     }
 
     public function create(): View

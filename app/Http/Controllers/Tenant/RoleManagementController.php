@@ -19,7 +19,10 @@ final class RoleManagementController extends Controller
 {
     public function index(): View
     {
-        return view('tenant.roles.index', ['roles' => Role::with('permissions')->withCount('users')->orderBy('name')->paginate(25)]);
+        $query = Role::with('permissions')->withCount('users');
+        $perPage = \App\Support\TableQuery::apply($query, request(), ['name'], ['name']);
+
+        return view('tenant.roles.index', ['roles' => $query->paginate($perPage)->withQueryString()]);
     }
 
     public function create(): View

@@ -9,12 +9,14 @@
 @endsection
 
 @section('content')
+    <div class="space-y-4">
+    <x-ui.table.toolbar />
     <x-ui.table>
         <x-slot:head>
             <tr>
-                <x-ui.table.heading>{{ __('Key') }}</x-ui.table.heading>
-                <x-ui.table.heading>{{ __('Name') }}</x-ui.table.heading>
-                <x-ui.table.heading>{{ __('Type') }}</x-ui.table.heading>
+                <x-ui.table.heading sort="key" default-sort="key">{{ __('Key') }}</x-ui.table.heading>
+                <x-ui.table.heading sort="name" default-sort="key">{{ __('Name') }}</x-ui.table.heading>
+                <x-ui.table.heading sort="type" default-sort="key">{{ __('Type') }}</x-ui.table.heading>
                 <x-ui.table.heading>{{ __('Description') }}</x-ui.table.heading>
                 <x-ui.table.heading><span class="sr-only">{{ __('Actions') }}</span></x-ui.table.heading>
             </tr>
@@ -55,4 +57,6 @@
             </x-ui.table.row>
         @endforelse
     </x-ui.table>
+    <x-ui.table.pagination :paginator="$features" />
+    </div>
 @endsection

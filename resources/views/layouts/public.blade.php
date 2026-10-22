@@ -14,7 +14,7 @@
             <a href="/" class="text-lg font-semibold">{{ $name }}</a>
             <div class="flex flex-wrap items-center gap-4">
                 <x-ui.language-switcher />
-                <x-ui.button :href="$loginUrl">{{ __('Sign in') }}</x-ui.button>
+                <x-ui.button :href="$kind === 'platform' ? '#workspaces' : $loginUrl">{{ $kind === 'platform' ? __('Find your workspace') : __('Sign in') }}</x-ui.button>
             </div>
         </div>
     </header>

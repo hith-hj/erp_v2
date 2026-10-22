@@ -1,28 +1,36 @@
 @extends('layouts.tenant')
 
-@section('heading', __('Manage operational databases'))
-@section('subtitle', __('Provision databases and choose which users may access each one. Only active databases can be selected for work.'))
+@section('title', __('Database access control'))
+@section('heading', __('Database access control'))
+@section('subtitle', __('Grant or revoke user access to existing operational databases.'))
+@section('actions')
+    <x-ui.button :href="route('tenant.database-management.create')" icon="plus-lg">{{ __('Provision database') }}</x-ui.button>
+    <x-ui.button :href="route('tenant.operational-databases.index')" variant="secondary">{{ __('Select a database') }}</x-ui.button>
+@endsection
 
 @section('content')
     <div class="space-y-3">
-        <x-ui.button :href="route('tenant.operational-databases.index')" variant="secondary">{{ __('Select a database') }}</x-ui.button>
 
-        <x-ui.card :title="__('Add operational database')">
-            <form method="POST" action="{{ route('tenant.database-management.store') }}" class="space-y-3">
-                @csrf
-                <x-ui.input name="name" :label="__('Name')" :value="old('name')" />
-                <x-ui.select name="driver" :label="__('Driver')" :selected="old('driver', 'sqlite')"
-                             :options="['sqlite' => __('sqlite'), 'mysql' => __('mysql')]" />
-                <x-ui.checkbox name="is_default" value="1" :label="__('Make default')" />
-                <x-ui.button type="submit">{{ __('Provision database') }}</x-ui.button>
-            </form>
-        </x-ui.card>
-
-        {{ $users->links() }}
+        <form method="GET" class="flex flex-wrap items-end gap-3">
+            <div class="min-w-64 flex-1"><x-ui.input name="user_search" :label="__('Search name or email')" :value="request('user_search')" /></div>
+            <x-ui.button type="submit" variant="secondary">{{ __('Filter') }}</x-ui.button>
+            <x-ui.button :href="request()->url()" variant="ghost">{{ __('Reset') }}</x-ui.button>
+        </form>
+        <x-ui.table.pagination :paginator="$users" />
         <p>{{ __('Access changes apply only to users shown on this page.') }}</p>
         @forelse ($databases as $database)
             <x-ui.card :title="$database->name">
                 <p class="mb-3">{{ __($database->status->value) }}{{ $database->is_default ? ' · '.__('Default') : '' }}</p>
+                @if ($database->status === \App\Enums\DatabaseStatus::ACTIVE)
+                    <details class="mb-5 rounded-lg border border-slate-200 p-4 dark:border-slate-700">
+                        <summary class="cursor-pointer font-medium">{{ __('Bulk add access') }}</summary>
+                        <form method="POST" action="{{ route('tenant.database-management.access', $database) }}" class="mt-4 space-y-3" data-confirm="{{ __('Add access for the selected recipients? Existing grants will be preserved.') }}">
+                            @csrf @method('PUT')
+                            <x-ui.database-grants :sources="$sources" :users="$grantUsers" :active-user-count="$activeUserCount" :prefix="$database->id" />
+                            <x-ui.button type="submit" variant="secondary">{{ __('Add access') }}</x-ui.button>
+                        </form>
+                    </details>
+                @endif
                 @if ($users->isNotEmpty())
                     <form method="POST" action="{{ route('tenant.database-management.access', $database) }}" class="space-y-3"
                           data-confirm="{{ __('Update access to :name? Removed users lose access immediately.', ['name' => $database->name]) }}">

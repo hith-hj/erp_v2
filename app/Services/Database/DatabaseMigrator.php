@@ -36,11 +36,14 @@ final class DatabaseMigrator
     {
         $this->prepare($database);
 
-        Artisan::call('migrate', [
+        $status = Artisan::call('migrate', [
             '--database' => $this->connection($database),
             '--path' => [$this->path($database)],
             '--force' => true,
         ]);
+        if ($status !== 0) {
+            throw new \App\Exceptions\TenantException('Database migration failed.');
+        }
 
         if ($seed) {
             $this->seed($database);

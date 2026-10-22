@@ -80,10 +80,13 @@ final class TenantContextPresenter
         $tenant = tenant();
         $user = $this->requireUser($request);
         $accessible = $this->accessibleOperationalDatabases($tenant, $user);
+        $query = $tenant->operationalDatabases()->getQuery()->where('status', DatabaseStatus::ACTIVE)
+            ->whereIn('id', $accessible->modelKeys());
+        $perPage = \App\Support\TableQuery::apply($query, $request, ['name'], ['name', 'driver', 'size_bytes']);
 
         return [
             'tenant' => $tenant,
-            'operationalDatabases' => $accessible,
+            'operationalDatabases' => $query->paginate($perPage)->withQueryString(),
             'selectedId' => $this->selected($accessible)?->id,
         ];
     }

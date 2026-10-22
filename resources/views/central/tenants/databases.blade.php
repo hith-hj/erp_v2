@@ -1,6 +1,6 @@
 @extends('layouts.central')
 
-@section('heading', $tenant->name.'operational databases')
+@section('heading', $tenant->name.' · '.__('Databases'))
 
 @section('subtitle', "Registry rows for this tenant's primary and operational databases.")
 
@@ -15,15 +15,16 @@
 
 @section('content')
     <div class="grid gap-6 lg:grid-cols-3">
-        <div class="lg:col-span-2">
+        <div class="space-y-4 lg:col-span-2">
+            <x-ui.table.toolbar />
             <x-ui.table>
                 <x-slot:head>
                     <tr>
-                        <x-ui.table.heading>{{ __('Name') }}</x-ui.table.heading>
-                        <x-ui.table.heading>{{ __('Type') }}</x-ui.table.heading>
-                        <x-ui.table.heading>{{ __('Driver') }}</x-ui.table.heading>
-                        <x-ui.table.heading>{{ __('Status') }}</x-ui.table.heading>
-                        <x-ui.table.heading>{{ __('Size') }}</x-ui.table.heading>
+                        <x-ui.table.heading sort="name">{{ __('Name') }}</x-ui.table.heading>
+                        <x-ui.table.heading sort="type">{{ __('Type') }}</x-ui.table.heading>
+                        <x-ui.table.heading sort="driver">{{ __('Driver') }}</x-ui.table.heading>
+                        <x-ui.table.heading sort="status">{{ __('Status') }}</x-ui.table.heading>
+                        <x-ui.table.heading sort="size_bytes">{{ __('Size') }}</x-ui.table.heading>
                     </tr>
                 </x-slot:head>
 
@@ -58,6 +59,7 @@
                     </x-ui.table.row>
                 @endforelse
             </x-ui.table>
+            <x-ui.table.pagination :paginator="$databases" />
         </div>
 
         <x-ui.card :title="__('Add operational database')">

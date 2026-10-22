@@ -6,9 +6,11 @@
         <h1 class="text-4xl font-semibold leading-tight tracking-tight sm:text-6xl">{{ __($headline) }}</h1>
         <p class="mt-6 max-w-2xl text-lg leading-relaxed text-slate-600 dark:text-slate-300">{{ __($description) }}</p>
         <div class="mt-8 flex flex-wrap gap-3">
-            <x-ui.button :href="$loginUrl" size="lg">{{ __($callToAction) }}</x-ui.button>
             @if ($kind === 'platform')
-                <a href="#workspaces" class="inline-flex items-center rounded-lg border border-slate-300 px-4 py-3 font-medium dark:border-slate-600">{{ __('Find your workspace') }}</a>
+                <x-ui.button href="#workspaces" size="lg">{{ __('Find your workspace') }}</x-ui.button>
+                <x-ui.button :href="$loginUrl" variant="secondary" size="lg">{{ __($callToAction) }}</x-ui.button>
+            @else
+                <x-ui.button :href="$loginUrl" size="lg">{{ __($callToAction) }}</x-ui.button>
             @endif
         </div>
     </div>
@@ -20,6 +22,11 @@
     @if ($kind === 'platform')
         <x-ui.card id="workspaces" class="mt-10" :title="__('Find your workspace')">
             <p class="text-slate-600 dark:text-slate-300">{{ __('Use the workspace address provided by your administrator to sign in. Each organization has its own workspace.') }}</p>
+            <ol class="mt-5 list-inside list-decimal space-y-3 text-sm text-slate-600 dark:text-slate-300">
+                <li>{{ __('Open the workspace address shared by your administrator.') }}</li>
+                <li>{{ __('Sign in with your employee account.') }}</li>
+                <li>{{ __('Access the operational records assigned to your account.') }}</li>
+            </ol>
         </x-ui.card>
     @endif
 @endsection

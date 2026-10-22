@@ -1,7 +1,8 @@
 @extends('layouts.central')
 
 @section('title', __('Tenants'))
-@section('subtitle', __('Tenants mangamants'))
+@section('heading', __('Tenants'))
+@section('subtitle', __('Manage workspaces, subscriptions, and operational databases.'))
 
 @section('actions')
 <x-ui.modal name="new-tenant" :initially-open="$errors->any()" :title="__('Create Tenant')" triggerIcon="plus" triggerLabel="New Tenant" triggerVariant="secondary">
@@ -50,12 +51,13 @@
 @section('content')
     {{-- <div class="grid gap-6 lg:grid-cols-4"> --}}
     <div class="flex flex-col justify-center items-center gap-12 ">
-        <div class="w-full">
+        <div class="w-full space-y-4">
+            <x-ui.table.toolbar />
             <x-ui.table>
                 <x-slot:head>
                     <tr>
-                        <x-ui.table.heading>{{ __('Name') }}</x-ui.table.heading>
-                        <x-ui.table.heading>{{ __('Status') }}</x-ui.table.heading>
+                        <x-ui.table.heading sort="name">{{ __('Name') }}</x-ui.table.heading>
+                        <x-ui.table.heading sort="status">{{ __('Status') }}</x-ui.table.heading>
                         <x-ui.table.heading>{{ __('Domains') }}</x-ui.table.heading>
                         <x-ui.table.heading>{{ __('Databases') }}</x-ui.table.heading>
                         <x-ui.table.heading><span class="sr-only">{{ __('Actions') }}</span></x-ui.table.heading>
@@ -119,7 +121,7 @@
             </x-ui.table>
 
             <div class="text-sm">
-                {{ $tenants->links() }}
+                <x-ui.table.pagination :paginator="$tenants" />
             </div>
         </div>        
     </div>

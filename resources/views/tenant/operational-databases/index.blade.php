@@ -7,14 +7,16 @@
 @section('content')
     <div class="space-y-3">
         @if (tenant_can('manage-databases'))
-            <x-ui.button :href="route('tenant.database-management.index')" variant="secondary">{{ __('Manage databases') }}</x-ui.button>
+            <x-ui.button :href="route('tenant.database-management.index')" variant="secondary">{{ __('Database access control') }}</x-ui.button>
+            <x-ui.button :href="route('tenant.database-management.create')" icon="plus-lg">{{ __('Provision database') }}</x-ui.button>
         @endif
+        <x-ui.table.toolbar />
         <x-ui.table>
             <x-slot:head>
                 <tr>
-                    <x-ui.table.heading>{{ __('Name') }}</x-ui.table.heading>
-                    <x-ui.table.heading>{{ __('Driver') }}</x-ui.table.heading>
-                    <x-ui.table.heading>{{ __('Size') }}</x-ui.table.heading>
+                    <x-ui.table.heading sort="name">{{ __('Name') }}</x-ui.table.heading>
+                    <x-ui.table.heading sort="driver">{{ __('Driver') }}</x-ui.table.heading>
+                    <x-ui.table.heading sort="size_bytes">{{ __('Size') }}</x-ui.table.heading>
                     <x-ui.table.heading>{{ __('Status') }}</x-ui.table.heading>
                     <x-ui.table.heading><span class="sr-only">{{ __('Actions') }}</span></x-ui.table.heading>
                 </tr>
@@ -66,5 +68,6 @@
                 </x-ui.table.row>
             @endforelse
         </x-ui.table>
+        <x-ui.table.pagination :paginator="$operationalDatabases" />
     </div>
 @endsection

@@ -15,12 +15,31 @@ return [
             ],
             [
                 'label' => 'Databases',
-                'url' => route('tenant.operational-databases.index'),
                 'icon' => 'bi-database',
-                'route' => 'tenant.operational-databases.index',
                 'routes' => ['tenant.operational-databases.*', 'tenant.database-management.*'],
-                // Database selection and management share the route's
-                // manage-databases authorization requirement.
+                'items' => [
+                    [
+                        'label' => 'Operational databases',
+                        'url' => route('tenant.operational-databases.index'),
+                        'icon' => 'bi-database',
+                        'route' => 'tenant.operational-databases.index',
+                        'routes' => ['tenant.operational-databases.*'],
+                    ],
+                    [
+                        'label' => 'Provision database',
+                        'url' => route('tenant.database-management.create'),
+                        'icon' => 'bi-database-add',
+                        'route' => 'tenant.database-management.create',
+                        'routes' => ['tenant.database-management.create', 'tenant.database-management.store'],
+                    ],
+                    [
+                        'label' => 'Database access control',
+                        'url' => route('tenant.database-management.index'),
+                        'icon' => 'bi-shield-lock',
+                        'route' => 'tenant.database-management.index',
+                        'routes' => ['tenant.database-management.index', 'tenant.database-management.access'],
+                    ],
+                ],
             ],
             [
                 'label' => 'Users',

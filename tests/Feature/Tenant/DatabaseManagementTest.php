@@ -24,7 +24,17 @@ beforeEach(function () {
 it('shows admins the management screen without requiring a database grant', function () {
     $this->get('http://acme.localhost/databases/manage')->assertOk()
         ->assertSee($this->database->name)->assertSee($this->reader->email);
-    $this->get('http://acme.localhost/databases')->assertOk()->assertSee('Manage databases');
+    $this->get('http://acme.localhost/databases')->assertOk()->assertSee('Database access control');
+});
+
+it('separates provisioning forms from existing database access controls', function () {
+    $this->get('http://acme.localhost/databases/create')->assertOk()
+        ->assertSee('name="copy_mode"', false)->assertDontSee('name="user_search"', false)
+        ->assertDontSee('Save access');
+    $this->get('http://acme.localhost/databases/manage')->assertOk()
+        ->assertSee('name="user_search"', false)->assertSee('Save access')
+        ->assertDontSee('name="copy_mode"', false)->assertDontSee('name="driver"', false);
+    $this->actingAs($this->reader, 'tenant')->get('http://acme.localhost/databases/create')->assertForbidden();
 });
 
 it('denies managers with unrelated and policy-named permissions', function () {
@@ -45,7 +55,7 @@ it('denies managers with unrelated and policy-named permissions', function () {
 
 it('lets admins provision a database and grants its creator access', function () {
     $this->post('http://acme.localhost/databases', ['driver' => 'sqlite', 'name' => 'Branch', 'is_default' => true])
-        ->assertRedirect('http://acme.localhost/databases/manage');
+        ->assertRedirect('http://acme.localhost/databases/create');
 
     $database = $this->tenant->operationalDatabases()->where('name', 'Branch')->firstOrFail();
     expect($database->is_default)->toBeTrue()

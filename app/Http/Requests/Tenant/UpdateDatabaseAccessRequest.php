@@ -29,6 +29,10 @@ final class UpdateDatabaseAccessRequest extends FormRequest
             'scope' => ['sometimes', 'array', 'max:25'],
             'scope.*' => ['required', 'string', 'distinct', Rule::exists('primary.users', 'id')],
             'users.*' => ['required', 'string', 'distinct', Rule::exists('primary.users', 'id')],
+            'grant_mode' => ['sometimes', Rule::in(['selected', 'all', 'copy'])],
+            'grant_users' => ['required_if:grant_mode,selected', 'array', 'max:1000'],
+            'grant_users.*' => ['required', 'string', 'distinct'],
+            'grant_source' => ['required_if:grant_mode,copy', 'nullable', 'string'],
         ];
     }
 }

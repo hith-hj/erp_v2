@@ -26,11 +26,14 @@ final class MaterialReader
 {
     public function __construct(private OperationalDatabaseGuard $databases) {}
 
-    public function paginate(int $perPage = 15): LengthAwarePaginator
+    public function paginate(): LengthAwarePaginator
     {
         $this->databases->require();
 
-        return Material::query()->orderBy('name')->paginate($perPage);
+        $query = Material::query();
+        $perPage = \App\Support\TableQuery::apply($query, request(), ['name', 'description'], ['name', 'created_at']);
+
+        return $query->paginate($perPage)->withQueryString();
     }
 
     public function findOrFail(string $material): Material

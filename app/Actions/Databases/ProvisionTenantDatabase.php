@@ -11,7 +11,10 @@ use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
 use App\Services\Database\DatabaseMigrator;
 use App\Services\Database\TenantConnectionManager;
+use Closure;
 use Illuminate\Support\Str;
+use RuntimeException;
+use Throwable;
 
 /**
  * Provision one tenant database, of any type, end to end.
@@ -50,6 +53,8 @@ final class ProvisionTenantDatabase
         DatabaseDriver $driver = DatabaseDriver::SQLITE,
         bool $isDefault = false,
         ?string $name = null,
+        bool $seed = true,
+        ?Closure $initialize = null,
     ): TenantDatabase {
         // 1. Registry row. Starts `provisioning`: an interrupted run must be
         //    visibly incomplete rather than look usable.
@@ -65,13 +70,39 @@ final class ProvisionTenantDatabase
 
         // 2–3. Create the target and bring its schema up to date. The migrator
         //      owns the connection binding, the file creation and the seeders.
-        $this->migrator->migrate($database->refresh(), seed: true);
-
-        // 4–5. Record reality, then publish.
-        $this->connections->refreshSize($database);
-        $database->update(['status' => DatabaseStatus::ACTIVE]);
+        try {
+            $this->migrator->migrate($database->refresh(), seed: $seed);
+            $initialize?->__invoke($database->refresh());
+            $this->connections->refreshSize($database);
+            $database->update(['status' => DatabaseStatus::ACTIVE]);
+        } catch (Throwable $exception) {
+            $database->update(['status' => DatabaseStatus::FAILED]);
+            try {
+                $this->discard($database);
+            } catch (Throwable $cleanup) {
+                report($exception);
+                throw new \App\Exceptions\IncompleteDatabaseException($database, $cleanup);
+            }
+            throw $exception;
+        }
 
         return $database->refresh();
+    }
+
+    public function discard(TenantDatabase $database): void
+    {
+        $this->connections->forget($database->type);
+        if ($database->driver === DatabaseDriver::SQLITE && $database->path !== null) {
+            $expected = rtrim((string) config('tenancy.storage_path'), '/\\').DIRECTORY_SEPARATOR.$database->tenant_id.DIRECTORY_SEPARATOR.$database->id.'.sqlite';
+            if ($database->path !== $expected) {
+                throw new RuntimeException('Refusing to remove a database outside its generated path.');
+            }
+            foreach ([$expected, $expected.'-wal', $expected.'-shm', $expected.'-journal'] as $path) {
+                if (is_file($path) && ! unlink($path)) {
+                    throw new RuntimeException('Could not remove incomplete database.');
+                }
+            }
+        }
     }
 
     /**

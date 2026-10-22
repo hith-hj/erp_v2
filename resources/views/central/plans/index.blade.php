@@ -9,10 +9,12 @@
 @endsection
 
 @section('content')
+    <div class="space-y-4">
+    <x-ui.table.toolbar />
     <x-ui.table>
         <x-slot:head>
             <tr>
-                <x-ui.table.heading>{{ __('Plan') }}</x-ui.table.heading>
+                <x-ui.table.heading sort="name">{{ __('Plan') }}</x-ui.table.heading>
                 <x-ui.table.heading>{{ __('Declares') }}</x-ui.table.heading>
                 <x-ui.table.heading>{{ __('Features') }}</x-ui.table.heading>
                 <x-ui.table.heading numeric>{{ __('Subscriptions') }}</x-ui.table.heading>
@@ -97,4 +99,6 @@
             </x-ui.table.row>
         @endforelse
     </x-ui.table>
+    <x-ui.table.pagination :paginator="$plans" />
+    </div>
 @endsection

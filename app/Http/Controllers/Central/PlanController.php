@@ -46,8 +46,11 @@ final class PlanController extends Controller
 
     public function index(): View
     {
+        $query = Plan::query()->with('parent')->withCount('subscriptions');
+        $perPage = \App\Support\TableQuery::apply($query, request(), ['name', 'slug'], ['name', 'slug', 'created_at']);
+
         return view('central.plans.index', [
-            'plans' => Plan::query()->withCount('subscriptions')->orderBy('name')->get(),
+            'plans' => $query->paginate($perPage)->withQueryString(),
         ]);
     }
 

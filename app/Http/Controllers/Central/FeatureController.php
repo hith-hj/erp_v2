@@ -30,8 +30,11 @@ final class FeatureController extends Controller
 {
     public function index(): View
     {
+        $query = Feature::query();
+        $perPage = \App\Support\TableQuery::apply($query, request(), ['key', 'name', 'description'], ['key', 'name', 'type'], 'key');
+
         return view('central.features.index', [
-            'features' => Feature::query()->orderBy('key')->get(),
+            'features' => $query->paginate($perPage)->withQueryString(),
         ]);
     }
 

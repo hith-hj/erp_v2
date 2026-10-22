@@ -1,4 +1,10 @@
 {{-- Table header cell — see `x-ui.table`. --}}
-<th scope="col" {{ $attributes->class('px-4 py-3 text-start font-semibold whitespace-nowrap') }}>
-    {{ $slot }}
+@props(['sort' => null, 'defaultSort' => 'name', 'align' => 'start'])
+@php($active = $sort && request('sort', $defaultSort) === $sort)
+<th scope="col" @if ($sort) aria-sort="{{ $active ? (request('direction', 'asc') === 'asc' ? 'ascending' : 'descending') : 'none' }}" @endif {{ $attributes->class(['px-4 py-3 font-semibold whitespace-nowrap', 'text-end' => $align === 'end', 'text-start' => $align !== 'end']) }}>
+    @if ($sort)
+        <a class="inline-flex items-center gap-2 rounded focus:outline-none focus:ring-2 focus:ring-primary" href="{{ request()->fullUrlWithQuery(['sort' => $sort, 'direction' => $active && request('direction', 'asc') === 'asc' ? 'desc' : 'asc', 'page' => null]) }}">{{ $slot }} <span aria-hidden="true">{{ $active ? (request('direction', 'asc') === 'asc' ? '↑' : '↓') : '↕' }}</span></a>
+    @else
+        {{ $slot }}
+    @endif
 </th>

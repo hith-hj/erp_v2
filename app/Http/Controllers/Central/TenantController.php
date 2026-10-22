@@ -35,12 +35,11 @@ final class TenantController extends Controller
 
     public function index(): View
     {
+        $query = Tenant::query()->withCount(['domains', 'databases']);
+        $perPage = \App\Support\TableQuery::apply($query, request(), ['name'], ['name', 'status', 'created_at']);
+
         return view('central.tenants.index', [
-            'tenants' => Tenant::query()
-                ->withCount('domains')
-                ->withCount('databases')
-                ->orderByDesc('created_at')
-                ->paginate(20),
+            'tenants' => $query->paginate($perPage)->withQueryString(),
             'plans' => $this->presenter->assignablePlans(),
         ]);
     }

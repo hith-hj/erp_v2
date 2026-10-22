@@ -98,6 +98,7 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                 ->name('database-management.')
                 ->group(function (): void {
                     Route::get('/databases/manage', 'index')->name('index');
+                    Route::get('/databases/create', 'create')->name('create');
                     Route::post('/databases', 'store')->name('store');
                     Route::put('/databases/{database}/access', 'updateAccess')->name('access');
                 });

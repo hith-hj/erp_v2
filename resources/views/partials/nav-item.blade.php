@@ -8,15 +8,14 @@
 
 <li x-data="{ isSubOpen: {{ $isSubmenuActive ? 'true' : 'false' }} }" class="w-full" style="--nav-indent: {{ $indent }}px">
     @if($hasSubmenu)
-        {{-- Parent submenu trigger. Icon and chevron both stay visible in the rail
-             so the item still reads as a menu rather than a plain link. --}}
+        {{-- Hide submenu triggers in the rail, where child links stay visible. --}}
         <button
             type="button"
             @click="isSubOpen = !isSubOpen"
             :aria-expanded="isSubOpen.toString()"
             title="{{ $item['label'] }}"
             class="flex w-full items-center gap-1 rounded-lg px-[var(--nav-indent)] py-2 text-sm font-medium transition
-                [html[data-sidebar=icons]_&]:justify-center [html[data-sidebar=icons]_&]:px-0
+                [html[data-sidebar=icons]_&]:hidden
                 {{ $isSubmenuActive
                     ? 'text-slate-900 bg-slate-50/50 dark:text-slate-100 dark:bg-slate-800/30'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100' }}">
@@ -24,13 +23,12 @@
             <span class="truncate text-xs [html[data-sidebar=icons]_&]:hidden">{{ __($item['label']) }}</span>
         </button>
 
-            {{-- Nested items (recursive). The guide line is dropped in the rail, where
-             there is no room for it. --}}
+        {{-- Nested links remain directly accessible in the rail. --}}
         <ul
             x-show="isSubOpen || iconsOnly"
             x-collapse
             x-cloak
-            class="relative mt-1 space-y-1">
+            class="relative mt-1 space-y-1 [html[data-sidebar=icons]_&]:mt-0">
 
             @foreach ($item['items'] as $childItem)
                 @include('partials.nav-item', [

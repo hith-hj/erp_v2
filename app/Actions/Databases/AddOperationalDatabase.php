@@ -12,8 +12,10 @@ use App\Models\Central\TenantDatabase;
 use App\Models\Primary\User as PrimaryUser;
 use App\Models\Primary\UserDatabaseAccess;
 use App\Services\Database\PlanLimitGuard;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
+use Throwable;
 
 /**
  * Add an operational database to a tenant that already exists.
@@ -57,6 +59,8 @@ final class AddOperationalDatabase
         ?string $name = null,
         bool $isDefault = false,
         ?PrimaryUser $grantAccessTo = null,
+        ?Closure $initialize = null,
+        bool $seed = true,
     ): TenantDatabase {
         if ($grantAccessTo !== null) {
             // Verified before the lock is taken so a foreign user fails fast
@@ -64,40 +68,69 @@ final class AddOperationalDatabase
             $this->assertUserBelongsToTenant($tenant, $grantAccessTo);
         }
 
-        return DB::connection('central')->transaction(function () use ($tenant, $driver, $name, $isDefault, $grantAccessTo): TenantDatabase {
-            $lockedTenant = Tenant::query()
-                ->whereKey($tenant->id)
-                ->lockForUpdate()
-                ->firstOrFail();
+        $database = null;
+        $previousConnection = config('database.connections.operational');
+        try {
+            return DB::connection('central')->transaction(function () use ($tenant, $driver, $name, $isDefault, $grantAccessTo, $initialize, $seed, &$database): TenantDatabase {
+                $lockedTenant = Tenant::query()
+                    ->whereKey($tenant->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            $this->limits->assertCanProvision($lockedTenant);
+                $this->limits->assertCanProvision($lockedTenant);
 
-            // Provisioned without the default flag, then promoted through the
-            // aggregate: the "one default per tenant" rule lives in exactly one
-            // place instead of being re-implemented here.
-            $database = $this->provisioner->handle(
-                $lockedTenant,
-                DatabaseType::OPERATIONAL,
-                $driver,
-                isDefault: false,
-                name: $name,
-            );
+                // Provisioned without the default flag, then promoted through the
+                // aggregate: the "one default per tenant" rule lives in exactly one
+                // place instead of being re-implemented here.
+                $database = $this->provisioner->handle(
+                    $lockedTenant,
+                    DatabaseType::OPERATIONAL,
+                    $driver,
+                    isDefault: false,
+                    name: $name,
+                    seed: $seed,
+                    initialize: $initialize,
+                );
 
-            if ($isDefault) {
-                $lockedTenant->promoteDefaultOperationalDatabase($database);
+                $this->limits->assertUsageWithinLimits($lockedTenant);
+
+                if ($isDefault) {
+                    $lockedTenant->promoteDefaultOperationalDatabase($database);
+                }
+
+                if ($grantAccessTo !== null) {
+                    $this->grantAccess($grantAccessTo, $database);
+                }
+
+                return $database;
+            });
+        } catch (Throwable $exception) {
+            if ($exception instanceof \App\Exceptions\IncompleteDatabaseException) {
+                $failed = $exception->database;
+                $failed->exists = false;
+                $failed->save();
             }
-
-            if ($grantAccessTo !== null) {
-                $this->grantAccess($grantAccessTo, $database);
+            if ($database !== null) {
+                try {
+                    $this->provisioner->discard($database);
+                } catch (Throwable $cleanup) {
+                    $database->status = \App\Enums\DatabaseStatus::FAILED;
+                    $database->is_default = false;
+                    $database->exists = false;
+                    $database->save();
+                    report($cleanup);
+                }
             }
-
-            return $database;
-        });
+            throw $exception;
+        } finally {
+            DB::purge('operational');
+            config(['database.connections.operational' => $previousConnection]);
+        }
     }
 
     private function grantAccess(PrimaryUser $user, TenantDatabase $database): void
     {
-        UserDatabaseAccess::create([
+        UserDatabaseAccess::firstOrCreate([
             'user_id' => $user->id,
             'tenant_database_id' => $database->id,
         ]);
