@@ -1,8 +1,9 @@
 @extends('layouts.central')
 
+@section('title', $tenant->name.' · '.__('Databases'))
 @section('heading', $tenant->name.' · '.__('Databases'))
 
-@section('subtitle', "Registry rows for this tenant's primary and operational databases.")
+@section('subtitle', __('Primary and operational databases registered for this tenant.'))
 
 @section('crumbs')
     <li><a href="{{ route('central.tenants.index') }}">{{ __('Tenants') }}</a></li>
@@ -24,7 +25,7 @@
                         <x-ui.table.heading sort="type">{{ __('Type') }}</x-ui.table.heading>
                         <x-ui.table.heading sort="driver">{{ __('Driver') }}</x-ui.table.heading>
                         <x-ui.table.heading sort="status">{{ __('Status') }}</x-ui.table.heading>
-                        <x-ui.table.heading sort="size_bytes">{{ __('Size') }}</x-ui.table.heading>
+                        <x-ui.table.heading sort="size_bytes" align="end">{{ __('Size') }}</x-ui.table.heading>
                     </tr>
                 </x-slot:head>
 
@@ -62,7 +63,7 @@
             <x-ui.table.pagination :paginator="$databases" />
         </div>
 
-        <x-ui.card :title="__('Add operational database')">
+        <x-ui.card class="self-start" body-class="space-y-4" :title="__('Add operational database')">
             <form method="POST" action="{{ route('central.tenants.databases.store', $tenant) }}" class="space-y-3">
                 @csrf
 

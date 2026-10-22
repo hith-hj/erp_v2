@@ -1,5 +1,6 @@
 @extends('layouts.central')
 
+@section('title', $feature->key)
 @section('heading', $feature->key)
 
 @section('subtitle', __('Renaming a key does not rename the plans that already grant it — grants reference it as free text and keep working.'))

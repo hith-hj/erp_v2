@@ -14,6 +14,7 @@
     };
 @endphp
 
+@section('title', $tenant->name)
 @section('heading', $tenant->name)
 
 @section('subtitle')
@@ -68,7 +69,7 @@
 
 @section('content')
     <div class="grid gap-6 lg:grid-cols-2">
-        <x-ui.card :title="__('Plan usage')" :subtitle="__('Against the plan this tenant is subscribed to.')">
+        <x-ui.card body-class="space-y-4" :title="__('Plan usage')" :subtitle="__('Against the plan this tenant is subscribed to.')">
             <dl class="space-y-4 text-sm">
                 <div>
                     <div class="flex justify-between">
@@ -103,11 +104,11 @@
             </dl>
         </x-ui.card>
 
-        <x-ui.card :title="__('Domains')">
+        <x-ui.card body-class="space-y-4" :title="__('Domains')">
             <ul class="space-y-1 text-sm">
                 @forelse ($domains as $domain)
                     <li class="flex items-center justify-between gap-3">
-                        <span class="font-mono">{{ $domain->domain }}</span>
+                        <span class="min-w-0 break-all font-mono" dir="ltr">{{ $domain->domain }}</span>
                         @if ($domain->is_primary)
                             <x-ui.badge tone="primary">{{ __('primary') }}</x-ui.badge>
                         @endif
@@ -126,7 +127,7 @@
                         <x-ui.table.heading>{{ __('Type') }}</x-ui.table.heading>
                         <x-ui.table.heading>{{ __('Driver') }}</x-ui.table.heading>
                         <x-ui.table.heading>{{ __('Status') }}</x-ui.table.heading>
-                        <x-ui.table.heading>{{ __('Size') }}</x-ui.table.heading>
+                        <x-ui.table.heading align="end">{{ __('Size') }}</x-ui.table.heading>
                         <x-ui.table.heading>{{ __('Default') }}</x-ui.table.heading>
                     </tr>
                 </x-slot:head>

@@ -8,7 +8,7 @@
 
     `padded="false"` lets a table or a list run edge to edge.
 --}}
-@props(['title' => null, 'subtitle' => null, 'padded' => true, 'flat' => false])
+@props(['title' => null, 'subtitle' => null, 'padded' => true, 'flat' => false, 'bodyClass' => ''])
 
 <section {{ $attributes->class([
     'overflow-hidden rounded-xl bg-white dark:bg-slate-900',
@@ -33,7 +33,7 @@
     @endif
 
     @if ($padded)
-        <div class="px-4 py-4 sm:px-5">{{ $slot }}</div>
+        <div @class(['px-4 py-4 sm:px-5', $bodyClass])>{{ $slot }}</div>
     @else
         {{ $slot }}
     @endif

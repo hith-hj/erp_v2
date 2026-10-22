@@ -44,7 +44,7 @@
         <input type="hidden" name="version" value="{{ $plan->version }}">
     @endif
 
-    <x-ui.card :title="__('Identity')" :subtitle="__('How this template is named and referred to.')">
+    <x-ui.card body-class="space-y-4" :title="__('Identity')" :subtitle="__('How this template is named and referred to.')">
         <div class="grid gap-4 sm:grid-cols-2">
             <x-ui.input name="name" :label="__('Name')" :value="old('name', $plan?->name)"
                         :hint="__('A display label — two templates may share one.')" required />
@@ -72,7 +72,7 @@
                      :hint="__('A regional or tiered variant restates only what it changes.')" />
     </x-ui.card>
 
-    <x-ui.card :title="__('Limits')"
+    <x-ui.card body-class="space-y-4" :title="__('Limits')"
                :subtitle="__('Leave a limit blank to inherit it. A blank is not zero — it is silence.')">
         <div class="grid gap-4 sm:grid-cols-2">
             @foreach ($limitKeys as $limit)
@@ -89,7 +89,7 @@
         </div>
     </x-ui.card>
 
-    <x-ui.card :title="__('Features')"
+    <x-ui.card body-class="space-y-4" :title="__('Features')"
                :subtitle="__('What this template grants. Inherit keeps whatever the parent decided.')">
         @if ($featureKeys === [])
             <x-ui.alert type="info">{{ __('No features are defined yet, so there is nothing to grant.') }}</x-ui.alert>
@@ -116,7 +116,7 @@
         @endif
     </x-ui.card>
 
-    <x-ui.card :title="__('Availability')">
+    <x-ui.card body-class="space-y-4" :title="__('Availability')">
         <div class="flex flex-wrap gap-6">
             <x-ui.checkbox name="is_active" value="1" :label="__('Selectable for new tenants')"
                            :checked="old('is_active', $isEdit ? $plan->is_active : true)" />
@@ -131,9 +131,9 @@
         </div>
     </x-ui.card>
 
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
         <x-ui.button type="submit" icon="check-lg">
-            {{ $isEdit ? 'Save changes' : 'Create plan' }}
+            {{ __($isEdit ? 'Save changes' : 'Create plan') }}
         </x-ui.button>
         <x-ui.button :href="route('central.plans.index')" variant="secondary">{{ __('Cancel') }}</x-ui.button>
     </div>

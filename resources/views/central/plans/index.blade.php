@@ -1,8 +1,9 @@
 @extends('layouts.central')
 
+@section('title', __('Plan catalogue'))
 @section('heading', __('Plan catalogue'))
 
-@section('subtitle', __('Templates a tenant can be subscribed to. What a template leaves out is inherited from its parent, not treated as zero.'))
+@section('subtitle', __('Create and manage the plans available to tenants.'))
 
 @section('actions')
     <x-ui.button :href="route('central.plans.create')" icon="plus-lg">{{ __('New plan') }}</x-ui.button>
@@ -17,9 +18,9 @@
                 <x-ui.table.heading sort="name">{{ __('Plan') }}</x-ui.table.heading>
                 <x-ui.table.heading>{{ __('Declares') }}</x-ui.table.heading>
                 <x-ui.table.heading>{{ __('Features') }}</x-ui.table.heading>
-                <x-ui.table.heading numeric>{{ __('Subscriptions') }}</x-ui.table.heading>
+                <x-ui.table.heading align="end">{{ __('Subscriptions') }}</x-ui.table.heading>
                 <x-ui.table.heading>{{ __('Status') }}</x-ui.table.heading>
-                <x-ui.table.heading><span class="sr-only">{{ __('Actions') }}</span></x-ui.table.heading>
+                <x-ui.table.heading align="end">{{ __('Actions') }}</x-ui.table.heading>
             </tr>
         </x-slot:head>
 
@@ -45,8 +46,8 @@
 
             <x-ui.table.row>
                 <x-ui.table.cell>
-                    <span class="font-medium">{{ $plan->name }}</span>
-                    <span class="ms-2 font-mono text-xs text-slate-500 dark:text-slate-400">{{ $plan->slug }}</span>
+                    <a href="{{ route('central.plans.edit', $plan) }}" class="font-semibold hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{{ $plan->name }}</a>
+                    <span class="mt-1 block font-mono text-xs text-slate-500 dark:text-slate-400">{{ $plan->slug }}</span>
 
                     @if ($plan->is_system_default)
                         <x-ui.badge tone="primary" class="ms-2">{{ __('system default') }}</x-ui.badge>
@@ -59,38 +60,37 @@
                     @endif
                 </x-ui.table.cell>
 
-                <x-ui.table.cell muted>{{ $limitSummary }}</x-ui.table.cell>
-                <x-ui.table.cell muted>{{ $featureSummary }}</x-ui.table.cell>
+                <x-ui.table.cell muted class="min-w-48 max-w-sm break-words">{{ $limitSummary }}</x-ui.table.cell>
+                <x-ui.table.cell muted class="min-w-48 max-w-sm break-words">{{ $featureSummary }}</x-ui.table.cell>
 
                 <x-ui.table.cell numeric>{{ $plan->subscriptions_count }}</x-ui.table.cell>
 
                 <x-ui.table.cell>
                     <x-ui.badge :tone="$plan->is_active ? 'success' : 'neutral'">
-                        {{ $plan->is_active ? 'active' : 'retired' }}
+                        {{ __($plan->is_active ? 'active' : 'retired') }}
                     </x-ui.badge>
                 </x-ui.table.cell>
 
-                <x-ui.table.cell class="text-end">
-                    <x-ui.button :href="route('central.plans.edit', $plan)" variant="ghost" size="sm" icon="pencil">{{ __('Edit') }}</x-ui.button>
+                <x-ui.table.actions>
+                    <x-ui.table.action :href="route('central.plans.edit', $plan)" icon="pencil">{{ __('Edit') }}</x-ui.table.action>
 
                     <form
                         method="POST"
                         action="{{ $plan->is_active ? route('central.plans.retire', $plan) : route('central.plans.restore', $plan) }}"
-                        class="inline-block ms-1"
                         data-confirm="{{ $plan->is_active ? __('Retire plan :name?', ['name' => $plan->name]) : __('Restore plan :name?', ['name' => $plan->name]) }}"
                     >
                         @csrf
-                        <x-ui.button type="submit" variant="ghost" size="sm">
-                            {{ $plan->is_active ? 'Retire' : 'Restore' }}
-                        </x-ui.button>
+                        <x-ui.table.action type="submit" :icon="$plan->is_active ? 'archive' : 'arrow-counterclockwise'" :destructive="$plan->is_active">
+                            {{ __($plan->is_active ? 'Retire' : 'Restore') }}
+                        </x-ui.table.action>
                     </form>
-                </x-ui.table.cell>
+                </x-ui.table.actions>
             </x-ui.table.row>
         @empty
             <x-ui.table.row>
                 <x-ui.table.cell colspan="6">
                     <x-ui.empty-state icon="card-checklist" :title="__('No plans yet.')">
-                        Create the first template to have something to subscribe a tenant to.
+                        {{ __('Create the first template to have something to subscribe a tenant to.') }}
                         <x-slot:action>
                             <x-ui.button :href="route('central.plans.create')" icon="plus-lg" size="sm">{{ __('New plan') }}</x-ui.button>
                         </x-slot:action>

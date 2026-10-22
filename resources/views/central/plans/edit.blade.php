@@ -1,8 +1,9 @@
 @extends('layouts.central')
 
+@section('title', $plan->name)
 @section('heading', $plan->name)
 
-@section('subtitle', __('Saving reprices every tenant bound to this template — and every tenant bound to one of its descendants.'))
+@section('subtitle', __('Changes apply to tenants using this plan and plans that inherit from it.'))
 
 @section('crumbs')
     <li><a href="{{ route('central.plans.index') }}">{{ __('Plans') }}</a></li>
@@ -13,10 +14,10 @@
 @endsection
 
 @section('content')
-    <div class="max-w-3xl space-y-6">
+    <div class="max-w-4xl space-y-6">
         @include('central.plans._form')
 
-        <x-ui.card :title="__('Fork this template')"
+        <x-ui.card body-class="space-y-4" :title="__('Fork this template')"
                    :subtitle="__('A deep copy: the same declared limits, features and parent, under a new name and slug.')">
             <p class="mb-4 text-sm text-slate-500 dark:text-slate-400">
                 The copy is a sibling of this template, not a child of it — so
