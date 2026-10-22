@@ -580,5 +580,9 @@
     "Save subscription": "Save subscription",
     ":days extra days": ":days extra days",
     "Grants :feature": "Grants :feature",
-    "permanent": "permanent"
+    "permanent": "permanent",
+    "Excluded tables are required by retained tables: :tables. Exclude the dependent tables too, or keep these prerequisites.": "Excluded tables are required by retained tables: :tables. Exclude the dependent tables too, or keep these prerequisites.",
+    "Copy rules do not cover the database relationships. Update the copy catalogue before copying.": "Copy rules do not cover the database relationships. Update the copy catalogue before copying.",
+    "Required related tables are included automatically. Exclusions that remove required data must also exclude the dependent tables.": "Required related tables are included automatically. Exclusions that remove required data must also exclude the dependent tables.",
+    "Related tables: :tables": "Related tables: :tables"
 }

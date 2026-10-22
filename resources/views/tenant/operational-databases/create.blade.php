@@ -25,10 +25,18 @@
                             x-bind:disabled="copyMode === 'empty'"
                             :options="$sources->filter(fn ($source) => auth('tenant')->user()->canAccessDatabase($source))->pluck('name', 'id')->all()" />
                         <p class="text-sm font-medium" x-text="copyMode === 'exclude' ? @js(__('Select tables to exclude from copying')) : @js(__('Select tables to copy'))"></p>
-                        @foreach (\App\Services\Database\OperationalDatabaseCopy::TABLES as $table)
+                        @php
+                            $copyCatalog = app(\App\Services\Database\OperationalCopyCatalog::class);
+                            $copyOptions = $copyCatalog->options();
+                        @endphp
+                        @foreach ($copyOptions as $table => $label)
                             <x-ui.checkbox name="copy_tables[]" :id="'copy-table-'.$table" :value="$table" x-bind:disabled="copyMode === 'empty'"
-                                :checked="in_array($table, old('copy_tables', []))" :label="__($table === 'materials' ? 'Materials' : $table)" />
+                                :checked="in_array($table, old('copy_tables', []))" :label="$label" />
+                            @if ($copyCatalog->relatedTables($table) !== [])
+                                <p class="ms-6 text-xs text-slate-500 dark:text-slate-400">{{ __('Related tables: :tables', ['tables' => collect($copyCatalog->relatedTables($table))->map(fn ($related) => $copyOptions[$related])->implode(', ')]) }}</p>
+                            @endif
                         @endforeach
+                        <p class="text-sm text-slate-600 dark:text-slate-300">{{ __('Required related tables are included automatically. Exclusions that remove required data must also exclude the dependent tables.') }}</p>
                         <p x-show="copyMode === 'exclude'" class="text-sm text-slate-600 dark:text-slate-300">{{ __('Excluded tables remain empty. No tables are deleted from either database.') }}</p>
                         <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">{{ __('Copies all selected records, including archived records. Sample data is skipped.') }}</p>
                         @error('copy_tables') <p class="text-sm text-red-600">{{ $message }}</p> @enderror

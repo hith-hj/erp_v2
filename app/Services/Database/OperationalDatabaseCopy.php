@@ -14,26 +14,17 @@ use Illuminate\Validation\ValidationException;
 
 final class OperationalDatabaseCopy
 {
-    public const TABLES = ['materials'];
+    public function __construct(private OperationalCopyCatalog $catalog) {}
 
     public function selectedTables(string $mode, array $selected): array
     {
-        if (! in_array($mode, ['empty', 'default', 'include', 'exclude'], true)
-            || array_diff($selected, self::TABLES) !== [] || ($mode === 'include' && $selected === [])) {
-            throw ValidationException::withMessages(['copy_tables' => __('Select supported tables to copy or exclude.')]);
-        }
-
-        return match ($mode) {
-            'include' => array_values(array_unique($selected)),
-            'exclude' => array_values(array_diff(self::TABLES, $selected)),
-            default => [],
-        };
+        return $this->catalog->resolve($mode, $selected);
     }
 
     public function validateSource(User $actor, string $id, array $tables): TenantDatabase
     {
         $source = tenant()->operationalDatabases()->where('status', DatabaseStatus::ACTIVE)->find($id);
-        if ($source === null || array_diff($tables, self::TABLES) !== []) {
+        if ($source === null || array_diff($tables, $this->catalog->tables()) !== []) {
             throw ValidationException::withMessages(['copy_source' => __('Select an active source database and supported tables.')]);
         }
         Gate::forUser($actor)->authorize('access', $source);
@@ -43,10 +34,12 @@ final class OperationalDatabaseCopy
 
     public function copy(TenantDatabase $source, TenantDatabase $destination, array $tables): array
     {
+        // Apply dependency closure even for callers bypassing the HTTP action.
+        $tables = $this->catalog->resolve('include', $tables);
         if ($source->tenant_id !== $destination->tenant_id || $source->id === $destination->id
             || $source->type !== DatabaseType::OPERATIONAL || $destination->type !== DatabaseType::OPERATIONAL
             || $destination->fresh()->status !== DatabaseStatus::PROVISIONING
-            || $source->fresh()->status !== DatabaseStatus::ACTIVE || $tables === [] || array_diff($tables, self::TABLES) !== []) {
+            || $source->fresh()->status !== DatabaseStatus::ACTIVE) {
             throw ValidationException::withMessages(['copy_source' => __('Select an active source database and supported tables.')]);
         }
 
@@ -62,6 +55,19 @@ final class OperationalDatabaseCopy
                 $reader->statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
             }
             foreach ($tables as $table) {
+                foreach ([$reader, $writer] as $connection) {
+                    $schema = $connection->getSchemaBuilder();
+                    if (! $schema->hasTable($table) || ! $schema->hasColumn($table, 'id')) {
+                        throw ValidationException::withMessages(['copy_source' => __('Update the source database schema before copying.')]);
+                    }
+                    $localSchema = $connection->getDriverName() === 'sqlite' ? 'main' : $connection->getDatabaseName();
+                    foreach ($schema->getForeignKeys($table) as $foreign) {
+                        if (! in_array($foreign['foreign_table'], $this->catalog->dependencies($table), true)
+                            || (isset($foreign['foreign_schema']) && $foreign['foreign_schema'] !== $localSchema)) {
+                            throw ValidationException::withMessages(['copy_tables' => __('Copy rules do not cover the database relationships. Update the copy catalogue before copying.')]);
+                        }
+                    }
+                }
                 $expected = $writer->getSchemaBuilder()->getColumnListing($table);
                 $actual = $reader->getSchemaBuilder()->getColumnListing($table);
                 sort($expected);

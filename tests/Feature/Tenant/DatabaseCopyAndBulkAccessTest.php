@@ -35,6 +35,51 @@ it('creates a schema-only database with no sample data and ignores stale copy se
         ->and($this->admin->canAccessDatabase($target))->toBeTrue();
 });
 
+it('copies dependent tables atomically and rejects undeclared relationships', function (string $scenario) {
+    $target = create_operational_database($this->tenant, ['is_default' => false]);
+    $unitId = (string) Str::ulid();
+    $materialId = (string) Str::ulid();
+    foreach ([$this->source, $target] as $database) {
+        app(TenantConnectionManager::class)->initialize($database);
+        $schema = DB::connection('operational')->getSchemaBuilder();
+        $schema->create('units', function (Illuminate\Database\Schema\Blueprint $table): void {
+            $table->ulid('id')->primary();
+            $table->string('name');
+        });
+        $schema->table('materials', function (Illuminate\Database\Schema\Blueprint $table): void {
+            $table->foreignUlid('unit_id')->nullable()->constrained('units');
+        });
+        if ($database->is($this->source)) {
+            DB::connection('operational')->table('units')->insert(['id' => $unitId, 'name' => 'Piece']);
+            DB::connection('operational')->table('materials')->insert(['id' => $materialId, 'name' => 'Dependent material', 'unit_id' => $unitId, 'version' => 3]);
+        }
+    }
+    config(['operational-copy.tables' => [
+        'materials' => ['label' => 'Materials', 'requires' => $scenario !== 'undeclared' ? ['units'] : []],
+        'units' => ['label' => 'Units', 'requires' => []],
+    ]]);
+    $target->update(['status' => DatabaseStatus::PROVISIONING]);
+    $copy = app(App\Services\Database\OperationalDatabaseCopy::class);
+    if ($scenario === 'insert-failure') {
+        DB::connection('operational')->unprepared("CREATE TRIGGER reject_material_copy BEFORE INSERT ON materials BEGIN SELECT RAISE(ABORT, 'Injected dependent insert failure'); END");
+        expect(fn () => $copy->copy($this->source, $target, ['materials']))
+            ->toThrow(Illuminate\Database\QueryException::class);
+        expect(DB::connection('operational')->table('units')->count())->toBe(0)
+            ->and(DB::connection('operational')->table('materials')->count())->toBe(0);
+    } elseif ($scenario === 'undeclared') {
+        expect(fn () => $copy->copy($this->source, $target, ['materials', 'units']))
+            ->toThrow(Illuminate\Validation\ValidationException::class);
+        expect(DB::connection('operational')->table('units')->count())->toBe(0)
+            ->and(DB::connection('operational')->table('materials')->count())->toBe(0);
+    } else {
+        expect($copy->copy($this->source, $target, ['materials']))->toBe(['units' => 1, 'materials' => 1]);
+        expect(DB::connection('operational')->table('materials')->sole()->unit_id)->toBe($unitId)
+            ->and(DB::connection('operational')->table('units')->sole()->id)->toBe($unitId);
+    }
+    expect(config('database.connections.copy_source'))->toBeNull()
+        ->and(config('database.connections.copy_destination'))->toBeNull();
+})->with(['declared', 'undeclared', 'insert-failure']);
+
 it('copies all supported tables except exclusions without dropping schema or changing the source', function (array $excluded, int $expected) {
     DB::connection('operational')->table('materials')->insert(['id' => (string) Str::ulid(), 'name' => 'Original', 'version' => 0]);
     $this->post('http://copy.localhost/databases', ['driver' => 'sqlite', 'name' => 'Excluded', 'copy_mode' => 'exclude',

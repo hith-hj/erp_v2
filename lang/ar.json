@@ -580,5 +580,9 @@
     "Save subscription": "حفظ الاشتراك",
     ":days extra days": ":days أيام إضافية",
     "Grants :feature": "يمنح :feature",
-    "permanent": "دائم"
+    "permanent": "دائم",
+    "Excluded tables are required by retained tables: :tables. Exclude the dependent tables too, or keep these prerequisites.": "الجداول المستبعدة مطلوبة للجداول المتبقية: :tables. استبعد الجداول التابعة أيضاً أو احتفظ بهذه المتطلبات.",
+    "Copy rules do not cover the database relationships. Update the copy catalogue before copying.": "قواعد النسخ لا تغطي علاقات قاعدة البيانات. حدّث دليل النسخ قبل المتابعة.",
+    "Required related tables are included automatically. Exclusions that remove required data must also exclude the dependent tables.": "تُضمّن الجداول المرتبطة المطلوبة تلقائياً. عند استبعاد بيانات مطلوبة يجب استبعاد الجداول التابعة لها أيضاً.",
+    "Related tables: :tables": "الجداول المرتبطة: :tables"
 }
