@@ -74,6 +74,13 @@ function effective_for(Tenant $tenant)
 
 // ── Nothing bound ───────────────────────────────────────────────────────────
 
+beforeEach(function () {
+    config(['features' => [
+        'reporting.export' => ['name' => 'Export reports', 'description' => 'Test capability'],
+        'api.access' => ['name' => 'API access', 'description' => 'Test capability'],
+    ]]);
+});
+
 it('resolves nothing for an unsubscribed tenant', function () {
     $effective = effective_for(Tenant::factory()->create());
 
@@ -111,11 +118,11 @@ it('resolves the template limits when nothing overrides them', function () {
         ->and(effective_for($tenant)->limit(PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB))->toBe(500);
 });
 
-it('reports an undeclared limit as unbounded rather than zero', function () {
+it('uses the registered default for an undeclared limit', function () {
     [$tenant] = tenant_on([PlanLimit::MAX_OPERATIONAL_DATABASES->value => 5]);
 
-    // Null means "nothing caps this", which is the opposite of 0.
-    expect(effective_for($tenant)->limit(PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB))->toBeNull();
+    // Undeclared limits use the registry default.
+    expect(effective_for($tenant)->limit(PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB))->toBe(25);
 });
 
 // ── Layer 2: overrides ──────────────────────────────────────────────────────
@@ -361,4 +368,37 @@ it('re-resolves after a subscription write forgets the memo', function () {
     );
 
     expect(effective_for($tenant)->limit(PlanLimit::MAX_OPERATIONAL_DATABASES))->toBe(9);
+});
+
+it('uses registry defaults consistently in template forms and tenant allowances', function () {
+    [$tenant, $subscription, $plan] = tenant_on();
+    $resolver = app(PlanResolver::class);
+    $form = app(App\Services\Plans\PlanPresenter::class)->formData($plan);
+    expect($resolver->templateLimits($plan))->toBe(collect(PlanLimit::cases())->mapWithKeys(fn (PlanLimit $limit) => [$limit->value => $limit->defaultValue()])->all())
+        ->and($form['resolvedLimits'])->toBe($resolver->templateLimits($plan))
+        ->and($resolver->resolve($tenant)->limits())->toBe($resolver->templateLimits($plan));
+    $rows = app(App\Services\Plans\PlanPresenter::class)->limitRows($tenant, $subscription, $plan);
+    expect($rows[0]['label'])->toBe('Users')->and($rows[0]['template'])->toBe(1)->and($rows[0]['effective'])->toBe(1);
+});
+
+it('adds user extensions to the registry default and preserves explicit zero', function () {
+    [$tenant] = tenant_on();
+    app(SubscriptionManager::class)->extendLimit($tenant, 'max_users_allowed', 2);
+    expect(effective_for($tenant)->limit(PlanLimit::MAX_USERS_ALLOWED))->toBe(3);
+    [$zeroTenant] = tenant_on(['max_users_allowed' => 0]);
+    expect(effective_for($zeroTenant)->limit(PlanLimit::MAX_USERS_ALLOWED))->toBe(0);
+});
+
+it('rejects unknown limit lookups instead of silently treating them as unlimited', function () {
+    [$tenant] = tenant_on();
+    expect(fn () => effective_for($tenant)->limit('misspelled_limit'))->toThrow(InvalidArgumentException::class);
+});
+
+it('requires a complete definition and a concrete enforcing guard for every limit', function () {
+    foreach (PlanLimit::cases() as $limit) {
+        $definition = $limit->definition();
+        expect($definition['label'])->not->toBeEmpty()
+            ->and($definition['unit'])->toBeIn(['count', 'MB'])
+            ->and(class_exists($definition['guard']))->toBeTrue();
+    }
 });

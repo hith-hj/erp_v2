@@ -16,12 +16,16 @@ declare(strict_types=1);
 */
 
 use App\Enums\PlanLimit;
-use App\Models\Central\Feature;
 use App\Models\Central\Plan;
 use App\Models\Central\Tenant;
 use App\Services\Plans\FeatureChecker;
 
 beforeEach(function () {
+    config(['features' => [
+        'reporting.export' => ['name' => 'Export reports', 'description' => 'Test capability'],
+        'api.access' => ['name' => 'API access', 'description' => 'Test capability'],
+    ]]);
+
     $this->admin = create_central_user();
     $this->baseUrl = 'http://'.central_host();
 
@@ -82,7 +86,7 @@ it('applies a negotiated limit override to the effective plan only', function ()
     $subscription = $tenant->fresh()->currentSubscription();
 
     expect($subscription->overrides_json)->toBe([PlanLimit::MAX_OPERATIONAL_DATABASES->value => 25])
-        ->and($subscription->effectiveLimits()[PlanLimit::MAX_OPERATIONAL_DATABASES->value])->toBe(25)
+        ->and(app(App\Services\Plans\PlanResolver::class)->resolve($subscription->tenant)->limit(PlanLimit::MAX_OPERATIONAL_DATABASES))->toBe(25)
         // One tenant's negotiation must not reprice the template for everyone.
         ->and($this->plan->fresh()->limit(PlanLimit::MAX_OPERATIONAL_DATABASES))->toBe(2);
 });
@@ -134,7 +138,6 @@ it('extends the term without rebinding the tenant', function () {
 });
 
 it('grants a feature on top of the plan', function () {
-    Feature::factory()->create(['key' => 'reporting.export']);
 
     $tenant = Tenant::factory()->unsubscribed()->create();
 
@@ -165,7 +168,7 @@ it('raises a limit additively rather than replacing it', function () {
 
     $tenant = $tenant->fresh();
 
-    expect($tenant->currentSubscription()->effectiveLimits()[PlanLimit::MAX_OPERATIONAL_DATABASES->value])
+    expect(app(App\Services\Plans\PlanResolver::class)->resolve($tenant)->limit(PlanLimit::MAX_OPERATIONAL_DATABASES))
         ->toBe(5)
         // Additive: the template is still what it was.
         ->and($this->plan->fresh()->limit(PlanLimit::MAX_OPERATIONAL_DATABASES))->toBe(2);

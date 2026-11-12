@@ -12,7 +12,7 @@ final class SaveRoleRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $name = $this->input('name');
-        $this->merge(['name' => is_string($name) ? mb_strtolower(trim($name)) : $name, 'permissions' => $this->input('permissions', [])]);
+        $this->merge(['name' => is_string($name) ? mb_strtolower(mb_trim($name)) : $name, 'permissions' => $this->input('permissions', [])]);
     }
 
     public function authorize(): bool

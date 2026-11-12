@@ -49,7 +49,7 @@ final class CreateTenantDTO
     {
         $errors = [];
 
-        if (trim($this->tenantName) === '') {
+        if (mb_trim($this->tenantName) === '') {
             $errors['tenantName'] = 'Tenant name is required.';
         }
 
@@ -61,7 +61,7 @@ final class CreateTenantDTO
             $errors['adminPassword'] = 'Admin password must be at least 8 characters.';
         }
 
-        if (trim($this->domain) === '') {
+        if (mb_trim($this->domain) === '') {
             $errors['domain'] = 'Domain is required.';
         }
 

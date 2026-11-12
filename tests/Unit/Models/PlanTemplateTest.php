@@ -33,6 +33,13 @@ function central_schema(): SchemaBuilder
     return DB::connection('central')->getSchemaBuilder();
 }
 
+beforeEach(function () {
+    config(['features' => [
+        'reporting.export' => ['name' => 'Export reports', 'description' => 'Test capability'],
+        'api.access' => ['name' => 'API access', 'description' => 'Test capability'],
+    ]]);
+});
+
 it('gives every plan template a unique slug but not a unique name', function () {
     $first = Plan::factory()->create(['name' => 'Enterprise', 'slug' => 'enterprise']);
     $second = Plan::factory()->create(['name' => 'Enterprise', 'slug' => 'enterprise-acme']);

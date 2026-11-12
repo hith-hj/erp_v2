@@ -6,8 +6,11 @@ namespace App\Actions\Users;
 
 use App\DTO\CreateTenantDTO;
 use App\Exceptions\TenantException;
+use App\Models\Central\Tenant;
 use App\Models\Primary\Role;
 use App\Models\Primary\User as PrimaryUser;
+use App\Services\Users\UserLimitGuard;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Create the tenant's initial super-admin in its primary database.
@@ -20,10 +23,12 @@ use App\Models\Primary\User as PrimaryUser;
  */
 final class CreateTenantAdmin
 {
+    public function __construct(private UserLimitGuard $userLimits) {}
+
     /**
      * @throws TenantException when the supplied credentials are invalid
      */
-    public function handle(CreateTenantDTO $dto): PrimaryUser
+    public function handle(CreateTenantDTO $dto, Tenant $tenant): PrimaryUser
     {
         $errors = $dto->errors();
 
@@ -33,15 +38,21 @@ final class CreateTenantAdmin
             );
         }
 
-        $admin = PrimaryUser::create([
-            'name' => 'Tenant Admin',
-            'email' => $dto->adminEmail,
-            'password' => $dto->adminPassword,
-        ]);
+        return DB::connection('primary')->transaction(function () use ($dto, $tenant): PrimaryUser {
+            Role::firstOrCreate(['name' => 'admin']);
+            Role::where('name', 'admin')->lockForUpdate()->firstOrFail();
+            $this->userLimits->assertCanCreate($tenant);
 
-        $this->assignAdminRole($admin);
+            $admin = PrimaryUser::create([
+                'name' => 'Tenant Admin',
+                'email' => $dto->adminEmail,
+                'password' => $dto->adminPassword,
+            ]);
 
-        return $admin;
+            $this->assignAdminRole($admin);
+
+            return $admin;
+        });
     }
 
     /**

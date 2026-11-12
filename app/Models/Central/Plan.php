@@ -155,6 +155,10 @@ final class Plan extends Model
      */
     public function grants(string $featureKey): bool
     {
+        if (! \App\Services\Plans\FeatureRegistry::has($featureKey)) {
+            return false;
+        }
+
         $own = $this->features();
 
         if (array_key_exists($featureKey, $own)) {
@@ -198,7 +202,7 @@ final class Plan extends Model
             }
         }
 
-        return $features;
+        return array_intersect_key($features, \App\Services\Plans\FeatureRegistry::definitions());
     }
 
     /**

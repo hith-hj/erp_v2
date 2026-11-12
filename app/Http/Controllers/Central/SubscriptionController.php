@@ -10,8 +10,8 @@ use App\Http\Requests\Central\ExtendSubscriptionFeatureRequest;
 use App\Http\Requests\Central\ExtendSubscriptionLimitRequest;
 use App\Http\Requests\Central\ExtendSubscriptionTimeRequest;
 use App\Http\Requests\Central\SubscriptionRequest;
-use App\Models\Central\Feature;
 use App\Models\Central\Tenant;
+use App\Services\Plans\FeatureRegistry;
 use App\Services\Plans\PlanPresenter;
 use App\Services\Plans\PlanResolver;
 use App\Services\Plans\SubscriptionManager;
@@ -57,7 +57,7 @@ final class SubscriptionController extends Controller
             'limitRows' => $this->presenter->limitRows($tenant, $subscription, $subscription?->plan),
             'planOptions' => $this->presenter->planOptions(),
             'limitKeys' => PlanLimit::cases(),
-            'featureKeys' => Feature::query()->orderBy('key')->pluck('key')->all(),
+            'featureKeys' => FeatureRegistry::keys(),
             'extensions' => $subscription?->extensions()->orderByDesc('starts_at')->get() ?? collect(),
             'history' => $tenant->subscriptions()->orderByDesc('starts_at')->get(),
         ]);

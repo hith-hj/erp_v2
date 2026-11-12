@@ -18,6 +18,11 @@ use App\Models\Central\Plan;
 use App\Services\Plans\SubscriptionManager;
 
 beforeEach(function () {
+    config(['features' => [
+        'reporting.export' => ['name' => 'Export reports', 'description' => 'Test capability'],
+        'api.access' => ['name' => 'API access', 'description' => 'Test capability'],
+    ]]);
+
     $this->probeUri = tenancy_probe_route([
         'web',
         'tenant-host',

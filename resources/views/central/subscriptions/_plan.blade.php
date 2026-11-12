@@ -24,7 +24,7 @@
                             @foreach ($limitKeys as $limit)
                                 <x-ui.input
                                     :name="'limits['.$limit->value.']'"
-                                    :label="__($limit->value)"
+                                    :label="$limit->label()"
                                     type="number"
                                     min="0"
                                     step="1"

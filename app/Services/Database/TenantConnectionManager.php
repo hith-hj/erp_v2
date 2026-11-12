@@ -26,7 +26,7 @@ use Throwable;
  * configured identically, they merely answer to different connection names.
  *
  * Plan-limit enforcement and schema migration deliberately do **not** live
- * here — see {@see PlanLimitGuard} and {@see DatabaseMigrator}.
+ * here — see {@see DatabaseLimitGuard} and {@see DatabaseMigrator}.
  */
 final class TenantConnectionManager
 {
@@ -175,7 +175,7 @@ final class TenantConnectionManager
 
     private function mysqlSizeBytes(TenantDatabase $database): int
     {
-        $result = DB::connection($this->factory->connectionFor($database->type))
+        $result = DB::connection((string) config('tenancy.provisioning_connection'))
             ->selectOne('
                 SELECT ROUND(
                     SUM(data_length + index_length) / 1024 / 1024, 2

@@ -16,7 +16,7 @@
         <x-slot:head>
             <tr>
                 <x-ui.table.heading sort="name">{{ __('Plan') }}</x-ui.table.heading>
-                <x-ui.table.heading>{{ __('Declares') }}</x-ui.table.heading>
+                <x-ui.table.heading>{{ __('Limits') }}</x-ui.table.heading>
                 <x-ui.table.heading>{{ __('Features') }}</x-ui.table.heading>
                 <x-ui.table.heading align="end">{{ __('Subscriptions') }}</x-ui.table.heading>
                 <x-ui.table.heading>{{ __('Status') }}</x-ui.table.heading>
@@ -26,31 +26,18 @@
 
         @forelse ($plans as $plan)
             @php
-                $limits = $plan->limits();
+                $limits = $templateLimits[$plan->id];
                 $features = $plan->features();
 
-                $limitSummary = $limits === []
-                    ? __('inherits everything')
-                    : collect($limits)->map(fn ($value, $key): string => __($key).' = '.$value)->implode(', ');
-
-                // An explicit deny is shown as such: a child that writes
-                // `false` is overriding its parent, not staying silent.
-                $featureSummary = $features === []
-                    ? __('inherits everything')
-                    : collect($features)->map(
-                        fn ($definition, $key): string => ($definition['enabled'] ?? false)
-                            ? $key
-                            : __('no').' '.$key
-                    )->implode(', ');
             @endphp
 
             <x-ui.table.row>
-                <x-ui.table.cell>
+                <x-ui.table.cell class="min-w-40">
                     <a href="{{ route('central.plans.edit', $plan) }}" class="font-semibold hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{{ $plan->name }}</a>
                     <span class="mt-1 block font-mono text-xs text-slate-500 dark:text-slate-400">{{ $plan->slug }}</span>
 
                     @if ($plan->is_system_default)
-                        <x-ui.badge tone="primary" class="ms-2">{{ __('system default') }}</x-ui.badge>
+                        <div class="mt-2"><x-ui.badge tone="primary" class="whitespace-nowrap">{{ __('system default') }}</x-ui.badge></div>
                     @endif
 
                     @if ($plan->parent_id !== null)
@@ -60,8 +47,30 @@
                     @endif
                 </x-ui.table.cell>
 
-                <x-ui.table.cell muted class="min-w-48 max-w-sm break-words">{{ $limitSummary }}</x-ui.table.cell>
-                <x-ui.table.cell muted class="min-w-48 max-w-sm break-words">{{ $featureSummary }}</x-ui.table.cell>
+                <x-ui.table.cell class="min-w-64">
+                    <dl class="space-y-1.5 text-xs">
+                        @forelse ($limits as $key => $value)
+                            <div class="flex items-baseline justify-between gap-4">
+                                <dt class="text-slate-500 dark:text-slate-400">{{ \App\Enums\PlanLimit::from($key)->label() }}</dt>
+                                <dd class="font-semibold tabular-nums text-slate-900 dark:text-slate-100">{{ number_format((float) $value, is_float($value) && floor($value) !== $value ? 2 : 0) }}</dd>
+                            </div>
+                        @empty
+                            <div class="text-slate-500 dark:text-slate-400">{{ $plan->parent_id ? __('Inherited from parent') : __('Default limits apply') }}</div>
+                        @endforelse
+                    </dl>
+                </x-ui.table.cell>
+                <x-ui.table.cell class="min-w-44 max-w-xs">
+                    <div class="flex flex-wrap gap-1.5">
+                        @forelse ($features as $key => $definition)
+                            <x-ui.badge :tone="($definition['enabled'] ?? false) ? 'success' : 'neutral'" class="break-all"
+                                        :icon="($definition['enabled'] ?? false) ? 'check-lg' : 'x-lg'">
+                                {{ $key }} · {{ ($definition['enabled'] ?? false) ? __('Granted') : __('Denied') }}
+                            </x-ui.badge>
+                        @empty
+                            <span class="text-xs text-slate-500 dark:text-slate-400">{{ $plan->parent_id ? __('Inherited from parent') : __('No features declared') }}</span>
+                        @endforelse
+                    </div>
+                </x-ui.table.cell>
 
                 <x-ui.table.cell numeric>{{ $plan->subscriptions_count }}</x-ui.table.cell>
 

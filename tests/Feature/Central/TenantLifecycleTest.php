@@ -51,7 +51,7 @@ it('suspends a tenant without touching its subscription', function () {
         // granting exactly what it granted an hour ago.
         ->and($current?->id)->toBe($subscription->id)
         ->and($current?->status->value)->toBe('active')
-        ->and($current?->effectiveLimits()[PlanLimit::MAX_OPERATIONAL_DATABASES->value])->toBe(3);
+        ->and(app(App\Services\Plans\PlanResolver::class)->resolve($tenant)->limit(PlanLimit::MAX_OPERATIONAL_DATABASES))->toBe(3);
 });
 
 it('refuses to enter a suspended tenant', function () {

@@ -7,7 +7,7 @@ namespace App\Services\Auth;
 use App\Exceptions\PlanLimitExceededException;
 use App\Exceptions\TenantException;
 use App\Models\Central\Tenant;
-use App\Services\Database\PlanLimitGuard;
+use App\Services\Database\DatabaseLimitGuard;
 
 /**
  * Request-path adapter turning plan-limit violations into HTTP responses.
@@ -18,7 +18,7 @@ use App\Services\Database\PlanLimitGuard;
  */
 final class PlanLimitHttpGuard
 {
-    public function __construct(private PlanLimitGuard $limits) {}
+    public function __construct(private DatabaseLimitGuard $limits) {}
 
     public function assertWithinPlanLimits(Tenant $tenant): void
     {

@@ -14,6 +14,7 @@ use App\Models\Central\Tenant;
 use App\Models\Central\TenantSubscription;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 /**
  * The single writer of a tenant's subscription state.
@@ -59,6 +60,7 @@ final class SubscriptionManager
         // Rejected before the transaction opens: an unknown key in a limits blob
         // would otherwise override a limit that nothing checks, silently.
         PlanLimit::assertKnownKeys($overrides);
+        FeatureRegistry::assertKnownKeys($featureOverrides);
 
         return DB::connection('central')->transaction(function () use (
             $tenant,
@@ -173,6 +175,10 @@ final class SubscriptionManager
         ?CarbonInterface $endsAt = null,
         ?string $reason = null,
     ): SubscriptionExtension {
+        if (! FeatureRegistry::has($featureKey)) {
+            throw new InvalidArgumentException('Unknown feature key: '.$featureKey);
+        }
+
         return $this->extend(
             $tenant,
             ExtensionKind::FEATURE,

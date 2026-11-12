@@ -39,7 +39,7 @@ it('keeps English and Arabic catalogues complete with matching replacement param
     expect($arabicKeys)->toBe($englishKeys);
 
     foreach ($english as $key => $value) {
-        expect(trim($arabic[$key]))->not->toBe('');
+        expect(mb_trim($arabic[$key]))->not->toBe('');
         preg_match_all('/:[a-zA-Z_]+/', $value, $englishParameters);
         preg_match_all('/:[a-zA-Z_]+/', $arabic[$key], $arabicParameters);
         sort($englishParameters[0]);

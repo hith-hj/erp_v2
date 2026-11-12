@@ -63,6 +63,9 @@ it('rejects further operational writes once the size cap is exceeded', function 
 
     // Already over the 1 MB cap.
     $operationalDatabase = create_operational_database($acme, ['size_bytes' => 2 * 1_048_576]);
+    $file = fopen($operationalDatabase->path, 'c+b');
+    ftruncate($file, 2 * 1_048_576);
+    fclose($file);
 
     $user = create_tenant_user();
     grant_operational_database_access($user, $operationalDatabase);
@@ -108,4 +111,26 @@ it('keeps ACME selecting its own operational database while refusing Globex', fu
         ->assertNotFound();
 
     expect(session(RequireOperationalDatabase::SESSION_KEY))->toBe($acmeOwn->id);
+});
+
+it('discards a newly provisioned database exceeding the individual size cap', function () {
+    $plan = Plan::factory()->create(['limits_json' => ['max_operational_databases' => 5, 'max_database_size_mb' => 0, 'max_total_database_size_mb' => 100]]);
+    $tenant = create_tenant_with_domain('acme.localhost', ['plan' => $plan->id]);
+    create_tenant_primary_database($tenant);
+
+    expect(fn () => app(AddOperationalDatabase::class)->handle($tenant, DatabaseDriver::SQLITE, 'too-large'))
+        ->toThrow(PlanLimitExceededException::class, 'per-database maximum');
+    expect($tenant->operationalDatabases()->count())->toBe(0);
+});
+
+it('blocks operational requests when measured individual size exceeds the plan cap', function () {
+    $plan = Plan::factory()->create(['limits_json' => ['max_database_size_mb' => 0, 'max_total_database_size_mb' => 100]]);
+    $tenant = create_tenant_with_domain('acme.localhost', ['plan' => $plan->id]);
+    create_tenant_primary_database($tenant);
+    $database = create_operational_database($tenant, ['size_bytes' => 0]);
+    $user = create_tenant_user();
+    grant_operational_database_access($user, $database);
+    $this->actingAs($user, 'tenant')->post('http://acme.localhost/materials', ['name' => 'Blocked'])
+        ->assertForbidden();
+    expect($database->fresh()->size_bytes)->toBeGreaterThan(0);
 });

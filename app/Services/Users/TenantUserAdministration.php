@@ -17,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 
 final class TenantUserAdministration
 {
-    public function __construct(private TenantSessionManager $sessions) {}
+    public function __construct(private TenantSessionManager $sessions, private UserLimitGuard $userLimits) {}
 
     /** @param array<string, mixed> $data */
     public function save(User $actor, ?User $user, array $data): User
@@ -28,6 +28,9 @@ final class TenantUserAdministration
 
         $saved = DB::connection('primary')->transaction(function () use ($actor, $user, $data, $passwordChanged): User {
             $admin = $this->lockAdministrators();
+            if ($user === null) {
+                $this->userLimits->assertCanCreate(tenant());
+            }
             $target = $user ? User::query()->lockForUpdate()->findOrFail($user->id) : new User;
             $before = $target->exists ? $this->snapshot($target) : null;
             $roles = $data['roles'] ?? [];

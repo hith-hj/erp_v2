@@ -34,7 +34,7 @@ return [
                 'label' => 'Features',
                 'url' => route('central.features.index'),
                 'icon' => 'bi-puzzle',
-                'routes' => ['central.features.index', 'central.features.create', 'central.features.edit'],
+                'routes' => ['central.features.index'],
             ],
         ],
     ],

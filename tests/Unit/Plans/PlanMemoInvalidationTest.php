@@ -51,6 +51,13 @@ function memo_subscribed_tenant(array $limits = []): array
 
 // ── The subscription row ─────────────────────────────────────────────────────
 
+beforeEach(function () {
+    config(['features' => [
+        'reporting.export' => ['name' => 'Export reports', 'description' => 'Test capability'],
+        'api.access' => ['name' => 'API access', 'description' => 'Test capability'],
+    ]]);
+});
+
 it('re-resolves after the subscription is updated outside the manager', function () {
     [$tenant, $subscription] = memo_subscribed_tenant([
         PlanLimit::MAX_OPERATIONAL_DATABASES->value => 2,

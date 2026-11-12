@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Central;
 
-use App\Models\Central\Feature;
+use App\Services\Plans\FeatureRegistry;
 use Illuminate\Validation\Rule;
 
 /**
@@ -22,7 +22,7 @@ final class ExtendSubscriptionFeatureRequest extends ExtendSubscriptionRequest
             // Constrained to the catalogue: a typo here would grant a feature
             // that nothing can ever refer to again.
             'feature_key' => ['required', 'string', Rule::in(
-                Feature::query()->orderBy('key')->pluck('key')->all()
+                FeatureRegistry::keys()
             )],
         ];
     }

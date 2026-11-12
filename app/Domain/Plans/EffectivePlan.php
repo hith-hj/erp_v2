@@ -101,7 +101,9 @@ final readonly class EffectivePlan
      */
     public function limit(PlanLimit|string $key): int|float|null
     {
-        return $this->limits[$key instanceof PlanLimit ? $key->value : $key] ?? null;
+        $limit = $key instanceof PlanLimit ? $key : PlanLimit::parseKey($key);
+
+        return $this->limits[$limit->value] ?? null;
     }
 
     /**
@@ -109,7 +111,7 @@ final readonly class EffectivePlan
      */
     public function grants(string $featureKey): bool
     {
-        return $this->features[$featureKey] ?? false;
+        return \App\Services\Plans\FeatureRegistry::has($featureKey) && ($this->features[$featureKey] ?? false);
     }
 
     /**

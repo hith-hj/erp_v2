@@ -10,7 +10,7 @@ use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
 use App\Models\Primary\User as PrimaryUser;
 use App\Services\Auth\PlanLimitHttpGuard;
-use App\Services\Database\PlanLimitGuard;
+use App\Services\Database\DatabaseLimitGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -36,7 +36,7 @@ use Illuminate\Support\Facades\Gate;
 final class SelectOperationalDatabase
 {
     public function __construct(
-        private PlanLimitGuard $limits,
+        private DatabaseLimitGuard $limits,
     ) {}
 
     /**

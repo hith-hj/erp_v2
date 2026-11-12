@@ -10,6 +10,7 @@ use App\Enums\PlanLimit;
 use App\Models\Central\Plan;
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
+use App\Services\Plans\PlanResolver;
 use Illuminate\Support\Collection;
 
 /**
@@ -24,6 +25,8 @@ use Illuminate\Support\Collection;
  */
 final class TenantPresenter
 {
+    public function __construct(private PlanResolver $plans) {}
+
     /**
      * Everything the tenant detail screen needs.
      *
@@ -36,15 +39,14 @@ final class TenantPresenter
         $plan = $subscription?->plan;
 
         $operationalDatabases = $this->operationalDatabases($tenant);
+        $effective = $this->plans->resolve($tenant);
 
         return [
             'tenant' => $tenant,
             'subscription' => $subscription,
             'plan' => $plan,
-            'maxOperationalDatabases' => $subscription?->effectiveLimits()[PlanLimit::MAX_OPERATIONAL_DATABASES->value]
-                ?? $plan?->limit(PlanLimit::MAX_OPERATIONAL_DATABASES),
-            'maxTotalSizeMb' => $subscription?->effectiveLimits()[PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->value]
-                ?? $plan?->limit(PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB),
+            'maxOperationalDatabases' => $effective->limit(PlanLimit::MAX_OPERATIONAL_DATABASES),
+            'maxTotalSizeMb' => $effective->limit(PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB),
             'domains' => $tenant->domains()->orderByDesc('is_primary')->get(),
             'databases' => $tenant->databases()->orderBy('type')->orderBy('name')->get(),
             // Central visibility of plan usage (Spec §35).

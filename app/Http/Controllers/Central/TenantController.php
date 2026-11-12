@@ -12,8 +12,10 @@ use App\Exceptions\PlanException;
 use App\Exceptions\TenantException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Central\StoreTenantRequest;
+use App\Http\Requests\Central\TenantDomainRequest;
 use App\Models\Central\Tenant;
 use App\Services\Tenants\TenantPresenter;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -47,6 +49,14 @@ final class TenantController extends Controller
     public function show(Tenant $tenant): View
     {
         return view('central.tenants.show', $this->presenter->overview($tenant));
+    }
+
+    public function domainAvailability(TenantDomainRequest $request): JsonResponse
+    {
+        return response()->json([
+            'domain' => $request->validated('domain'),
+            'available' => true,
+        ])->header('Cache-Control', 'no-store');
     }
 
     /**

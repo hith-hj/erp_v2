@@ -190,7 +190,7 @@ final class TenantAwareCacheManager
         $suffix = DIRECTORY_SEPARATOR.'scopes'.DIRECTORY_SEPARATOR.hash('sha256', $prefix);
 
         foreach ($roots as $setting => $root) {
-            $this->config->set($key.'.'.$setting, rtrim((string) $root, '/\\').$suffix);
+            $this->config->set($key.'.'.$setting, mb_rtrim((string) $root, '/\\').$suffix);
         }
     }
 }

@@ -239,3 +239,36 @@ it('reopens the tenant creation dialog after validation fails', function () {
         ->assertSee('<dialog', false)
         ->assertSee('showModal()', false);
 });
+
+it('checks domain availability using the configured suffix', function () {
+    config(['tenancy.tenant_domain_suffix' => 'example.test']);
+    create_tenant_with_domain('taken.example.test');
+
+    $this->actingAs($this->admin, 'central')
+        ->getJson($this->baseUrl.'/tenants/domain-availability?domain=Fresh')
+        ->assertOk()->assertJson(['domain' => 'fresh.example.test', 'available' => true]);
+
+    foreach (['taken', 'TAKEN.example.test', 'bad.other.test', '-invalid', 'nested.name'] as $domain) {
+        $this->getJson($this->baseUrl.'/tenants/domain-availability?'.http_build_query(['domain' => $domain]))
+            ->assertUnprocessable()->assertJsonValidationErrors('domain');
+    }
+});
+
+it('rejects duplicate and foreign domains before provisioning', function () {
+    config(['tenancy.tenant_domain_suffix' => 'localhost']);
+    create_tenant_with_domain('taken.localhost');
+    $this->actingAs($this->admin, 'central');
+
+    foreach (['taken', 'TAKEN.localhost', 'wrong.example.test', central_host(), config('tenancy.platform_host')] as $domain) {
+        $this->post($this->baseUrl.'/tenants', [
+            'name' => 'New tenant', 'domain' => $domain,
+            'admin_email' => 'admin@example.test', 'admin_password' => 'super-secret-password',
+        ])->assertSessionHasErrors('domain');
+    }
+
+    expect(Tenant::query()->count())->toBe(1);
+});
+
+it('requires central authentication to check domain availability', function () {
+    $this->getJson($this->baseUrl.'/tenants/domain-availability?domain=fresh')->assertUnauthorized();
+});

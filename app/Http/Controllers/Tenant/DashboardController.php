@@ -38,11 +38,15 @@ final class DashboardController extends Controller
         return view('tenant.dashboard', $this->presenter->dashboard($request));
     }
 
-    public function profile(Request $request): View
+    public function profile(Request $request, \App\Services\Plans\PlanResolver $resolver): View
     {
+        $tenant = tenant();
+        $user = $request->user('tenant');
+
         return view('tenant.profile', [
-            'tenant' => tenant(),
-            'user' => $request->user('tenant'),
+            'tenant' => $tenant,
+            'user' => $user,
+            'effectivePlan' => $tenant && $user?->hasRole('admin') ? $resolver->resolve($tenant) : null,
         ]);
     }
 

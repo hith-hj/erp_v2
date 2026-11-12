@@ -111,7 +111,7 @@ final class TenantCreateCommand extends Command
     {
         $value = $this->option($option);
 
-        return is_string($value) && trim($value) !== '' ? trim($value) : null;
+        return is_string($value) && mb_trim($value) !== '' ? mb_trim($value) : null;
     }
 
     private function resolvePlanId(): ?string

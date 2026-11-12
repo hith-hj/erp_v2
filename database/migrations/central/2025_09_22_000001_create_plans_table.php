@@ -46,9 +46,8 @@ return new class extends Migration
             $table->boolean('is_system_default')->default(false);
             $table->timestamps();
 
-            // There are no per-limit columns. `PlanLimitGuard` reads the three
-            // limit keys straight out of `limits_json`, so adding a limit is a
-            // `PlanLimit` case, never a migration.
+            // Limits use registered keys in `limits_json` rather than individual
+            // columns. Each new key also needs enforcement in application code.
 
             $table->foreign('parent_id')
                 ->references('id')

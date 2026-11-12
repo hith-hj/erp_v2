@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Requests\Central;
 
 use App\Http\Requests\Concerns\ResolvesPlanFormInput;
-use App\Models\Central\Feature;
 use App\Models\Central\Plan;
+use App\Services\Plans\FeatureRegistry;
 use App\Services\Plans\PlanFormInput;
 use Carbon\CarbonInterface;
 use Illuminate\Foundation\Http\FormRequest;
@@ -80,7 +80,7 @@ final class SubscriptionRequest extends FormRequest
      */
     public function featureKeys(): array
     {
-        return Feature::query()->orderBy('key')->pluck('key')->all();
+        return FeatureRegistry::keys();
     }
 
     /**

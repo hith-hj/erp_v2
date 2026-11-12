@@ -176,11 +176,15 @@ it('rejects bulk grants to suspended destinations and inactive selected users', 
 
 it('rolls back copied data grants and default promotion when the copied size exceeds the plan', function () {
     $this->tenant->promoteDefaultOperationalDatabase($this->source);
-    $this->tenant->currentPlan()->update(['limits_json' => ['max_total_database_size_mb' => 0.1]]);
     DB::connection('operational')->table('materials')->insert([
         'id' => (string) Str::ulid(), 'name' => 'Large material', 'description' => str_repeat('x', 300000),
         'version' => 0,
     ]);
+    app(TenantConnectionManager::class)->refreshSize($this->source);
+    $this->tenant->currentPlan()->update(['limits_json' => [
+        'max_operational_databases' => 10,
+        'max_total_database_size_mb' => ($this->source->fresh()->size_bytes / 1_048_576) * 1.1,
+    ]]);
     $grants = UserDatabaseAccess::count();
     $this->post('http://copy.localhost/databases', ['driver' => 'sqlite', 'name' => 'Too large', 'is_default' => true,
         'copy_source' => $this->source->id, 'copy_tables' => ['materials'], 'grant_mode' => 'all'])->assertSessionHasErrors('driver');

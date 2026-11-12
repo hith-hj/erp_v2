@@ -19,6 +19,13 @@ use Tests\TestCase;
 
 uses(TestCase::class);
 
+beforeEach(function () {
+    config(['features' => [
+        'reporting.export' => ['name' => 'Export reports', 'description' => 'Test capability'],
+        'api.access' => ['name' => 'API access', 'description' => 'Test capability'],
+    ]]);
+});
+
 it('treats a null end date as perpetual rather than as expired', function () {
     $subscription = TenantSubscription::factory()->create(['ends_at' => null]);
 

@@ -31,6 +31,8 @@ final class UpdatePlanTemplate
      */
     public function handle(Plan $plan, array $attributes, int $expectedVersion): Plan
     {
+        \App\Services\Plans\FeatureRegistry::assertKnownKeys($attributes['features_json'] ?? []);
+
         $plan->fill($attributes);
 
         $plan->saveWithVersion($expectedVersion);

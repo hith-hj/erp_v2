@@ -34,6 +34,13 @@ function render_feature_blade(): string
     );
 }
 
+beforeEach(function () {
+    config(['features' => [
+        'reporting.export' => ['name' => 'Export reports', 'description' => 'Test capability'],
+        'api.access' => ['name' => 'API access', 'description' => 'Test capability'],
+    ]]);
+});
+
 it('renders the body when the tenant plan grants the feature', function () {
     $plan = Plan::factory()->create([
         'features_json' => ['reporting.export' => ['enabled' => true]],

@@ -44,13 +44,18 @@ final class PlanController extends Controller
         private PlanPresenter $presenter,
     ) {}
 
-    public function index(): View
+    public function index(\App\Services\Plans\PlanResolver $resolver): View
     {
         $query = Plan::query()->with('parent')->withCount('subscriptions');
         $perPage = \App\Support\TableQuery::apply($query, request(), ['name', 'slug'], ['name', 'slug', 'created_at']);
 
+        $plans = $query->paginate($perPage)->withQueryString();
+
         return view('central.plans.index', [
-            'plans' => $query->paginate($perPage)->withQueryString(),
+            'plans' => $plans,
+            'templateLimits' => $plans->getCollection()->mapWithKeys(
+                fn (Plan $plan): array => [$plan->id => $resolver->templateLimits($plan)],
+            ),
         ]);
     }
 

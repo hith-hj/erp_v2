@@ -23,13 +23,11 @@
             default => 'neutral',
         };
 
-        $limits = $subscription?->effectiveLimits() ?? [];
-
-        $limitRows = [
-            'Operational databases' => $limits[\App\Enums\PlanLimit::MAX_OPERATIONAL_DATABASES->value] ?? null,
-            'Storage (MB)' => $limits[\App\Enums\PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->value] ?? null,
-            'Domains' => $limits[\App\Enums\PlanLimit::MAX_DOMAINS_COUNT->value] ?? null,
-        ];
+        $limits = $effectivePlan?->limits() ?? [];
+        $limitRows = [];
+        foreach (\App\Enums\PlanLimit::cases() as $limit) {
+            $limitRows[$limit->label()] = $limits[$limit->value] ?? null;
+        }
     @endphp
 
     <div class="max-w-lg space-y-4">

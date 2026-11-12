@@ -22,8 +22,8 @@ return [
     | Tenant Domain Suffix
     |--------------------------------------------------------------------------
     |
-    | Informational/documentation value: tenant domains are subdomains of this
-    | suffix (e.g. acme.localhost). Tenant identity always comes from the
+    | Central tenant creation fixes domains to subdomains of this suffix
+    | (e.g. acme.localhost). Tenant identity always comes from the
     | central `tenant_domains` registry — never from the suffix alone.
     |
     */

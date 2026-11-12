@@ -11,7 +11,7 @@ use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
 use App\Models\Primary\User as PrimaryUser;
 use App\Models\Primary\UserDatabaseAccess;
-use App\Services\Database\PlanLimitGuard;
+use App\Services\Database\DatabaseLimitGuard;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -41,7 +41,7 @@ use Throwable;
 final class AddOperationalDatabase
 {
     public function __construct(
-        private PlanLimitGuard $limits,
+        private DatabaseLimitGuard $limits,
         private ProvisionTenantDatabase $provisioner,
     ) {}
 

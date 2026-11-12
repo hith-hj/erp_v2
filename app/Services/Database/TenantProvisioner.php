@@ -41,7 +41,7 @@ final class TenantProvisioner
     private const PROJECTED_OPERATIONAL_SIZE_MB = 1.0;
 
     public function __construct(
-        private PlanLimitGuard $limits,
+        private DatabaseLimitGuard $limits,
         private ProvisionTenantDatabase $provisionDatabase,
         private CreateTenantAdmin $createAdmin,
     ) {}
@@ -51,7 +51,6 @@ final class TenantProvisioner
         try {
             // The subscription is resolved (and fails closed if missing) before any
             // resource is created.
-            $this->limits->planFor($tenant);
             $this->limits->assertCanProvision($tenant, self::PROJECTED_OPERATIONAL_SIZE_MB);
 
             $this->provisionDatabase->handle(
@@ -66,6 +65,7 @@ final class TenantProvisioner
                 $this->driver($dto->operationalDriver),
                 isDefault: true,
             );
+            $this->limits->assertUsageWithinLimits($tenant);
 
             $this->grantDefaultAccess($tenant, $dto, $default);
 
@@ -82,7 +82,7 @@ final class TenantProvisioner
         CreateTenantDTO $dto,
         TenantDatabase $default,
     ): void {
-        $admin = $this->createAdmin->handle($dto);
+        $admin = $this->createAdmin->handle($dto, $tenant);
 
         UserDatabaseAccess::create([
             'user_id' => $admin->id,

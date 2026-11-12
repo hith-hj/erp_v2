@@ -16,11 +16,15 @@ declare(strict_types=1);
 */
 
 use App\Enums\PlanLimit;
-use App\Models\Central\Feature;
 use App\Models\Central\Plan;
 use App\Models\Central\Tenant;
 
 beforeEach(function () {
+    config(['features' => [
+        'reporting.export' => ['name' => 'Export reports', 'description' => 'Test capability'],
+        'api.access' => ['name' => 'API access', 'description' => 'Test capability'],
+    ]]);
+
     $this->admin = create_central_user();
     $this->baseUrl = 'http://'.central_host();
 });
@@ -41,7 +45,9 @@ it('lists every template with what it declares', function () {
         ->assertOk()
         ->assertSee('Enterprise')
         ->assertSee('enterprise')
-        ->assertSee('max_operational_databases = 5');
+        ->assertSee('Operational databases')
+        ->assertSee('5')
+        ->assertDontSee('max_operational_databases = 5');
 });
 
 it('creates a template from the form', function () {
@@ -86,8 +92,6 @@ it('leaves a blank limit out entirely, because blank means inherit', function ()
 });
 
 it('grants and denies features from the tri-state control', function () {
-    Feature::factory()->create(['key' => 'reporting.export']);
-    Feature::factory()->create(['key' => 'api.access']);
 
     $this->actingAs($this->admin, 'central')->post($this->baseUrl.'/plans', [
         'name' => 'Mixed',
@@ -194,7 +198,6 @@ it('never lets a slug change, because it is the stable handle', function () {
 });
 
 it('forks a template into an independent sibling', function () {
-    Feature::factory()->create(['key' => 'reporting.export']);
 
     $parent = Plan::factory()->create([
         'name' => 'Enterprise',

@@ -159,6 +159,9 @@ it('refuses selection once the tenant exceeds its plan size cap', function () {
     create_tenant_primary_database($acme);
 
     $operationalDatabase = create_operational_database($acme, ['size_bytes' => 2 * 1_048_576]);
+    $file = fopen($operationalDatabase->path, 'c+b');
+    ftruncate($file, 2 * 1_048_576);
+    fclose($file);
     $user = create_tenant_user();
     $user->roles()->attach(App\Models\Primary\Role::firstOrCreate(['name' => 'admin']));
     grant_operational_database_access($user, $operationalDatabase);

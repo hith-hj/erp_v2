@@ -81,7 +81,7 @@ final class PlanFormInput
         if ($unknown !== []) {
             throw ValidationException::withMessages([
                 'features' => 'Unknown feature key(s): '.implode(', ', $unknown)
-                    .'. Add them to the feature catalogue first.',
+                    .'. Register them in config/features.php with backend enforcement first.',
             ]);
         }
 

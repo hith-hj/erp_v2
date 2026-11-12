@@ -93,7 +93,7 @@ final class ProvisionTenantDatabase
     {
         $this->connections->forget($database->type);
         if ($database->driver === DatabaseDriver::SQLITE && $database->path !== null) {
-            $expected = rtrim((string) config('tenancy.storage_path'), '/\\').DIRECTORY_SEPARATOR.$database->tenant_id.DIRECTORY_SEPARATOR.$database->id.'.sqlite';
+            $expected = mb_rtrim((string) config('tenancy.storage_path'), '/\\').DIRECTORY_SEPARATOR.$database->tenant_id.DIRECTORY_SEPARATOR.$database->id.'.sqlite';
             if ($database->path !== $expected) {
                 throw new RuntimeException('Refusing to remove a database outside its generated path.');
             }

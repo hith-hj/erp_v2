@@ -28,9 +28,10 @@ final class SystemDefaultPlanSeeder extends Seeder
                 'name' => 'default',
                 'description' => 'System default plan — bounded limits',
                 'limits_json' => [
-                    PlanLimit::MAX_OPERATIONAL_DATABASES->value => 1,
-                    PlanLimit::MAX_DATABASE_SIZE_MB->value => 25,
-                    PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->value => 25,
+                    PlanLimit::MAX_USERS_ALLOWED->value => PlanLimit::MAX_USERS_ALLOWED->defaultValue(),
+                    PlanLimit::MAX_OPERATIONAL_DATABASES->value => PlanLimit::MAX_OPERATIONAL_DATABASES->defaultValue(),
+                    PlanLimit::MAX_DATABASE_SIZE_MB->value => PlanLimit::MAX_DATABASE_SIZE_MB->defaultValue(),
+                    PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->value => PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB->defaultValue(),
                 ],
                 'features_json' => [],
                 'is_system_default' => true,

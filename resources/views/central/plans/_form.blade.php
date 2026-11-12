@@ -2,7 +2,7 @@
     Shared by `plans.create` and `plans.edit`.
 
     Expects: $plan (null on create), $limitKeys (PlanLimit[]), $featureKeys
-    (string[]), $catalogue (Feature[]), $parentOptions (array<string,string>).
+    (string[]), $parentOptions (array<string,string>).
 
     Two details here are load-bearing, and both are easy to "simplify" into a
     bug:
@@ -78,10 +78,11 @@
             @foreach ($limitKeys as $limit)
                 <x-ui.input
                     :name="'limits['.$limit->value.']'"
-                    :label="__($limit->value)"
+                    :label="$limit->label()"
                     type="number"
                     min="0"
                     step="1"
+                    :placeholder="$resolvedLimits[$limit->value] ?? __('unbounded')"
                     :value="$oldLimits[$limit->value] ?? $declaredLimits[$limit->value] ?? ''"
                     :hint="isset($declaredLimits[$limit->value]) ? null : __('inherited')"
                 />
@@ -94,7 +95,6 @@
         @if ($featureKeys === [])
             <x-ui.alert type="info">{{ __('No features are defined yet, so there is nothing to grant.') }}</x-ui.alert>
 
-            <x-ui.button :href="route('central.features.create')" variant="secondary" size="sm" class="mt-3">{{ __('Add one to the catalogue') }}</x-ui.button>
         @else
             <div class="grid gap-4 sm:grid-cols-2">
                 @foreach ($featureKeys as $key)

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Models\Central;
 
 use App\Enums\ExtensionKind;
-use App\Enums\PlanLimit;
 use App\Enums\SubscriptionStatus;
 use App\Services\Plans\PlanResolver;
 use Carbon\CarbonInterface;
@@ -142,29 +141,6 @@ final class TenantSubscription extends Model
     public function scopeForTenant(Builder $query, string $tenantId): Builder
     {
         return $query->where('tenant_id', $tenantId);
-    }
-
-    /**
-     * The limits in force for this tenant, resolved through the full stack.
-     *
-     * A thin delegate to {@see PlanResolver} rather than a
-     * second implementation here: extensions and template inheritance must be
-     * folded in too, and two copies of that layering would drift.
-     *
-     * @return array<string, int|float>
-     */
-    public function effectiveLimits(): array
-    {
-        return app(PlanResolver::class)->resolve($this->tenant)->limits();
-    }
-
-    /**
-     * One effective limit, or null when nothing sets one — which means
-     * unbounded, not zero.
-     */
-    public function limit(PlanLimit|string $key): int|float|null
-    {
-        return $this->effectiveLimits()[$key instanceof PlanLimit ? $key->value : $key] ?? null;
     }
 
     /**

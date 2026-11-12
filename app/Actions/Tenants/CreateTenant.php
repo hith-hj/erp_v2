@@ -87,7 +87,7 @@ final class CreateTenant
      */
     private function date(?string $value): ?CarbonImmutable
     {
-        if ($value === null || trim($value) === '') {
+        if ($value === null || mb_trim($value) === '') {
             return null;
         }
 

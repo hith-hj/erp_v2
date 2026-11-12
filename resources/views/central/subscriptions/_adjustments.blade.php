@@ -22,7 +22,6 @@
                 @if ($featureKeys === [])
                     <x-ui.alert type="info" class="mb-3">{{ __('Define a feature first — grants are validated against the catalogue.') }}</x-ui.alert>
 
-                    <x-ui.button :href="route('central.features.create')" variant="secondary" size="sm" class="w-full">{{ __('Add a feature') }}</x-ui.button>
                 @else
                     <form method="POST" action="{{ route('central.subscriptions.extend-feature', $tenant) }}" class="space-y-3">
                         @csrf

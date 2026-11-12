@@ -6,6 +6,7 @@ namespace App\Http\Requests\Central;
 
 use App\DTO\CreateTenantDTO;
 use App\Enums\DatabaseDriver;
+use App\Http\Requests\Concerns\ValidatesTenantDomain;
 use App\Models\Central\Plan;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -20,6 +21,8 @@ use Illuminate\Validation\ValidationException;
  */
 final class StoreTenantRequest extends FormRequest
 {
+    use ValidatesTenantDomain;
+
     public function authorize(): bool
     {
         return true;
@@ -30,16 +33,15 @@ final class StoreTenantRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
+        return array_merge($this->domainRules(), [
             'name' => ['required', 'string', 'max:255'],
-            'domain' => ['required', 'string', 'max:255'],
             'admin_email' => ['required', 'string', 'email', 'max:255'],
             'admin_password' => ['required', 'string', 'min:8', 'max:255'],
             'plan' => ['nullable', 'string', 'max:64'],
             'driver' => ['nullable', Rule::enum(DatabaseDriver::class)],
             'plan_starts_at' => ['nullable', 'date_format:Y-m-d'],
             'plan_ends_at' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:plan_starts_at'],
-        ];
+        ]);
     }
 
     /**

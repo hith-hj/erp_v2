@@ -62,6 +62,7 @@ Route::middleware(CentralRouteServiceProvider::MIDDLEWARE)
                 Route::put('/tenants/{tenant}/admins/{admin}', [TenantAdminController::class, 'update'])->name('admins.update');
                 Route::controller(TenantController::class)->group(function () {
                     Route::get('/tenants', 'index')->name('index');
+                    Route::get('/tenants/domain-availability', 'domainAvailability')->name('domain-availability');
                     Route::post('/tenants', 'store')->name('store');
                     Route::get('/tenants/{tenant}', 'show')->name('show');
                     Route::post('/tenants/{tenant}/handoff', 'handoff')->name('handoff');
@@ -99,11 +100,6 @@ Route::middleware(CentralRouteServiceProvider::MIDDLEWARE)
             // Feature catalogue — what a plan may grant.
             Route::controller(FeatureController::class)->name('features.')->group(function () {
                 Route::get('/features', 'index')->name('index');
-                Route::get('/features/create', 'create')->name('create');
-                Route::post('/features', 'store')->name('store');
-                Route::get('/features/{feature}', 'edit')->name('edit');
-                Route::match(['put', 'patch'], '/features/{feature}', 'update')->name('update');
-                Route::delete('/features/{feature}', 'destroy')->name('destroy');
             });
 
             // Tenant subscriptions (Spec §35): bind, extend and end one tenant's

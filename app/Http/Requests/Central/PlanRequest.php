@@ -6,8 +6,8 @@ namespace App\Http\Requests\Central;
 
 use App\Enums\PlanLimit;
 use App\Http\Requests\Concerns\ResolvesPlanFormInput;
-use App\Models\Central\Feature;
 use App\Models\Central\Plan;
+use App\Services\Plans\FeatureRegistry;
 use App\Services\Plans\PlanFormInput;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -135,15 +135,7 @@ abstract class PlanRequest extends FormRequest
      */
     final public function featureKeysFor(): array
     {
-        $catalogue = Feature::query()->pluck('key')->all();
-
-        // Keys already declared on the template are kept even when their
-        // catalogue row has since been deleted: a grant outlives its
-        // documentation, and a save must never silently drop one.
-        return array_values(array_unique([
-            ...$catalogue,
-            ...array_keys($this->plan()?->features() ?? []),
-        ]));
+        return FeatureRegistry::keys();
     }
 
     /**

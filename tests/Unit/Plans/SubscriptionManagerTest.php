@@ -40,6 +40,13 @@ function subscribed_tenant(?Plan $plan = null): array
 
 // ── assign() ────────────────────────────────────────────────────────────────
 
+beforeEach(function () {
+    config(['features' => [
+        'reporting.export' => ['name' => 'Export reports', 'description' => 'Test capability'],
+        'api.access' => ['name' => 'API access', 'description' => 'Test capability'],
+    ]]);
+});
+
 it('binds a tenant to a plan and keeps the tenant plan pointer in step', function () {
     [$tenant, $plan, $subscription] = subscribed_tenant();
 

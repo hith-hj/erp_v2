@@ -54,6 +54,13 @@ function check_feature(?Tenant $tenant, string $feature): bool
     return app(FeatureChecker::class)->allows($tenant, $feature);
 }
 
+beforeEach(function () {
+    config(['features' => [
+        'reporting.export' => ['name' => 'Export reports', 'description' => 'Test capability'],
+        'api.access' => ['name' => 'API access', 'description' => 'Test capability'],
+    ]]);
+});
+
 it('grants a feature the template declares', function () {
     expect(check_feature(checked_tenant(['reporting.export']), 'reporting.export'))->toBeTrue();
 });

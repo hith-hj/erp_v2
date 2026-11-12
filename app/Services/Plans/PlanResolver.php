@@ -7,6 +7,7 @@ namespace App\Services\Plans;
 use App\Domain\Plans\EffectivePlan;
 use App\Enums\ExtensionKind;
 use App\Enums\PlanLimit;
+use App\Exceptions\TenantException;
 use App\Models\Central\Plan;
 use App\Models\Central\SubscriptionExtension;
 use App\Models\Central\Tenant;
@@ -60,6 +61,32 @@ final class PlanResolver
         }
 
         return $this->resolved[$tenant->id] ??= $this->build($tenant, Carbon::now());
+    }
+
+    public function requireSubscription(Tenant $tenant): EffectivePlan
+    {
+        $effective = $this->resolve($tenant);
+        if (! $effective->isSubscribed()) {
+            throw new TenantException('No plan assigned to tenant ['.$tenant->id.']');
+        }
+
+        return $effective;
+    }
+
+    /** Template inheritance and registry defaults, before tenant adjustments.
+     * @return array<string, int|float>
+     */
+    public function templateLimits(Plan $plan): array
+    {
+        $limits = [];
+        foreach (PlanLimit::cases() as $limit) {
+            $value = $plan->limit($limit) ?? $limit->defaultValue();
+            if ($value !== null) {
+                $limits[$limit->value] = $value;
+            }
+        }
+
+        return $limits;
     }
 
     /**
@@ -124,29 +151,7 @@ final class PlanResolver
         TenantSubscription $subscription,
         CarbonInterface $now,
     ): array {
-        $limits = [];
-
-        // 1. The template and its ancestors. The key set must span the whole
-        // chain, not just this template: a key declared *only* on an ancestor
-        // still has to be enumerated here, or it is silently dropped from the
-        // resolved plan rather than inherited.
-        $keys = [];
-
-        foreach (array_merge([$plan], $plan->inheritanceChain()) as $template) {
-            foreach (array_keys($template->limits()) as $key) {
-                $keys[$key] = true;
-            }
-        }
-
-        // `Plan::limit()` picks the nearest declaration for each key, so the
-        // inheritance precedence is resolved in one place.
-        foreach (array_keys($keys) as $key) {
-            $value = $plan->limit($key);
-
-            if ($value !== null) {
-                $limits[$key] = $value;
-            }
-        }
+        $limits = $this->templateLimits($plan);
 
         // 2. The tenant's negotiated departures. Replaces, never adds: an
         // override says what this customer gets, not what they get on top.
@@ -191,7 +196,7 @@ final class PlanResolver
             $features[(string) $extension->feature_key] = true;
         }
 
-        return $features;
+        return array_intersect_key($features, FeatureRegistry::definitions());
     }
 
     /**

@@ -23,6 +23,8 @@ final class CreatePlanTemplate
      */
     public function handle(array $attributes): Plan
     {
+        \App\Services\Plans\FeatureRegistry::assertKnownKeys($attributes['features_json'] ?? []);
+
         $plan = new Plan($attributes);
 
         $plan->save();

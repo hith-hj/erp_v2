@@ -15,6 +15,10 @@ use Illuminate\Support\Facades\Hash;
 
 beforeEach(function () {
     $this->tenant = create_tenant_with_domain('acme.localhost');
+    $this->tenant->currentPlan()->update(['limits_json' => array_merge(
+        $this->tenant->currentPlan()->limits_json,
+        ['max_users_allowed' => 100],
+    )]);
     create_tenant_primary_database($this->tenant);
     $this->database = create_operational_database($this->tenant);
     $this->seed(RbacSeeder::class);
@@ -286,4 +290,87 @@ it('paginates employees and filters the account list', function () {
     $this->get($this->base.'/users')->assertOk()->assertViewHas('users', fn ($users) => $users->count() === 25 && $users->total() === 29);
     $this->get($this->base.'/users?search=employee%40acme.test')->assertOk()
         ->assertViewHas('users', fn ($users) => $users->total() === 1);
+});
+
+it('counts administrators and inactive accounts when enforcing the user cap', function (int $cap, bool $allowed) {
+    $subscription = $this->tenant->currentSubscription();
+    $subscription->update(['overrides_json' => ['max_users_allowed' => $cap]]);
+    $this->employee->is_active = false;
+    $this->employee->save();
+
+    $response = $this->post($this->base.'/users', [
+        'name' => 'Limited user', 'email' => 'limited@acme.test',
+        'password' => 'password123', 'password_confirmation' => 'password123',
+    ]);
+    if ($allowed) {
+        $response->assertSessionHasNoErrors();
+    } else {
+        $response->assertSessionHasErrors('user');
+    }
+    expect(User::count())->toBe($allowed ? 3 : 2);
+})->with([[0, false], [1, false], [2, false], [3, true]]);
+
+it('keeps existing accounts usable after a downgrade and frees capacity only on deletion', function () {
+    $this->tenant->currentSubscription()->update(['overrides_json' => ['max_users_allowed' => 1]]);
+    $this->get($this->base.'/users')->assertOk();
+    $this->put($this->base.'/users/'.$this->employee->id, tenantUserPayload($this->employee, ['name' => 'Still editable']))
+        ->assertSessionHasNoErrors();
+    $this->patch($this->base.'/users/'.$this->employee->id.'/status', ['is_active' => false])->assertSessionHasNoErrors();
+    $this->patch($this->base.'/users/'.$this->employee->id.'/status', ['is_active' => true])->assertSessionHasNoErrors();
+
+    $this->tenant->currentSubscription()->update(['overrides_json' => ['max_users_allowed' => 2]]);
+    $this->delete($this->base.'/users/'.$this->employee->id)->assertSessionHasNoErrors();
+    $this->post($this->base.'/users', [
+        'name' => 'Replacement', 'email' => 'replacement@acme.test',
+        'password' => 'password123', 'password_confirmation' => 'password123',
+    ])->assertSessionHasNoErrors();
+    expect(User::count())->toBe(2)->and(User::withTrashed()->count())->toBe(3);
+});
+
+it('enforces inherited user limits with subscription overrides and live extensions', function () {
+    $parent = App\Models\Central\Plan::factory()->create(['limits_json' => ['max_users_allowed' => 1]]);
+    $child = App\Models\Central\Plan::factory()->create(['parent_id' => $parent->id, 'limits_json' => []]);
+    $manager = app(App\Services\Plans\SubscriptionManager::class);
+    $manager->assign($this->tenant, $child, overrides: ['max_users_allowed' => 2]);
+    $manager->extendLimit($this->tenant, 'max_users_allowed', 1);
+
+    $payload = ['name' => 'Extra', 'email' => 'extra@acme.test', 'password' => 'password123', 'password_confirmation' => 'password123'];
+    $this->post($this->base.'/users', $payload)->assertSessionHasNoErrors();
+    $payload['email'] = 'over-cap@acme.test';
+    $this->post($this->base.'/users', $payload)->assertSessionHasErrors('user');
+    expect(User::count())->toBe(3);
+});
+
+it('applies the user cap to administrator creation during provisioning', function () {
+    $this->tenant->currentSubscription()->update(['overrides_json' => ['max_users_allowed' => 2]]);
+    $dto = new App\DTO\CreateTenantDTO('Acme', 'acme.localhost', 'another-admin@acme.test', 'password123');
+    expect(fn () => app(App\Actions\Users\CreateTenantAdmin::class)->handle($dto, $this->tenant))
+        ->toThrow(Illuminate\Validation\ValidationException::class);
+    expect(User::count())->toBe(2)->and(User::where('email', 'another-admin@acme.test')->exists())->toBeFalse();
+});
+
+it('inherits the user ceiling from a parent plan', function () {
+    $parent = App\Models\Central\Plan::factory()->create(['limits_json' => ['max_users_allowed' => 2]]);
+    $child = App\Models\Central\Plan::factory()->create(['parent_id' => $parent->id, 'limits_json' => []]);
+    app(App\Services\Plans\SubscriptionManager::class)->assign($this->tenant, $child);
+    $this->post($this->base.'/users', [
+        'name' => 'Extra', 'email' => 'extra@acme.test',
+        'password' => 'password123', 'password_confirmation' => 'password123',
+    ])->assertSessionHasErrors('user');
+    expect(User::count())->toBe(2);
+});
+
+it('defaults to one user when no plan or subscription declares a user limit', function () {
+    $plan = $this->tenant->currentPlan();
+    $limits = $plan->limits_json;
+    unset($limits['max_users_allowed']);
+    $plan->update(['limits_json' => $limits]);
+    $this->employee->delete();
+
+    expect(app(App\Services\Plans\PlanResolver::class)->resolve($this->tenant)->limit('max_users_allowed'))->toBe(1);
+    $this->post($this->base.'/users', [
+        'name' => 'Extra', 'email' => 'extra@acme.test',
+        'password' => 'password123', 'password_confirmation' => 'password123',
+    ])->assertSessionHasErrors('user');
+    expect(User::count())->toBe(1);
 });

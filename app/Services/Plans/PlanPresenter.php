@@ -6,7 +6,6 @@ namespace App\Services\Plans;
 
 use App\Enums\ExtensionKind;
 use App\Enums\PlanLimit;
-use App\Models\Central\Feature;
 use App\Models\Central\Plan;
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantSubscription;
@@ -43,28 +42,21 @@ final class PlanPresenter
         return [
             'plan' => $plan,
             'limitKeys' => PlanLimit::cases(),
-            'featureKeys' => $this->featureKeys($plan),
-            'catalogue' => Feature::query()->orderBy('key')->get(),
+            'resolvedLimits' => $plan ? $this->resolver->templateLimits($plan) : collect(PlanLimit::cases())
+                ->mapWithKeys(fn (PlanLimit $limit): array => [$limit->value => $limit->defaultValue()])->all(),
+            'featureKeys' => $this->featureKeys(),
             'parentOptions' => $parents->orderBy('name')->pluck('name', 'id'),
         ];
     }
 
     /**
-     * Every feature key a form must offer, plus the whole catalogue.
+     * Every registered feature key a form may offer.
      *
      * @return array<int, string>
      */
-    public function featureKeys(?Plan $plan = null): array
+    public function featureKeys(): array
     {
-        $catalogue = Feature::query()->orderBy('key')->pluck('key')->all();
-
-        // Keys already declared on the template are kept even when their
-        // catalogue row has since been deleted: a grant outlives its
-        // documentation, and a save must never silently drop one.
-        return array_values(array_unique([
-            ...$catalogue,
-            ...array_keys($plan?->features() ?? []),
-        ]));
+        return FeatureRegistry::keys();
     }
 
     /**
@@ -101,13 +93,14 @@ final class PlanPresenter
         ?Plan $plan,
     ): array {
         $effective = $this->resolver->resolve($tenant)->limits();
+        $templateLimits = $plan ? $this->resolver->templateLimits($plan) : [];
 
         $rows = [];
 
         foreach (PlanLimit::cases() as $limit) {
             $key = $limit->value;
 
-            $template = $plan?->limit($limit);
+            $template = $templateLimits[$key] ?? null;
             $override = $subscription?->overrides_json[$key] ?? null;
             $delta = $this->liveExtensionTotal($subscription, $key);
             $value = $effective[$key] ?? null;
@@ -117,7 +110,7 @@ final class PlanPresenter
             }
 
             $rows[] = [
-                'label' => __(ucfirst(str_replace('_', ' ', $key))),
+                'label' => $limit->label(),
                 'key' => $key,
                 'template' => $template,
                 'override' => $override,

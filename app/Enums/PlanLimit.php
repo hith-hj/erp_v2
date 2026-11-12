@@ -10,17 +10,15 @@ use InvalidArgumentException;
  * The limit keys a plan template may carry in `limits_json`, and a per-tenant
  * subscription may override.
  *
- * The three that existed as physical columns on `plans` are the ones the
- * current {@see \App\Services\Database\PlanLimitGuard} enforces. They are
- * named here so a typo inside a JSON blob fails loudly instead of silently
- * enforcing nothing — an unknown key in `overrides_json` would otherwise
- * override a limit the guard still reads, with a value nothing checks.
- *
- * New limits are added here rather than as a column, which is the whole point
- * of moving to JSON: extending the plan model must not require a migration.
+ * This is the limit registry: each key owns its label, unit, default and
+ * enforcing guard. Exhaustive definitions make an incomplete addition fail
+ * immediately instead of appearing as a setting that nothing enforces.
  */
 enum PlanLimit: string
 {
+    /** All non-deleted users, including inactive accounts and administrators. Defaults to 1. */
+    case MAX_USERS_ALLOWED = 'max_users_allowed';
+
     /**
      * How many `active` operational databases a tenant may hold. Enforced at
      * provision time only — re-applying it at runtime would reject a tenant
@@ -31,9 +29,7 @@ enum PlanLimit: string
     /**
      * Per-database size ceiling in MB.
      *
-     * Stored and surfaced since the original schema, but never enforced by the
-     * guard — which only knows about the count and the aggregate. Kept as a
-     * known key so it can be enforced without another migration.
+     * Enforced for active operational databases at provisioning and runtime.
      */
     case MAX_DATABASE_SIZE_MB = 'max_database_size_mb';
 
@@ -42,12 +38,6 @@ enum PlanLimit: string
      * databases. Enforced both at provision time and at runtime.
      */
     case MAX_TOTAL_DATABASE_SIZE_MB = 'max_total_database_size_mb';
-
-    /**
-     * Per-tenant domains count.
-     * this limit the number of domains a tenant can have.
-     */
-    case MAX_DOMAINS_COUNT = 'max_domains_count';
 
     /**
      * Every key a limit blob may legitimately contain.
@@ -107,5 +97,38 @@ enum PlanLimit: string
     public static function coerceNumber(int|float|string $value): int|float
     {
         return is_string($value) ? (float) $value : $value;
+    }
+
+    /** @return array{label: string, unit: string, default: int|null, guard: class-string} */
+    public function definition(): array
+    {
+        return match ($this) {
+            self::MAX_USERS_ALLOWED => [
+                'label' => 'Users', 'unit' => 'count', 'default' => 1,
+                'guard' => \App\Services\Users\UserLimitGuard::class,
+            ],
+            self::MAX_OPERATIONAL_DATABASES => [
+                'label' => 'Operational databases', 'unit' => 'count', 'default' => 1,
+                'guard' => \App\Services\Database\DatabaseLimitGuard::class,
+            ],
+            self::MAX_DATABASE_SIZE_MB => [
+                'label' => 'Per database (MB)', 'unit' => 'MB', 'default' => 25,
+                'guard' => \App\Services\Database\DatabaseLimitGuard::class,
+            ],
+            self::MAX_TOTAL_DATABASE_SIZE_MB => [
+                'label' => 'Total storage (MB)', 'unit' => 'MB', 'default' => 25,
+                'guard' => \App\Services\Database\DatabaseLimitGuard::class,
+            ],
+        };
+    }
+
+    public function label(): string
+    {
+        return __($this->definition()['label']);
+    }
+
+    public function defaultValue(): ?int
+    {
+        return $this->definition()['default'];
     }
 }

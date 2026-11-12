@@ -50,7 +50,7 @@
              x-transition:leave="transition duration-100 ease-in"
              x-transition:leave-start="translate-y-0 opacity-100 sm:scale-100"
              x-transition:leave-end="translate-y-2 opacity-0 sm:scale-95"
-             class="{{ $width }} w-full rounded-xl bg-white shadow-xl dark:bg-slate-900 dark:ring-1 dark:ring-slate-700">
+             class="{{ $width }} w-full rounded-xl bg-white text-slate-900 shadow-xl dark:bg-slate-900 dark:text-slate-100 dark:ring-1 dark:ring-slate-700">
             @if ($title || $subtitle)
                 <header class="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
                     <div class="min-w-0">

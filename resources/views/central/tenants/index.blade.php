@@ -7,13 +7,39 @@
 @section('actions')
 <x-ui.modal name="new-tenant" :initially-open="$errors->any()" :title="__('Create Tenant')" triggerIcon="plus" triggerLabel="New Tenant" triggerVariant="secondary">
     <x-ui.card>
-        <form method="POST" action="{{ route('central.tenants.store') }}" class="space-y-3">
+        @php
+            $suffix = normalize_host((string) config('tenancy.tenant_domain_suffix'));
+            $domainInput = old('domain', '');
+            if (is_string($domainInput) && str_ends_with($domainInput, '.'.$suffix)) {
+                $domainInput = substr($domainInput, 0, -strlen('.'.$suffix));
+            }
+        @endphp
+        <form method="POST" action="{{ route('central.tenants.store') }}" class="space-y-3"
+              x-data="tenantDomain(@js(route('central.tenants.domain-availability')), @js($domainInput), @js([
+                  'checking' => __('Checking domain availability…'),
+                  'available' => __('Available'),
+                  'failed' => __('Unable to check availability. Edit the subdomain to retry.'),
+              ]))"
+              @submit="if (status !== 'available') $event.preventDefault()">
             @csrf
             <div class="grid gap-4 sm:grid-cols-2">
                 <x-ui.input name="name" :label="__('Name')" icon="person-badge" :value="old('name')" required />
 
-                <x-ui.input name="domain" :label="__('Primary domain')" icon="globe" :value="old('domain')"
-                            :placeholder="__('acme.localhost')" required />
+                <div>
+                    <label for="domain" class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">{{ __('Primary domain') }}</label>
+                    <div class="flex items-center gap-2" dir="ltr">
+                        <input id="domain" name="domain" x-model="domain" @input="scheduleCheck()"
+                               value="{{ $domainInput }}" placeholder="acme" required maxlength="63"
+                               pattern="[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?"
+                               autocomplete="off" spellcheck="false" aria-describedby="domain-status domain-error"
+                               :aria-invalid="status === 'unavailable'"
+                               class="min-w-0 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400" />
+                        <span class="shrink-0 text-sm text-slate-500 dark:text-slate-400">.{{ $suffix }}</span>
+                    </div>
+                    <p id="domain-status" role="status" aria-live="polite" class="mt-1 text-xs"
+                       :class="status === 'available' ? 'text-green-600 dark:text-green-400' : 'text-slate-500 dark:text-slate-400'" x-text="message"></p>
+                    @error('domain')<p id="domain-error" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p>@enderror
+                </div>
             </div>
             <div class="grid gap-4 sm:grid-cols-2">
                 <x-ui.input name="admin_email" type="email" :label="__('Tenant admin email')" icon="envelope"
@@ -42,7 +68,7 @@
                 subscription screen, which is linked from the tenant list.
             </p>
 
-            <x-ui.button type="submit" variant="primary" class="w-full">{{ __('Create') }}</x-ui.button>
+            <x-ui.button type="submit" variant="primary" class="w-full" x-bind:disabled="status !== 'available'">{{ __('Create') }}</x-ui.button>
         </form>
     </x-ui.card>
 </x-ui.modal>

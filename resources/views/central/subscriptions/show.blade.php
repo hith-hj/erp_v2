@@ -42,7 +42,7 @@
             $featureOverrides = $subscription?->feature_overrides_json ?? [];
 
             $limitKeyOptions = collect($limitKeys)->mapWithKeys(
-                fn ($limit): array => [$limit->value => $limit->value]
+                fn ($limit): array => [$limit->value => $limit->label()]
             )->all();
             $featureKeyOptions = array_combine($featureKeys, $featureKeys);
         @endphp

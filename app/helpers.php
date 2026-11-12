@@ -21,13 +21,13 @@ if (! function_exists('normalize_host')) {
             return '';
         }
 
-        $host = mb_strtolower(trim($host));
+        $host = mb_strtolower(mb_trim($host));
 
         if (str_contains($host, ':')) {
             $host = (string) mb_strstr($host, ':', true);
         }
 
-        return rtrim($host, '.');
+        return mb_rtrim($host, '.');
     }
 }
 
@@ -158,8 +158,8 @@ if (! function_exists('tenant_primary_color')) {
             return $fallback;
         }
 
-        if (is_string($value) && preg_match('/^#([0-9a-fA-F]{6})$/', trim($value)) === 1) {
-            return trim($value);
+        if (is_string($value) && preg_match('/^#([0-9a-fA-F]{6})$/', mb_trim($value)) === 1) {
+            return mb_trim($value);
         }
 
         return $fallback;
