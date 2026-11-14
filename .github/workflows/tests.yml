@@ -23,7 +23,7 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: '8.4'
           extensions: mbstring, sqlite3, pdo_sqlite
           coverage: none
 
@@ -55,3 +55,6 @@ jobs:
 
       - name: Test suite
         run: composer run test
+
+      - name: Parallel test suite
+        run: composer run testp
