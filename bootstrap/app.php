@@ -78,6 +78,9 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->render(function (App\Exceptions\StaleRecordException $exception) {
+            return response(__('Reference data changed. Reload and try again.'), Response::HTTP_CONFLICT);
+        });
         /*
         |----------------------------------------------------------------------
         | Domain exception mapping

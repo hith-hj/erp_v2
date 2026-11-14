@@ -1,0 +1,42 @@
+@extends('layouts.tenant')
+
+@section('heading', $resource->label())
+@section('content')
+    <div class="mx-auto max-w-5xl space-y-5">
+        @include('tenant.reference-data.intro', ['title' => __('Create several')])
+        <form method="GET" class="flex flex-wrap items-end gap-3 rounded-xl bg-white p-5 ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
+            <x-ui.input name="count" type="number" :label="__('Number of records')" :value="$count" min="1" max="25" required />
+            <x-ui.button type="submit">{{ __('Prepare rows') }}</x-ui.button>
+        </form>
+        <p>{{ __('Choose the number of records before entering data. All rows are saved together.') }}</p>
+        <form method="POST" action="{{ route('tenant.'.$resource->value.'.batch-store') }}" class="space-y-4">
+            @csrf
+            @for ($index = 0; $index < $count; $index++)
+                <x-ui.card :title="__('Record').' '.($index + 1)" body-class="grid gap-4 sm:grid-cols-2">
+
+                    <x-ui.input :name="'rows['.$index.'][name]'" :id="'name-'.$index" :label="__('Name')" :value="old('rows.'.$index.'.name')" :error="$errors->first('rows.'.$index.'.name')" required />
+                    @if ($resource !== \App\Enums\ReferenceResource::ACCOUNT_TYPES)
+                        <x-ui.input :name="'rows['.$index.'][code]'" :id="'code-'.$index" :label="__('Code')" :value="old('rows.'.$index.'.code')" :error="$errors->first('rows.'.$index.'.code')" required />
+                    @endif
+                    @if ($resource === \App\Enums\ReferenceResource::PARTNERS)
+                        <input type="hidden" name="rows[{{ $index }}][is_active]" value="1">
+                        <fieldset class="space-y-2 sm:col-span-2">
+                            <legend>{{ __('Partner types') }}</legend>
+                            @foreach ($types as $type)
+                                <label class="inline-flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800">
+                                    <input type="checkbox" name="rows[{{ $index }}][type_ids][]" value="{{ $type->id }}" @checked(in_array($type->id, old('rows.'.$index.'.type_ids', []), true))>
+                                    {{ $type->name }}
+                                </label>
+                            @endforeach
+                            @error('rows.'.$index.'.type_ids') <p class="text-red-600">{{ $message }}</p> @enderror
+                        </fieldset>
+                        @foreach (['first_name' => 'First name', 'last_name' => 'Last name', 'email' => 'Email', 'phone' => 'Phone', 'address' => 'Address', 'tax_number' => 'Tax number', 'notes' => 'Notes'] as $field => $label)
+                            <x-ui.input :name="'rows['.$index.'][details]['.$field.']'" :id="'detail-'.$index.'-'.$field" :label="__($label)" :value="old('rows.'.$index.'.details.'.$field)" :error="$errors->first('rows.'.$index.'.details.'.$field)" />
+                        @endforeach
+                    @endif
+                </x-ui.card>
+            @endfor
+            <x-ui.button type="submit">{{ __('Create records') }}</x-ui.button>
+        </form>
+    </div>
+@endsection

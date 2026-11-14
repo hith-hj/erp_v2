@@ -12,6 +12,9 @@
 @endsection
 
 @section('content')
+    @if (tenant_can('units.view'))
+        <div class="mb-4"><x-ui.button :href="route('tenant.materials.units', $material->id)" variant="secondary" icon="rulers">{{ __('Unit conversions') }}</x-ui.button></div>
+    @endif
     @php
         // Mirrors `can:materials.update` / `can:materials.delete` on the routes
         // backing these forms, so a read-only user is never shown an action that

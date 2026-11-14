@@ -7,6 +7,14 @@ return [
     // keys and logical dependencies within the operational database only.
     // Optional `with` lists companion tables required for complete aggregates.
     'tables' => [
-        'materials' => ['label' => 'Materials', 'requires' => []],
+        'currencies' => ['label' => 'Currencies', 'requires' => []],
+        'units' => ['label' => 'Units', 'requires' => []],
+        'account_types' => ['label' => 'Account types', 'requires' => []],
+        'partner_types' => ['label' => 'Partner types', 'requires' => []],
+        'partners' => ['label' => 'Partners', 'requires' => [], 'with' => ['partner_details', 'partner_partner_type']],
+        'partner_details' => ['label' => 'Partner details', 'requires' => ['partners']],
+        'partner_partner_type' => ['label' => 'Partner classifications', 'requires' => ['partners', 'partner_types']],
+        'materials' => ['label' => 'Materials', 'requires' => [], 'with' => ['material_units']],
+        'material_units' => ['label' => 'Material unit conversions', 'requires' => ['materials', 'units']],
     ],
 ];

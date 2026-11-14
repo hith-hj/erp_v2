@@ -42,21 +42,21 @@ it('copies dependent tables atomically and rejects undeclared relationships', fu
     foreach ([$this->source, $target] as $database) {
         app(TenantConnectionManager::class)->initialize($database);
         $schema = DB::connection('operational')->getSchemaBuilder();
-        $schema->create('units', function (Illuminate\Database\Schema\Blueprint $table): void {
+        $schema->create('copy_test_units', function (Illuminate\Database\Schema\Blueprint $table): void {
             $table->ulid('id')->primary();
             $table->string('name');
         });
         $schema->table('materials', function (Illuminate\Database\Schema\Blueprint $table): void {
-            $table->foreignUlid('unit_id')->nullable()->constrained('units');
+            $table->foreignUlid('unit_id')->nullable()->constrained('copy_test_units');
         });
         if ($database->is($this->source)) {
-            DB::connection('operational')->table('units')->insert(['id' => $unitId, 'name' => 'Piece']);
+            DB::connection('operational')->table('copy_test_units')->insert(['id' => $unitId, 'name' => 'Piece']);
             DB::connection('operational')->table('materials')->insert(['id' => $materialId, 'name' => 'Dependent material', 'unit_id' => $unitId, 'version' => 3]);
         }
     }
     config(['operational-copy.tables' => [
-        'materials' => ['label' => 'Materials', 'requires' => $scenario !== 'undeclared' ? ['units'] : []],
-        'units' => ['label' => 'Units', 'requires' => []],
+        'materials' => ['label' => 'Materials', 'requires' => $scenario !== 'undeclared' ? ['copy_test_units'] : []],
+        'copy_test_units' => ['label' => 'Units', 'requires' => []],
     ]]);
     $target->update(['status' => DatabaseStatus::PROVISIONING]);
     $copy = app(App\Services\Database\OperationalDatabaseCopy::class);
@@ -64,17 +64,17 @@ it('copies dependent tables atomically and rejects undeclared relationships', fu
         DB::connection('operational')->unprepared("CREATE TRIGGER reject_material_copy BEFORE INSERT ON materials BEGIN SELECT RAISE(ABORT, 'Injected dependent insert failure'); END");
         expect(fn () => $copy->copy($this->source, $target, ['materials']))
             ->toThrow(Illuminate\Database\QueryException::class);
-        expect(DB::connection('operational')->table('units')->count())->toBe(0)
+        expect(DB::connection('operational')->table('copy_test_units')->count())->toBe(0)
             ->and(DB::connection('operational')->table('materials')->count())->toBe(0);
     } elseif ($scenario === 'undeclared') {
-        expect(fn () => $copy->copy($this->source, $target, ['materials', 'units']))
+        expect(fn () => $copy->copy($this->source, $target, ['materials', 'copy_test_units']))
             ->toThrow(Illuminate\Validation\ValidationException::class);
-        expect(DB::connection('operational')->table('units')->count())->toBe(0)
+        expect(DB::connection('operational')->table('copy_test_units')->count())->toBe(0)
             ->and(DB::connection('operational')->table('materials')->count())->toBe(0);
     } else {
-        expect($copy->copy($this->source, $target, ['materials']))->toBe(['units' => 1, 'materials' => 1]);
+        expect($copy->copy($this->source, $target, ['materials']))->toBe(['copy_test_units' => 1, 'materials' => 1]);
         expect(DB::connection('operational')->table('materials')->sole()->unit_id)->toBe($unitId)
-            ->and(DB::connection('operational')->table('units')->sole()->id)->toBe($unitId);
+            ->and(DB::connection('operational')->table('copy_test_units')->sole()->id)->toBe($unitId);
     }
     expect(config('database.connections.copy_source'))->toBeNull()
         ->and(config('database.connections.copy_destination'))->toBeNull();
@@ -90,7 +90,7 @@ it('copies all supported tables except exclusions without dropping schema or cha
         ->and(DB::connection('operational')->table('materials')->count())->toBe($expected);
     app(TenantConnectionManager::class)->initialize($this->source);
     expect(DB::connection('operational')->table('materials')->count())->toBe(1);
-})->with([[[], 1], [['materials'], 0]]);
+})->with([[[], 1], [['materials', 'material_units'], 0]]);
 
 it('requires a source for copy modes and a nonempty selection for include mode', function () {
     foreach (['include', 'exclude'] as $mode) {
@@ -113,7 +113,7 @@ it('copies exact material rows including archived records without seeding sample
     app(TenantConnectionManager::class)->initialize($destination);
     expect((array) DB::connection('operational')->table('materials')->sole())->toEqual($row)
         ->and($this->admin->canAccessDatabase($destination))->toBeTrue()
-        ->and(ActivityLog::where('action_type', 'database_created')->sole()->new_values['tables'])->toBe(['materials' => 1]);
+        ->and(ActivityLog::where('action_type', 'database_created')->sole()->new_values['tables'])->toBe(['materials' => 1, 'units' => 0, 'material_units' => 0]);
     expect(config('database.connections.copy_source'))->toBeNull();
 });
 

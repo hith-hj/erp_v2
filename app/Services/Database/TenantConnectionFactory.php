@@ -61,6 +61,7 @@ final class TenantConnectionFactory
                 \Database\Seeders\Primary\TenantSettingsSeeder::class,
             ],
             DatabaseType::OPERATIONAL => [
+                \Database\Seeders\Operational\ReferenceDataSeeder::class,
                 \Database\Seeders\Operational\MaterialSeeder::class,
             ],
         };

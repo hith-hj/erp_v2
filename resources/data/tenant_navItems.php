@@ -61,6 +61,17 @@ return [
         'label' => 'Operations',
         'items' => [
             [
+                'label' => 'Cards',
+                'icon' => 'bi-collection',
+                'items' => array_map(fn (App\Enums\ReferenceResource $resource): array => [
+                    'label' => $resource->label(),
+                    'url' => route('tenant.'.$resource->value.'.index'),
+                    'icon' => 'bi-'.$resource->icon(),
+                    'route' => 'tenant.'.$resource->value.'.index',
+                    'routes' => ['tenant.'.$resource->value.'.*'],
+                ], App\Enums\ReferenceResource::cases()),
+            ],
+            [
                 'label' => 'Materials',
                 'url' => route('tenant.materials.index'),
                 'icon' => 'bi-box-seam',

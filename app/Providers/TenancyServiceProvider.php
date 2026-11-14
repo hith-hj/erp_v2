@@ -182,6 +182,18 @@ final class TenancyServiceProvider extends ServiceProvider
      */
     private function registerAuthorization(): void
     {
+        foreach (\App\Enums\ReferenceResource::cases() as $resource) {
+            foreach (['view', 'create', 'update', 'delete'] as $verb) {
+                $ability = $resource->value.'.'.$verb;
+                Gate::define($ability, fn ($user): bool => $user instanceof PrimaryUser
+                    && $user->is_active && ! $user->trashed() && $user->hasPermission($ability));
+            }
+        }
+        foreach (['currencies.change-rate', 'currencies.set-default'] as $ability) {
+            Gate::define($ability, fn ($user): bool => $user instanceof PrimaryUser
+                && $user->is_active && ! $user->trashed() && $user->hasPermission($ability));
+        }
+
         Gate::policy(Material::class, MaterialPolicy::class);
         Gate::policy(TenantDatabase::class, TenantDatabasePolicy::class);
 

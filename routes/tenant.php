@@ -60,6 +60,45 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
             ->name('handoff');
 
         Route::middleware('auth:tenant')->group(function (): void {
+            Route::middleware([
+                'require-operational-database', 'open-operational-database',
+                'scoped-cache', 'scoped-queue', 'scoped-storage',
+            ])->group(function (): void {
+                Route::get('/materials/{material}/units', [App\Http\Controllers\Tenant\MaterialUnitController::class, 'show'])
+                    ->name('materials.units')->can('units.view')->can('materials.view');
+                Route::post('/materials/{material}/units', [App\Http\Controllers\Tenant\MaterialUnitController::class, 'store'])
+                    ->name('materials.units.store')->can('units.update')->can('materials.update');
+                foreach (App\Enums\ReferenceResource::cases() as $resource) {
+                    $controller = App\Http\Controllers\Tenant\ReferenceDataController::class;
+                    if ($resource !== App\Enums\ReferenceResource::CURRENCIES) {
+                        Route::get('/'.$resource->value.'/create-batch', [$controller, 'batch'])
+                            ->defaults('referenceResource', $resource->value)
+                            ->name($resource->value.'.batch')->can($resource->value.'.create');
+                        Route::post('/'.$resource->value.'/create-batch', [$controller, 'batchStore'])
+                            ->defaults('referenceResource', $resource->value)
+                            ->name($resource->value.'.batch-store')->can($resource->value.'.create');
+                    }
+                    foreach ([
+                        ['get', '', 'index', 'view'],
+                        ['get', '/create', 'create', 'create'],
+                        ['post', '', 'store', 'create'],
+                        ['get', '/{record}/edit', 'edit', 'update'],
+                        ['get', '/{record}', 'show', 'view'],
+                        ['put', '/{record}', 'update', 'update'],
+                        ['delete', '/{record}', 'destroy', 'delete'],
+                    ] as [$verb, $path, $method, $ability]) {
+                        Route::{$verb}('/'.$resource->value.$path, [$controller, $method])
+                            ->defaults('referenceResource', $resource->value)
+                            ->name($resource->value.'.'.$method)->can($resource->value.'.'.$ability);
+                    }
+                }
+                foreach (['change-rate', 'set-default'] as $operation) {
+                    Route::patch('/currencies/{record}/'.$operation, [App\Http\Controllers\Tenant\ReferenceDataController::class, 'currency'])
+                        ->defaults('currencyOperation', $operation)
+                        ->name('currencies.'.$operation)->can('currencies.'.$operation);
+                }
+            });
+
             Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
             Route::middleware('can:manage-users')->group(function (): void {
