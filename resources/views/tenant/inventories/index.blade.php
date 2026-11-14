@@ -5,7 +5,7 @@
 @endsection
 @section('content')
     <div class="space-y-5">
-        <x-ui.card :title="__('Inventory locations')" :subtitle="__('Manage stock locations, availability, and the default inventory.')" />
+        <x-ui.resource-header :title="__('Inventory locations')" :description="__('Open a location to manage its balances and stock movements.')" icon="buildings" :eyebrow="__('Operations')"><x-ui.badge tone="neutral">{{ number_format($inventories->total()) }} {{ __('Locations') }}</x-ui.badge></x-ui.resource-header>
         <x-ui.table.toolbar />
         <x-ui.table>
             <x-slot:head><tr>
@@ -16,7 +16,7 @@
             </tr></x-slot:head>
             @forelse ($inventories as $inventory)
                 <x-ui.table.row>
-                    <x-ui.table.cell><a class="font-semibold hover:text-accent" href="{{ route('tenant.inventories.show', $inventory->id) }}">{{ $inventory->name }}</a></x-ui.table.cell>
+                    <x-ui.table.cell><a class="font-semibold hover:text-accent" href="{{ route('tenant.inventories.show', $inventory->id) }}"><span class="me-3 inline-grid size-9 place-items-center rounded-lg bg-primary/10 text-accent"><x-ui.icon name="buildings" /></span>{{ $inventory->name }}</a></x-ui.table.cell>
                     <x-ui.table.cell><x-ui.badge :tone="$inventory->is_active ? 'success' : 'neutral'">{{ $inventory->is_active ? __('Active') : __('Inactive') }}</x-ui.badge></x-ui.table.cell>
                     <x-ui.table.cell>@if ($inventory->is_default)<x-ui.badge tone="success" icon="star-fill">{{ __('Default') }}</x-ui.badge>@else<span class="text-slate-400">—</span>@endif</x-ui.table.cell>
                     <x-ui.table.actions>

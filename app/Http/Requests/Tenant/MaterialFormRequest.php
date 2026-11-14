@@ -11,7 +11,7 @@ final class MaterialFormRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return Gate::forUser($this->user('tenant'))->allows($this->routeIs('tenant.materials.create') ? 'materials.create' : 'materials.view');
+        return Gate::forUser($this->user('tenant'))->allows($this->routeIs('tenant.materials.create') ? 'materials.create' : 'materials.browse');
     }
 
     public function rules(): array

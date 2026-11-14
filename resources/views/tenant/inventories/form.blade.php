@@ -2,6 +2,7 @@
 @section('heading', $inventory ? __('Edit inventory') : __('New inventory'))
 @section('crumbs')<li><a href="{{ route('tenant.inventories.index') }}">{{ __('Inventories') }}</a></li>@endsection
 @section('content')
+    <div class="mx-auto mb-6 max-w-3xl"><x-ui.resource-header :title="$inventory ? __('Edit inventory') : __('New inventory')" :description="__('Give this location a clear name. Stock quantities are managed from its workspace.')" icon="buildings" :eyebrow="__('Inventories')" /></div>
     <x-ui.card class="mx-auto max-w-3xl" :title="__('Inventory details')" :subtitle="__('Quantities are managed through stock movements, never by editing this form.')">
         <form method="POST" action="{{ $inventory ? route('tenant.inventories.update', $inventory->id) : route('tenant.inventories.store') }}" class="space-y-5">
             @csrf

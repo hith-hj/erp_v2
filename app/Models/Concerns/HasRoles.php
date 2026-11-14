@@ -27,7 +27,7 @@ trait HasRoles
      * @var array<string, array<int, string>>
      */
     private const IMPLIES = [
-        'view' => ['create', 'update', 'delete', 'archive', 'restore', 'copy', 'select', 'manage-access', 'change-rate', 'set-default', 'assign', 'receipt', 'withdrawal', 'transfer', 'reverse'],
+        'view' => ['create', 'update', 'delete', 'archive', 'restore', 'copy', 'select', 'manage-access', 'change-rate', 'set-default', 'assign', 'deposit', 'receipt', 'withdrawal', 'transfer', 'reverse'],
     ];
 
     public function roles(): BelongsToMany

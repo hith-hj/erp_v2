@@ -19,7 +19,8 @@ final class InventoryService
 {
     public function index(User $actor, array $filters): array
     {
-        app(OperationalAccess::class)->authorize($actor, 'inventories.view');
+        $ability = \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('inventories.view') ? 'inventories.view' : 'stock.view';
+        app(OperationalAccess::class)->authorize($actor, $ability);
         $query = Inventory::query();
         $perPage = TableQuery::apply($query, new Request($filters), ['name'], ['name', 'created_at']);
 
@@ -35,8 +36,14 @@ final class InventoryService
 
     public function show(User $actor, string $id, array $filters): array
     {
-        app(OperationalAccess::class)->authorize($actor, 'inventories.view');
+        $canViewBalances = \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('inventories.view');
+        $tab = $filters['tab'] ?? ($canViewBalances ? 'balances' : 'movements');
+        app(OperationalAccess::class)->authorize($actor, $tab === 'balances' ? 'inventories.view' : 'stock.view');
         $inventory = Inventory::query()->findOrFail($id);
+        if ($tab === 'movements') {
+            return ['inventory' => $inventory, 'tab' => $tab, 'balances' => null, 'materials' => collect()]
+                + app(StockService::class)->index($actor, array_replace($filters, ['inventory_id' => $id]));
+        }
         $query = StockBalance::query()->where('inventory_id', $id)->with(['material.defaultUnitMapping.defaultUnit']);
         if (! empty($filters['search'])) {
             $query->whereHas('material', fn ($query) => $query->where('name', 'like', '%'.$filters['search'].'%'));
@@ -44,6 +51,7 @@ final class InventoryService
 
         return [
             'inventory' => $inventory,
+            'tab' => $tab,
             'balances' => $query->orderBy('material_id')->paginate((int) ($filters['per_page'] ?? 25))->withQueryString(),
             'materials' => \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('inventories.assign')
                 ? Material::query()->where('is_active', true)->when(! empty($filters['search']), fn ($query) => $query->where('name', 'like', '%'.$filters['search'].'%'))->orderBy('name')->limit(50)->get(['id', 'name'])

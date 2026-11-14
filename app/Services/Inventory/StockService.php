@@ -36,6 +36,7 @@ final class StockService
     {
         $kind = $filters['kind'] ?? 'receipt';
         app(OperationalAccess::class)->authorize($actor, 'stock.'.$kind);
+        $contextInventory = empty($filters['inventory_id']) ? null : Inventory::query()->where('is_active', true)->findOrFail($filters['inventory_id']);
         $materials = Material::query()->where('is_active', true)
             ->when(! empty($filters['search']), fn ($query) => $query->where('name', 'like', '%'.$filters['search'].'%'))
             ->orderBy('name')->limit(50)->get(['id', 'name']);
@@ -47,6 +48,7 @@ final class StockService
 
         return [
             'kind' => $kind, 'materials' => $materials, 'selectedMaterial' => $selected,
+            'contextInventory' => $contextInventory,
             'inventories' => Inventory::query()->where('is_active', true)->orderBy('name')->get(),
             'units' => Unit::query()->whereKey($unitIds)->orderBy('name')->get(),
         ];

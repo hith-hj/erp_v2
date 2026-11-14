@@ -190,6 +190,20 @@ final class TenancyServiceProvider extends ServiceProvider
             }
         }
         foreach ([
+            'accounts.view',
+            'accounts.create',
+            'accounts.update',
+            'accounts.delete',
+            'cashiers.view',
+            'cashiers.create',
+            'cashiers.update',
+            'cashiers.delete',
+            'cashiers.set-default',
+            'cash-postings.view',
+            'cash-postings.deposit',
+            'cash-postings.withdrawal',
+            'cash-postings.transfer',
+            'cash-postings.reverse',
             'currencies.change-rate', 'currencies.set-default',
             'inventories.view', 'inventories.create', 'inventories.update', 'inventories.delete', 'inventories.set-default', 'inventories.assign',
             'stock.view', 'stock.receipt', 'stock.withdrawal', 'stock.transfer', 'stock.reverse',
@@ -198,6 +212,10 @@ final class TenancyServiceProvider extends ServiceProvider
                 && $user->is_active && ! $user->trashed() && $user->hasPermission($ability));
         }
 
+        foreach (['inventories' => 'stock', 'cashiers' => 'cash-postings', 'materials' => 'accounts'] as $parent => $history) {
+            Gate::define($parent.'.browse', fn ($user): bool => $user instanceof PrimaryUser && $user->is_active && ! $user->trashed()
+                && ($user->hasPermission($parent.'.view') || $user->hasPermission($history.'.view')));
+        }
         Gate::policy(Material::class, MaterialPolicy::class);
         Gate::policy(TenantDatabase::class, TenantDatabasePolicy::class);
 

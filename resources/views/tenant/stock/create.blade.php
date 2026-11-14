@@ -1,9 +1,9 @@
 @extends('layouts.tenant')
 @section('heading', __(['receipt' => 'Receive stock', 'withdrawal' => 'Withdraw stock', 'transfer' => 'Transfer stock'][$kind]))
-@section('crumbs')<li><a href="{{ route('tenant.stock.index') }}">{{ __('Stock movements') }}</a></li>@endsection
+@section('crumbs')<li><a href="{{ $contextInventory ? route('tenant.inventories.show', ['inventory' => $contextInventory->id, 'tab' => 'movements']) : route('tenant.inventories.index') }}">{{ $contextInventory?->name ?? __('Inventories') }}</a></li>@endsection
 @section('content')
     <div class="mx-auto max-w-5xl space-y-5">
-        <x-ui.alert>{{ __('Stock is converted to the material’s default unit before storage. Negative stock is blocked. Posted movements are corrected by reversal.') }}</x-ui.alert>
+        <x-ui.resource-header :title="__($kind === 'receipt' ? 'Receive stock' : ($kind === 'withdrawal' ? 'Withdraw stock' : 'Transfer stock'))" :description="__('Choose a material, then enter the quantity and unit. Stock is normalized automatically.')" icon="boxes" :eyebrow="$contextInventory?->name ?? __('Inventories')" />
         <x-ui.card :title="__('Choose a material')" :subtitle="__('Search the catalogue, then prepare the form. Up to 50 matching materials are shown.')">
             <form method="GET" class="grid items-end gap-4 sm:grid-cols-2">
                 <input type="hidden" name="kind" value="{{ $kind }}">
@@ -31,7 +31,12 @@
                         <input type="hidden" name="material_id" value="{{ $selectedMaterial->id }}">
                         <input type="hidden" name="request_key" value="{{ old('request_key', (string) \Illuminate\Support\Str::ulid()) }}">
                         <div class="grid gap-5 sm:grid-cols-2">
-                            <x-ui.select name="inventory_id" :label="$kind === 'transfer' ? __('Source inventory') : __('Inventory')" :options="$inventories->pluck('name', 'id')" :value="request('inventory_id', $inventories->firstWhere('default_slot', 1)?->id)" :placeholder="__('Select an inventory')" required />
+                            @if ($contextInventory)
+                                <input type="hidden" name="inventory_id" value="{{ $contextInventory->id }}">
+                                <div class="rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-950"><p class="text-xs text-slate-500">{{ __('Inventory') }}</p><p class="mt-2 font-semibold"><x-ui.icon name="buildings" class="me-2 text-accent" />{{ $contextInventory->name }}</p></div>
+                            @else
+                                <x-ui.select name="inventory_id" :label="$kind === 'transfer' ? __('Source inventory') : __('Inventory')" :options="$inventories->pluck('name', 'id')" :value="$inventories->firstWhere('default_slot', 1)?->id" :placeholder="__('Select an inventory')" required />
+                            @endif
                             @if ($kind === 'transfer')<x-ui.select name="destination_id" :label="__('Destination inventory')" :options="$inventories->pluck('name', 'id')" :placeholder="__('Select an inventory')" required />@endif
                             <x-ui.input name="quantity" :label="__('Entered quantity')" inputmode="decimal" required />
                             <x-ui.select name="unit_id" :label="__('Unit')" :options="$units->mapWithKeys(fn ($unit) => [$unit->id => $unit->name.' ('.$unit->code.')'])" :placeholder="__('Select a unit')" required />
@@ -39,7 +44,7 @@
                         <x-ui.textarea name="reason" :label="__('Reason / reference')" maxlength="500" required />
                         @error('request_key')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
                         <div class="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-                            <x-ui.button :href="route('tenant.stock.index')" variant="secondary">{{ __('Cancel') }}</x-ui.button>
+                            <x-ui.button :href="$contextInventory ? route('tenant.inventories.show', ['inventory' => $contextInventory->id, 'tab' => 'movements']) : route('tenant.inventories.index')" variant="secondary">{{ __('Cancel') }}</x-ui.button>
                             <x-ui.button type="submit" icon="check-lg">{{ __('Post movement') }}</x-ui.button>
                         </div>
                     </form>

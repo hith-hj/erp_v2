@@ -61,6 +61,29 @@ return [
         'label' => 'Operations',
         'items' => [
             [
+                'label' => 'Cashiers',
+                'url' => route('tenant.cashiers.index'),
+                'icon' => 'bi-safe',
+                'route' => 'tenant.cashiers.index',
+                'routes' => ['tenant.cashiers.*', 'tenant.cash-postings.*'],
+            ],
+            [
+                'label' => 'Inventories',
+                'url' => route('tenant.inventories.index'),
+                'icon' => 'bi-buildings',
+                'route' => 'tenant.inventories.index',
+                'routes' => ['tenant.inventories.*', 'tenant.stock.*'],
+            ],
+            [
+                'label' => 'Materials',
+                'url' => route('tenant.materials.index'),
+                'icon' => 'bi-box-seam',
+                // Landing route — the screen this link opens. Its `can:materials.view`
+                // is what shows or hides the entry, so no ability is written here.
+                'route' => 'tenant.materials.index',
+                'routes' => ['tenant.materials.*', 'tenant.accounts.*'],
+            ],
+                        [
                 'label' => 'Cards',
                 'icon' => 'bi-collection',
                 'items' => array_map(fn (App\Enums\ReferenceResource $resource): array => [
@@ -70,29 +93,6 @@ return [
                     'route' => 'tenant.'.$resource->value.'.index',
                     'routes' => ['tenant.'.$resource->value.'.*'],
                 ], App\Enums\ReferenceResource::cases()),
-            ],
-            [
-                'label' => 'Inventories',
-                'url' => route('tenant.inventories.index'),
-                'icon' => 'bi-buildings',
-                'route' => 'tenant.inventories.index',
-                'routes' => ['tenant.inventories.*'],
-            ],
-            [
-                'label' => 'Stock movements',
-                'url' => route('tenant.stock.index'),
-                'icon' => 'bi-arrow-left-right',
-                'route' => 'tenant.stock.index',
-                'routes' => ['tenant.stock.*'],
-            ],
-            [
-                'label' => 'Materials',
-                'url' => route('tenant.materials.index'),
-                'icon' => 'bi-box-seam',
-                // Landing route — the screen this link opens. Its `can:materials.view`
-                // is what shows or hides the entry, so no ability is written here.
-                'route' => 'tenant.materials.index',
-                'routes' => ['tenant.materials.*'],
             ],
         ],
     ],

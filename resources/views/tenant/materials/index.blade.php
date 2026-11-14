@@ -17,7 +17,8 @@
 @endsection
 
 @section('content')
-    <div class="space-y-3">
+    <div class="space-y-5">
+        <x-ui.resource-header :title="__('Materials')" :description="__('Your material catalogue, quantity units and production classifications.')" icon="boxes" :eyebrow="__('Operations')"><x-ui.badge tone="neutral">{{ number_format($materials->total()) }} {{ __('Materials') }}</x-ui.badge></x-ui.resource-header>
         <x-ui.table.toolbar />
         <x-ui.table>
             <x-slot:head>
@@ -34,8 +35,8 @@
 
             @forelse ($materials as $material)
                 <x-ui.table.row>
-                    <x-ui.table.cell class="font-medium">{{ $material->name }}</x-ui.table.cell>
-                    <x-ui.table.cell muted>{{ $material->description }}</x-ui.table.cell>
+                    <x-ui.table.cell><a href="{{ route('tenant.materials.show', $material->id) }}" class="inline-flex items-center gap-3 font-semibold hover:text-accent"><span class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-accent"><x-ui.icon name="box-seam" /></span>{{ $material->name }}</a></x-ui.table.cell>
+                    <x-ui.table.cell muted><span class="block max-w-xs truncate">{{ $material->description ?: '—' }}</span></x-ui.table.cell>
                     <x-ui.table.cell>{{ $material->type === 'manufactured' ? __('Manufactured material') : __('Base material') }}</x-ui.table.cell>
                     <x-ui.table.cell>{{ $material->defaultUnitMapping?->defaultUnit?->code ?? __('Not configured') }}</x-ui.table.cell>
                     <x-ui.table.cell><x-ui.badge :tone="$material->is_active ? 'success' : 'neutral'">{{ $material->is_active ? __('Active') : __('Inactive') }}</x-ui.badge></x-ui.table.cell>

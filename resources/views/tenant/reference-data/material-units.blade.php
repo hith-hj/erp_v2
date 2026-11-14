@@ -33,7 +33,7 @@
                         </div>
                     @endfor
                     <div class="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-                        <x-ui.button :href="route('tenant.units.index')" variant="secondary">{{ __('Back') }}</x-ui.button>
+                        <x-ui.button :href="route('tenant.materials.show', $material->id)" variant="secondary">{{ __('Back') }}</x-ui.button>
                         <x-ui.button type="submit" icon="check-lg">{{ __('Save conversions') }}</x-ui.button>
                     </div>
                 @endif

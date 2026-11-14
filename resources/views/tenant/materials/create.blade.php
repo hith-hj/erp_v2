@@ -11,6 +11,7 @@
 @endsection
 
 @section('content')
+    <div class="mx-auto mb-6 max-w-3xl"><x-ui.resource-header :title="__('New material')" :description="__('Add the material details, then configure how quantities are measured.')" icon="box-seam" :eyebrow="__('Materials')" /></div>
     <div class="mx-auto max-w-3xl">@include('tenant.materials.parent-search')</div>
     <x-ui.card class="mx-auto max-w-3xl" :title="__('Material details')" :subtitle="__('Create the material, then configure its default unit and conversion factors before receiving stock.')">
         <form method="POST" action="{{ route('tenant.materials.store') }}" class="space-y-4">

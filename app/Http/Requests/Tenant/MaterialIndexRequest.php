@@ -12,7 +12,7 @@ final class MaterialIndexRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return Gate::forUser($this->user('tenant'))->allows('materials.view');
+        return Gate::forUser($this->user('tenant'))->allows('materials.browse');
     }
 
     public function rules(): array

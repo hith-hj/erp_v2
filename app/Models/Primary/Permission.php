@@ -14,6 +14,23 @@ final class Permission extends Model
 
     /** @var list<string> Permissions supported by tenant operations. */
     public const NAMES = [
+        'accounts.*',
+        'accounts.view',
+        'accounts.create',
+        'accounts.update',
+        'accounts.delete',
+        'cashiers.*',
+        'cashiers.view',
+        'cashiers.create',
+        'cashiers.update',
+        'cashiers.delete',
+        'cashiers.set-default',
+        'cash-postings.*',
+        'cash-postings.view',
+        'cash-postings.deposit',
+        'cash-postings.withdrawal',
+        'cash-postings.transfer',
+        'cash-postings.reverse',
         'inventories.*',
         'inventories.view',
         'inventories.create',

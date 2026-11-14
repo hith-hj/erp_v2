@@ -14,14 +14,14 @@ final class MaterialService
 {
     public function index(User $actor, array $filters = []): array
     {
-        app(OperationalAccess::class)->authorize($actor, 'materials.view');
+        app(OperationalAccess::class)->authorize($actor, \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('materials.view') ? 'materials.view' : 'accounts.view');
 
         return ['materials' => app(MaterialReader::class)->paginate($filters), 'operationalDatabase' => operationalDatabase()];
     }
 
     public function form(User $actor, ?string $id = null, array $filters = []): array
     {
-        app(OperationalAccess::class)->authorize($actor, $id === null ? 'materials.create' : 'materials.view');
+        app(OperationalAccess::class)->authorize($actor, $id === null ? 'materials.create' : (\Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('materials.view') ? 'materials.view' : 'accounts.view'));
 
         $material = $id === null ? null : app(MaterialReader::class)->findOrFail($id);
         $parents = $id === null || \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('materials.update')
@@ -36,6 +36,9 @@ final class MaterialService
         return [
             'material' => $material,
             'parents' => $parents,
+            'costAccounts' => $id !== null && \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('accounts.view')
+                ? app(\App\Services\Finance\FinanceService::class)->materialAccounts($actor, $id)
+                : null,
             'operationalDatabase' => operationalDatabase(),
         ];
     }

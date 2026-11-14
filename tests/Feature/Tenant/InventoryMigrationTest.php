@@ -51,7 +51,7 @@ beforeEach(function () {
 
 it('renders inventory stock and movement entry screens with configured units', function () {
     foreach (['/inventories', '/inventories/create', '/inventories/'.$this->source->id,
-        '/inventories/'.$this->source->id.'/edit', '/stock', '/stock/create?material_id='.$this->material->id] as $path) {
+        '/inventories/'.$this->source->id.'/edit', '/stock/create?material_id='.$this->material->id] as $path) {
         $this->get($this->base.$path)->assertOk();
     }
     $this->get($this->base.'/stock/create?material_id='.$this->material->id)->assertSee('Box')->assertSee('Piece');
@@ -67,7 +67,7 @@ it('normalizes stock exactly and makes identical retries idempotent', function (
     expect($movement->entered_quantity)->toBe('0.1')->and($movement->conversion_rate)->toBe('12.12500000')
         ->and($movement->default_unit_id)->toBe($this->piece->id)->and($movement->quantity)->toBe('1.2125');
     $this->post($this->base.'/stock', array_replace($payload, ['quantity' => '2']))->assertSessionHasErrors('request_key');
-    $this->get($this->base.'/stock')->assertOk()->assertSee('1.2125');
+    $this->get($this->base.'/inventories/'.$this->source->id.'?tab=movements')->assertOk()->assertSee('1.2125');
 });
 
 it('transfers and reverses stock atomically without changing the original movement', function () {
@@ -118,7 +118,7 @@ it('requires the specific movement permission on HTTP and direct action calls', 
     ($this->openStockContext)();
     expect(fn () => app(PostStockMovement::class)->handle($this->user, ($this->movement)(['kind' => 'transfer', 'destination_id' => $this->destination->id])))
         ->toThrow(Illuminate\Auth\Access\AuthorizationException::class);
-    $this->get($this->base.'/stock')->assertOk()->assertSee('Receive stock')->assertDontSee('Withdraw stock')->assertDontSee('Reverse movement');
+    $this->get($this->base.'/inventories/'.$this->source->id.'?tab=movements')->assertOk()->assertSee('Receive stock')->assertDontSee('Withdraw stock')->assertDontSee('Reverse movement');
 });
 
 it('rejects unconfigured units suspended catalogues and foreign inventory identifiers', function () {
@@ -230,4 +230,20 @@ it('prevents archival or material type changes from erasing stock history', func
     $this->put($this->base.'/materials/'.$this->material->id, ['name' => 'Steel', 'type' => 'manufactured', 'version' => $this->material->version])->assertSessionHasErrors('type');
     ($this->openStockContext)();
     expect(StockMovement::count())->toBe(2)->and(StockBalance::sole()->quantity)->toBe('0');
+});
+
+it('scopes inventory history to the opened location including incoming transfers', function () {
+    app(PostStockMovement::class)->handle($this->user, ($this->movement)(['quantity' => '2', 'reason' => 'Source receipt only']));
+    app(PostStockMovement::class)->handle($this->user, ($this->movement)(['kind' => 'transfer', 'quantity' => '1', 'destination_id' => $this->destination->id, 'reason' => 'Incoming warehouse transfer']));
+    $this->get($this->base.'/inventories/'.$this->destination->id.'?tab=movements&inventory_id='.$this->source->id)
+        ->assertOk()->assertSee('Incoming warehouse transfer')->assertDontSee('Source receipt only');
+    $this->get($this->base.'/stock')->assertRedirect($this->base.'/inventories');
+});
+
+it('lets stock readers open inventory history without granting balance access', function () {
+    $this->user->roles()->detach();
+    $this->user->permissions()->attach(Permission::where('name', 'stock.view')->sole());
+    $this->get($this->base.'/inventories')->assertOk()->assertSee('Main warehouse');
+    $this->get($this->base.'/inventories/'.$this->source->id)->assertOk()->assertDontSee('Stock balances');
+    $this->get($this->base.'/inventories/'.$this->source->id.'?tab=balances')->assertForbidden();
 });

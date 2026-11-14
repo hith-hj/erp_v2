@@ -67,11 +67,11 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                 Route::get('/materials/{material}/units', [App\Http\Controllers\Tenant\MaterialUnitController::class, 'show'])
                     ->name('materials.units')->can('units.view')->can('materials.view');
                 Route::controller(App\Http\Controllers\Tenant\InventoryController::class)->name('inventories.')->group(function (): void {
-                    Route::get('/inventories', 'index')->name('index')->can('inventories.view');
+                    Route::get('/inventories', 'index')->name('index')->can('inventories.browse');
                     Route::get('/inventories/create', 'create')->name('create')->can('inventories.create');
                     Route::post('/inventories', 'store')->name('store')->can('inventories.create');
                     Route::get('/inventories/{inventory}/edit', 'edit')->name('edit')->can('inventories.update');
-                    Route::get('/inventories/{inventory}', 'show')->name('show')->can('inventories.view');
+                    Route::get('/inventories/{inventory}', 'show')->name('show')->can('inventories.browse');
                     Route::put('/inventories/{inventory}', 'update')->name('update')->can('inventories.update');
                     Route::patch('/inventories/{inventory}/set-default', 'change')->defaults('inventoryOperation', 'set-default')->name('set-default')->can('inventories.set-default');
                     Route::delete('/inventories/{inventory}', 'change')->defaults('inventoryOperation', 'delete')->name('destroy')->can('inventories.delete');
@@ -111,6 +111,29 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                             ->name($resource->value.'.'.$method)->can($resource->value.'.'.$ability);
                     }
                 }
+                foreach (['accounts', 'cashiers'] as $resource) {
+                    foreach ([
+                        ['get', '', 'index', 'index', 'view'],
+                        ['get', '/create', 'form', 'create', 'create'],
+                        ['post', '', 'save', 'store', 'create'],
+                        ['get', '/{record}/edit', 'form', 'edit', 'update'],
+                        ['put', '/{record}', 'save', 'update', 'update'],
+                        ['delete', '/{record}', 'change', 'destroy', 'delete'],
+                    ] as [$verb, $path, $method, $name, $ability]) {
+                        Route::{$verb}('/'.$resource.$path, [App\Http\Controllers\Tenant\FinanceController::class, $method])
+                            ->defaults('financeResource', $resource)->defaults('financeAbility', $resource === 'cashiers' && $ability === 'view' ? 'browse' : $ability)
+                            ->name($resource.'.'.$name)->can($resource.'.'.($resource === 'cashiers' && $ability === 'view' ? 'browse' : $ability));
+                    }
+                }
+                Route::get('/cashiers/{record}', [App\Http\Controllers\Tenant\FinanceController::class, 'show'])
+                    ->defaults('financeResource', 'cashiers')->defaults('financeAbility', 'browse')->name('cashiers.show')->can('cashiers.browse');
+                Route::patch('/cashiers/{record}/set-default', [App\Http\Controllers\Tenant\FinanceController::class, 'change'])
+                    ->defaults('financeResource', 'cashiers')->defaults('financeAbility', 'set-default')
+                    ->name('cashiers.set-default')->can('cashiers.set-default');
+                Route::get('/cash-postings', [App\Http\Controllers\Tenant\CashPostingController::class, 'index'])->name('cash-postings.index')->can('cash-postings.view');
+                Route::get('/cash-postings/create', [App\Http\Controllers\Tenant\CashPostingController::class, 'create'])->name('cash-postings.create')->can('cash-postings.view');
+                Route::post('/cash-postings', [App\Http\Controllers\Tenant\CashPostingController::class, 'store'])->name('cash-postings.store')->can('cash-postings.view');
+                Route::post('/cash-postings/{posting}/reverse', [App\Http\Controllers\Tenant\CashPostingController::class, 'store'])->name('cash-postings.reverse')->can('cash-postings.reverse');
                 foreach (['change-rate', 'set-default'] as $operation) {
                     Route::patch('/currencies/{record}/'.$operation, [App\Http\Controllers\Tenant\ReferenceDataController::class, 'currency'])
                         ->defaults('currencyOperation', $operation)
@@ -180,13 +203,13 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                 ->controller(MaterialController::class)
                 ->name('materials.')
                 ->group(function (): void {
-                    Route::get('/materials', 'index')->name('index')->can('materials.view');
+                    Route::get('/materials', 'index')->name('index')->can('materials.browse');
                     Route::get('/materials/create', 'create')->name('create')->can('materials.create');
                     // Declared *after* `/materials/create` on purpose: a literal
                     // segment placed after a parameter of the same name is
                     // never reached, because the parameter matches first and
                     // "create" would be looked up as a material id.
-                    Route::get('/materials/{material}', 'show')->name('show')->can('materials.view');
+                    Route::get('/materials/{material}', 'show')->name('show')->can('materials.browse');
                     Route::post('/materials', 'store')->name('store')->can('materials.create');
                     Route::put('/materials/{material}', 'update')->name('update')->can('materials.update');
                     Route::delete('/materials/{material}', 'destroy')->name('destroy')->can('materials.delete');
