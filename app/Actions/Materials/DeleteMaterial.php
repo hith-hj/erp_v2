@@ -5,27 +5,27 @@ declare(strict_types=1);
 namespace App\Actions\Materials;
 
 use App\Models\Operational\Material;
-use App\Services\Database\OperationalDatabaseGuard;
+use App\Models\Operational\StockBalance;
+use App\Models\Operational\StockMovement;
+use App\Models\Primary\User;
+use App\Services\Tenancy\OperationalAccess;
+use Illuminate\Validation\ValidationException;
 
-/**
- * Delete an operational material.
- *
- * Operational rows soft-delete (`OperationalModel`), so an entry is reversed
- * rather than destroyed and the audit trail keeps describing it.
- */
 final class DeleteMaterial
 {
-    public function __construct(private OperationalDatabaseGuard $databases) {}
-
-    public function handle(string $material): void
+    public function handle(User $actor, string $id, int $version): void
     {
-        $this->databases->require();
-
-        Material::transactional(fn () => $this->findOrFail($material)->delete());
-    }
-
-    private function findOrFail(string $id): Material
-    {
-        return Material::query()->whereKey($id)->firstOrFail();
+        app(OperationalAccess::class)->authorize($actor, 'materials.delete');
+        Material::transactional(function () use ($id, $version): void {
+            Material::withTrashed()->orderBy('id')->lockForUpdate()->first();
+            $record = Material::query()->lockForUpdate()->findOrFail($id);
+            if (Material::withTrashed()->where('parent_id', $id)->exists()
+                || StockMovement::query()->where('material_id', $id)->exists()
+                || StockBalance::withTrashed()->where('material_id', $id)->where('quantity', '!=', '0')->exists()) {
+                throw ValidationException::withMessages(['record' => __('Materials with child records or stock history cannot be archived.')]);
+            }
+            $record->saveWithVersion($version);
+            $record->delete();
+        });
     }
 }

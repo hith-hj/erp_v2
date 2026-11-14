@@ -13,6 +13,7 @@ use App\Models\Operational\Currency;
 use App\Models\Operational\OperationalModel;
 use App\Models\Operational\PartnerType;
 use App\Models\Primary\User;
+use App\Services\Tenancy\OperationalAccess;
 use App\Support\TableQuery;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ final class ReferenceDataService
 {
     public function paginate(User $actor, ReferenceResource $resource, array $filters): LengthAwarePaginator
     {
-        app(ReferenceDataAccess::class)->authorize($actor, $resource->value.'.view');
+        app(OperationalAccess::class)->authorize($actor, $resource->value.'.view');
         $query = ($resource->model())::query();
         if ($resource === ReferenceResource::UNITS && \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('materials.view')) {
             $query->withCount('materialUnits')->with(['materialUnits' => fn ($query) => $query->with(['material', 'defaultUnit'])->orderBy('material_id')->limit(5)]);
@@ -42,7 +43,7 @@ final class ReferenceDataService
 
     public function find(User $actor, ReferenceResource $resource, string $id, string $operation = 'view'): OperationalModel
     {
-        app(ReferenceDataAccess::class)->authorize($actor, $resource->value.'.'.$operation);
+        app(OperationalAccess::class)->authorize($actor, $resource->value.'.'.$operation);
         $record = ($resource->model())::query()->findOrFail($id);
 
         return $resource === ReferenceResource::PARTNERS ? $record->load(['types', 'details']) : $record;
@@ -50,7 +51,7 @@ final class ReferenceDataService
 
     public function formData(User $actor, ReferenceResource $resource, string $operation): array
     {
-        app(ReferenceDataAccess::class)->authorize($actor, $resource->value.'.'.$operation);
+        app(OperationalAccess::class)->authorize($actor, $resource->value.'.'.$operation);
 
         return ['types' => $resource === ReferenceResource::PARTNERS ? PartnerType::query()->orderBy('name')->get() : collect()];
     }
@@ -72,7 +73,7 @@ final class ReferenceDataService
 
     public function currencies(User $actor): Collection
     {
-        app(ReferenceDataAccess::class)->authorize($actor, 'currencies.view');
+        app(OperationalAccess::class)->authorize($actor, 'currencies.view');
 
         return Currency::query()->orderBy('name')->get();
     }
@@ -89,8 +90,8 @@ final class ReferenceDataService
 
     public function materialUnits(User $actor, string $id): array
     {
-        app(ReferenceDataAccess::class)->authorize($actor, 'units.view');
-        app(ReferenceDataAccess::class)->authorize($actor, 'materials.view');
+        app(OperationalAccess::class)->authorize($actor, 'units.view');
+        app(OperationalAccess::class)->authorize($actor, 'materials.view');
 
         return [
             'material' => \App\Models\Operational\Material::query()->findOrFail($id),
@@ -106,8 +107,8 @@ final class ReferenceDataService
 
     public function normalizeQuantity(User $actor, string $materialId, string $unitId, string $quantity): string
     {
-        app(ReferenceDataAccess::class)->authorize($actor, 'units.view');
-        app(ReferenceDataAccess::class)->authorize($actor, 'materials.view');
+        app(OperationalAccess::class)->authorize($actor, 'units.view');
+        app(OperationalAccess::class)->authorize($actor, 'materials.view');
         \Illuminate\Support\Facades\Validator::make(['quantity' => $quantity], ['quantity' => ['required', 'regex:/^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,8})?$/']])->validate();
         \App\Models\Operational\Material::query()->findOrFail($materialId);
         $mapping = \App\Models\Operational\MaterialUnit::query()->where('material_id', $materialId)->where('unit_id', $unitId)->firstOrFail();

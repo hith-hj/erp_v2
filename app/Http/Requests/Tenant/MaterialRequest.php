@@ -13,7 +13,7 @@ abstract class MaterialRequest extends FormRequest
 {
     final public function authorize(): bool
     {
-        return true;
+        return \Illuminate\Support\Facades\Gate::forUser($this->user('tenant'))->allows('materials.'.($this->isMethod('POST') ? 'create' : 'update'));
     }
 
     /**
@@ -21,10 +21,7 @@ abstract class MaterialRequest extends FormRequest
      */
     final public function rules(): array
     {
-        return [
-            'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:2000'],
-        ];
+        return \App\Services\Materials\MaterialRules::record(! $this->isMethod('POST'));
     }
 
     /**
@@ -32,9 +29,6 @@ abstract class MaterialRequest extends FormRequest
      */
     final public function materialAttributes(): array
     {
-        return [
-            'name' => (string) $this->input('name'),
-            'description' => $this->input('description'),
-        ];
+        return $this->validated();
     }
 }

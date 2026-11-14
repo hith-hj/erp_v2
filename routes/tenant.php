@@ -66,6 +66,25 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
             ])->group(function (): void {
                 Route::get('/materials/{material}/units', [App\Http\Controllers\Tenant\MaterialUnitController::class, 'show'])
                     ->name('materials.units')->can('units.view')->can('materials.view');
+                Route::controller(App\Http\Controllers\Tenant\InventoryController::class)->name('inventories.')->group(function (): void {
+                    Route::get('/inventories', 'index')->name('index')->can('inventories.view');
+                    Route::get('/inventories/create', 'create')->name('create')->can('inventories.create');
+                    Route::post('/inventories', 'store')->name('store')->can('inventories.create');
+                    Route::get('/inventories/{inventory}/edit', 'edit')->name('edit')->can('inventories.update');
+                    Route::get('/inventories/{inventory}', 'show')->name('show')->can('inventories.view');
+                    Route::put('/inventories/{inventory}', 'update')->name('update')->can('inventories.update');
+                    Route::patch('/inventories/{inventory}/set-default', 'change')->defaults('inventoryOperation', 'set-default')->name('set-default')->can('inventories.set-default');
+                    Route::delete('/inventories/{inventory}', 'change')->defaults('inventoryOperation', 'delete')->name('destroy')->can('inventories.delete');
+                    Route::post('/inventories/{inventory}/materials', 'assign')->defaults('inventoryOperation', 'assign')->name('assign')->can('inventories.assign');
+                    Route::delete('/inventories/{inventory}/materials/{material}', 'assign')->defaults('inventoryOperation', 'assign')->name('unassign')->can('inventories.assign');
+                });
+                Route::controller(App\Http\Controllers\Tenant\StockController::class)->name('stock.')->group(function (): void {
+                    Route::get('/stock', 'index')->name('index')->can('stock.view');
+                    Route::get('/stock/create', 'create')->name('create')->can('stock.view');
+                    // The Form Request and shared action authorize the selected operation.
+                    Route::post('/stock', 'store')->name('store')->can('stock.view');
+                    Route::post('/stock/{movement}/reverse', 'reverse')->name('reverse')->can('stock.reverse');
+                });
                 Route::post('/materials/{material}/units', [App\Http\Controllers\Tenant\MaterialUnitController::class, 'store'])
                     ->name('materials.units.store')->can('units.update')->can('materials.update');
                 foreach (App\Enums\ReferenceResource::cases() as $resource) {

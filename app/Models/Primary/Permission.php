@@ -14,6 +14,19 @@ final class Permission extends Model
 
     /** @var list<string> Permissions supported by tenant operations. */
     public const NAMES = [
+        'inventories.*',
+        'inventories.view',
+        'inventories.create',
+        'inventories.update',
+        'inventories.delete',
+        'inventories.set-default',
+        'inventories.assign',
+        'stock.*',
+        'stock.view',
+        'stock.receipt',
+        'stock.withdrawal',
+        'stock.transfer',
+        'stock.reverse',
         'currencies.*',
         'currencies.view',
         'currencies.create',

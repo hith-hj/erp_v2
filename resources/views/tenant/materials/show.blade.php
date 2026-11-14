@@ -23,18 +23,29 @@
         $canDelete = tenant_can('materials.delete');
     @endphp
 
-    <div class="max-w-lg space-y-4">
+    <div class="mx-auto max-w-3xl space-y-5">
+        <x-ui.card :title="__('Material details')">
+            <dl class="grid gap-4 text-sm sm:grid-cols-2">
+                <div><dt class="text-xs text-slate-500">{{ __('Material type') }}</dt><dd class="mt-1 font-semibold">{{ $material->type === 'manufactured' ? __('Manufactured material') : __('Base material') }}</dd></div>
+                <div><dt class="text-xs text-slate-500">{{ __('Status') }}</dt><dd class="mt-1"><x-ui.badge :tone="$material->is_active ? 'success' : 'neutral'">{{ $material->is_active ? __('Active') : __('Inactive') }}</x-ui.badge></dd></div>
+                <div><dt class="text-xs text-slate-500">{{ __('Parent material') }}</dt><dd class="mt-1 font-semibold">{{ $material->parent?->name ?? '—' }}</dd></div>
+                <div><dt class="text-xs text-slate-500">{{ __('Default unit') }}</dt><dd class="mt-1 font-semibold">{{ $material->defaultUnitMapping?->defaultUnit?->name ?? __('Not configured') }}</dd></div>
+            </dl>
+        </x-ui.card>
         @if ($canUpdate)
+            @include('tenant.materials.parent-search')
             <x-ui.card :title="__('Edit material')" subtitle="Changes land in {{ $operationalDatabase?->name ?? 'the selected database' }}.">
                 <form method="POST" action="{{ route('tenant.materials.update', $material) }}" class="space-y-4">
                     @csrf
                     @method('PUT')
+                    <input type="hidden" name="version" value="{{ $material->version }}">
 
                     <x-ui.input name="name" :label="__('Name')" icon="box-seam"
                                 :value="old('name', $material->name)" required />
 
                     <x-ui.textarea name="description" :label="__('Description')"
                                    :value="old('description', $material->description)" rows="4" />
+                    @include('tenant.materials.metadata-fields')
 
                     <div class="flex gap-2 pt-2">
                         <x-ui.button type="submit" icon="check-lg">{{ __('Save') }}</x-ui.button>
@@ -66,6 +77,7 @@
         @if ($canDelete)
             <form method="POST" action="{{ route('tenant.materials.destroy', $material) }}"
                   data-confirm="{{ __('Delete material :name?', ['name' => $material->name]) }}">
+                <input type="hidden" name="version" value="{{ $material->version }}">
                 @csrf
                 @method('DELETE')
 

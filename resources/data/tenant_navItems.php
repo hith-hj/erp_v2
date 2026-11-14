@@ -72,6 +72,20 @@ return [
                 ], App\Enums\ReferenceResource::cases()),
             ],
             [
+                'label' => 'Inventories',
+                'url' => route('tenant.inventories.index'),
+                'icon' => 'bi-buildings',
+                'route' => 'tenant.inventories.index',
+                'routes' => ['tenant.inventories.*'],
+            ],
+            [
+                'label' => 'Stock movements',
+                'url' => route('tenant.stock.index'),
+                'icon' => 'bi-arrow-left-right',
+                'route' => 'tenant.stock.index',
+                'routes' => ['tenant.stock.*'],
+            ],
+            [
                 'label' => 'Materials',
                 'url' => route('tenant.materials.index'),
                 'icon' => 'bi-box-seam',

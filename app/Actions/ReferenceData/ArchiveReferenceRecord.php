@@ -8,14 +8,14 @@ use App\Enums\ReferenceResource;
 use App\Models\Operational\Currency;
 use App\Models\Operational\PartnerType;
 use App\Models\Primary\User;
-use App\Services\ReferenceData\ReferenceDataAccess;
+use App\Services\Tenancy\OperationalAccess;
 use Illuminate\Validation\ValidationException;
 
 final class ArchiveReferenceRecord
 {
     public function handle(User $actor, ReferenceResource $resource, string $id, int $version): void
     {
-        app(ReferenceDataAccess::class)->authorize($actor, $resource->value.'.delete');
+        app(OperationalAccess::class)->authorize($actor, $resource->value.'.delete');
         $class = $resource->model();
         $class::transactional(function () use ($class, $id, $version): void {
             $record = $class::query()->lockForUpdate()->findOrFail($id);

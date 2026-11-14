@@ -217,6 +217,7 @@ it('shows, updates and deletes a material', function () {
         ->withSession($this->session)
         ->put('http://acme.localhost/materials/'.$material->id, [
             'name' => 'Steel Plate XL',
+            'version' => $material->version,
             'description' => '10 mm',
         ])->assertRedirect('http://acme.localhost/materials/'.$material->id);
 
@@ -224,7 +225,7 @@ it('shows, updates and deletes a material', function () {
 
     $this->actingAs($this->user, 'tenant')
         ->withSession($this->session)
-        ->delete('http://acme.localhost/materials/'.$material->id)
+        ->delete('http://acme.localhost/materials/'.$material->id, ['version' => $material->fresh()->version])
         ->assertRedirect('http://acme.localhost/materials');
 
     expect(Material::query()->count())->toBe(0);
@@ -344,7 +345,7 @@ it('lets an update-only user edit but not create or delete', function () {
 
     $this->actingAs($editor, 'tenant')
         ->withSession($this->session)
-        ->put('http://acme.localhost/materials/'.$material->id, ['name' => 'Steel Plate XL'])
+        ->put('http://acme.localhost/materials/'.$material->id, ['name' => 'Steel Plate XL', 'version' => $material->version])
         ->assertRedirect('http://acme.localhost/materials/'.$material->id);
 
     // No create, no delete.

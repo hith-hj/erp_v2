@@ -2,9 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Actions\Materials\CreateMaterial;
 use App\Actions\Materials\DeleteMaterial;
-use App\Actions\Materials\UpdateMaterial;
+use App\Actions\Materials\SaveMaterial;
 use App\Exceptions\StaleRecordException;
 use App\Models\Central\Tenant;
 use App\Models\Operational\Material;
@@ -302,19 +301,21 @@ it('needs a transaction for that rollback guarantee to hold', function () {
 });
 
 it('rolls material creation back when auditing fails', function () {
+    $actor = material_contract_actor($this);
     DB::connection('primary')->statement('DROP TABLE activity_log');
 
-    expect(fn () => app(CreateMaterial::class)->handle(['name' => 'Unaudited']))
+    expect(fn () => app(SaveMaterial::class)->handle($actor, ['name' => 'Unaudited']))
         ->toThrow(QueryException::class);
 
     expect(Material::withTrashed()->where('name', 'Unaudited')->exists())->toBeFalse();
 });
 
 it('rolls material updates back when auditing fails', function () {
-    $material = app(CreateMaterial::class)->handle(['name' => 'Original']);
+    $actor = material_contract_actor($this);
+    $material = app(SaveMaterial::class)->handle($actor, ['name' => 'Original']);
     DB::connection('primary')->statement('DROP TABLE activity_log');
 
-    expect(fn () => app(UpdateMaterial::class)->handle($material->id, ['name' => 'Unaudited']))
+    expect(fn () => app(SaveMaterial::class)->handle($actor, ['name' => 'Unaudited', 'version' => $material->version], $material->id))
         ->toThrow(QueryException::class);
 
     expect($material->fresh()->name)->toBe('Original')
@@ -322,10 +323,11 @@ it('rolls material updates back when auditing fails', function () {
 });
 
 it('rolls material deletion back when auditing fails', function () {
-    $material = app(CreateMaterial::class)->handle(['name' => 'Retained']);
+    $actor = material_contract_actor($this);
+    $material = app(SaveMaterial::class)->handle($actor, ['name' => 'Retained']);
     DB::connection('primary')->statement('DROP TABLE activity_log');
 
-    expect(fn () => app(DeleteMaterial::class)->handle($material->id))
+    expect(fn () => app(DeleteMaterial::class)->handle($actor, $material->id, $material->version))
         ->toThrow(QueryException::class);
 
     expect($material->fresh())->not->toBeNull()
@@ -383,3 +385,16 @@ it('continues domain delivery when cache invalidation fails', function () {
     $material = Material::transactional(fn () => Material::create(['name' => 'Cache outage']));
     expect($material->fresh()->name)->toBe('Cache outage')->and($delivered)->toBeTrue();
 });
+
+function material_contract_actor(Tests\TestCase $test): App\Models\Primary\User
+{
+    tenant()->update(['status' => App\Enums\TenantStatus::ACTIVE]);
+    app(App\Services\Plans\SubscriptionManager::class)->assign(tenant(), App\Models\Central\Plan::factory()->create());
+    $test->seed(Database\Seeders\Primary\RbacSeeder::class);
+    $actor = create_tenant_user();
+    $actor->roles()->attach(App\Models\Primary\Role::where('name', 'admin')->sole());
+    grant_operational_database_access($actor, operationalDatabase());
+    $test->actingAs($actor, 'tenant');
+
+    return $actor;
+}

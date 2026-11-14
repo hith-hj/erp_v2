@@ -6,8 +6,8 @@ namespace App\Actions\ReferenceData;
 
 use App\Models\Operational\Currency;
 use App\Models\Primary\User;
-use App\Services\ReferenceData\ReferenceDataAccess;
 use App\Services\ReferenceData\ReferenceDataRules;
+use App\Services\Tenancy\OperationalAccess;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
@@ -15,7 +15,7 @@ final class SetDefaultCurrency
 {
     public function handle(User $actor, string $id, array $input): void
     {
-        app(ReferenceDataAccess::class)->authorize($actor, 'currencies.set-default');
+        app(OperationalAccess::class)->authorize($actor, 'currencies.set-default');
         $data = Validator::make($input, [
             'rates' => ['required', 'array', 'min:1'],
             'rates.*' => ['required', 'array:rate,version'],

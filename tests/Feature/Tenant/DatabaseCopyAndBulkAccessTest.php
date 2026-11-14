@@ -90,7 +90,7 @@ it('copies all supported tables except exclusions without dropping schema or cha
         ->and(DB::connection('operational')->table('materials')->count())->toBe($expected);
     app(TenantConnectionManager::class)->initialize($this->source);
     expect(DB::connection('operational')->table('materials')->count())->toBe(1);
-})->with([[[], 1], [['materials', 'material_units'], 0]]);
+})->with([[[], 1], [['materials', 'material_units', 'stock_balances', 'stock_movements', 'inventories'], 0]]);
 
 it('requires a source for copy modes and a nonempty selection for include mode', function () {
     foreach (['include', 'exclude'] as $mode) {
@@ -104,7 +104,7 @@ it('requires a source for copy modes and a nonempty selection for include mode',
 
 it('copies exact material rows including archived records without seeding sample data', function () {
     $row = ['id' => (string) Str::ulid(), 'name' => 'Archived source', 'description' => 'Exact copy',
-        'created_by_user_id' => $this->admin->id, 'version' => 7,
+        'created_by_user_id' => $this->admin->id, 'version' => 7, 'type' => 'manufactured', 'is_active' => 0, 'parent_id' => null,
         'created_at' => '2025-01-01 12:00:00', 'updated_at' => '2025-02-01 12:00:00', 'deleted_at' => '2025-03-01 12:00:00'];
     DB::connection('operational')->table('materials')->insert($row);
     $this->post('http://copy.localhost/databases', ['driver' => 'sqlite', 'name' => 'Copied',

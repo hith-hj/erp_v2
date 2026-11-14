@@ -26,6 +26,10 @@ return new class extends Migration
             $table->ulid('id')->primary();
             $table->string('name');
             $table->text('description')->nullable();
+            $table->string('type', 20)->default('base')->index();
+            $table->boolean('is_active')->default(true)->index();
+            // Validated logical self-reference; material copies retain the full catalogue.
+            $table->ulid('parent_id')->nullable()->index();
             $table->ulid('created_by_user_id')->nullable();
             $table->timestamps();
 

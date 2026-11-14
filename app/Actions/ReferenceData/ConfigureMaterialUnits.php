@@ -8,8 +8,8 @@ use App\Models\Operational\Material;
 use App\Models\Operational\MaterialUnit;
 use App\Models\Operational\Unit;
 use App\Models\Primary\User;
-use App\Services\ReferenceData\ReferenceDataAccess;
 use App\Services\ReferenceData\ReferenceDataRules;
+use App\Services\Tenancy\OperationalAccess;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
@@ -17,8 +17,8 @@ final class ConfigureMaterialUnits
 {
     public function handle(User $actor, string $materialId, array $input): void
     {
-        app(ReferenceDataAccess::class)->authorize($actor, 'units.update');
-        app(ReferenceDataAccess::class)->authorize($actor, 'materials.update');
+        app(OperationalAccess::class)->authorize($actor, 'units.update');
+        app(OperationalAccess::class)->authorize($actor, 'materials.update');
         $data = Validator::make($input, ReferenceDataRules::materialUnits())->validate();
         Material::transactional(function () use ($materialId, $data): void {
             $material = Material::query()->lockForUpdate()->findOrFail($materialId);

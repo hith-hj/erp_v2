@@ -70,6 +70,9 @@ it('uses portable column types shared by sqlite and mysql', function () {
         'id',
         'name',
         'description',
+        'type',
+        'is_active',
+        'parent_id',
         'created_by_user_id',
         'created_at',
         'updated_at',
@@ -85,6 +88,9 @@ it('uses portable column types shared by sqlite and mysql', function () {
         ->and($columns['name']['type'])->toContain('varchar')
         ->and($columns['description']['type'])->toContain('text')
         ->and($columns['description']['notnull'])->toBe(0)
+        ->and($columns['type']['notnull'])->toBe(1)
+        ->and($columns['is_active']['notnull'])->toBe(1)
+        ->and($columns['parent_id']['notnull'])->toBe(0)
         ->and($columns['created_by_user_id']['notnull'])->toBe(0);
 });
 

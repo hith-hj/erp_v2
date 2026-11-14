@@ -12,8 +12,8 @@ use App\Models\Operational\PartnerDetail;
 use App\Models\Operational\PartnerType;
 use App\Models\Primary\ActivityLog;
 use App\Models\Primary\User;
-use App\Services\ReferenceData\ReferenceDataAccess;
 use App\Services\ReferenceData\ReferenceDataRules;
+use App\Services\Tenancy\OperationalAccess;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
@@ -24,7 +24,7 @@ final class SaveReferenceRecord
 {
     public function handle(User $actor, ReferenceResource $resource, array $input, ?string $id = null): OperationalModel
     {
-        app(ReferenceDataAccess::class)->authorize($actor, $resource->value.'.'.($id === null ? 'create' : 'update'));
+        app(OperationalAccess::class)->authorize($actor, $resource->value.'.'.($id === null ? 'create' : 'update'));
         $data = Validator::make($input, ReferenceDataRules::rules($resource, $id))->validate();
         $class = $resource->model();
 

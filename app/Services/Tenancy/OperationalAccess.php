@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Services\ReferenceData;
+namespace App\Services\Tenancy;
 
 use App\Enums\DatabaseStatus;
 use App\Enums\DatabaseType;
@@ -15,7 +15,7 @@ use App\Services\Database\TenantConnectionFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
-final class ReferenceDataAccess
+final class OperationalAccess
 {
     public function authorize(User $actor, string $ability): void
     {

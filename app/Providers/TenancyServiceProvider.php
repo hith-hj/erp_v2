@@ -189,7 +189,11 @@ final class TenancyServiceProvider extends ServiceProvider
                     && $user->is_active && ! $user->trashed() && $user->hasPermission($ability));
             }
         }
-        foreach (['currencies.change-rate', 'currencies.set-default'] as $ability) {
+        foreach ([
+            'currencies.change-rate', 'currencies.set-default',
+            'inventories.view', 'inventories.create', 'inventories.update', 'inventories.delete', 'inventories.set-default', 'inventories.assign',
+            'stock.view', 'stock.receipt', 'stock.withdrawal', 'stock.transfer', 'stock.reverse',
+        ] as $ability) {
             Gate::define($ability, fn ($user): bool => $user instanceof PrimaryUser
                 && $user->is_active && ! $user->trashed() && $user->hasPermission($ability));
         }

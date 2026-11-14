@@ -24,6 +24,9 @@
                 <tr>
                     <x-ui.table.heading sort="name">{{ __('Name') }}</x-ui.table.heading>
                     <x-ui.table.heading>{{ __('Description') }}</x-ui.table.heading>
+                    <x-ui.table.heading>{{ __('Material type') }}</x-ui.table.heading>
+                    <x-ui.table.heading>{{ __('Default unit') }}</x-ui.table.heading>
+                    <x-ui.table.heading>{{ __('Status') }}</x-ui.table.heading>
                     <x-ui.table.heading sort="created_at">{{ __('Created') }}</x-ui.table.heading>
                     <x-ui.table.heading align="end">{{ __('Actions') }}</x-ui.table.heading>
                 </tr>
@@ -33,6 +36,9 @@
                 <x-ui.table.row>
                     <x-ui.table.cell class="font-medium">{{ $material->name }}</x-ui.table.cell>
                     <x-ui.table.cell muted>{{ $material->description }}</x-ui.table.cell>
+                    <x-ui.table.cell>{{ $material->type === 'manufactured' ? __('Manufactured material') : __('Base material') }}</x-ui.table.cell>
+                    <x-ui.table.cell>{{ $material->defaultUnitMapping?->defaultUnit?->code ?? __('Not configured') }}</x-ui.table.cell>
+                    <x-ui.table.cell><x-ui.badge :tone="$material->is_active ? 'success' : 'neutral'">{{ $material->is_active ? __('Active') : __('Inactive') }}</x-ui.badge></x-ui.table.cell>
                     <x-ui.table.cell muted>{{ $material->created_at?->toDateString() }}</x-ui.table.cell>
                     <x-ui.table.actions>
                         <x-ui.table.action :href="route('tenant.materials.show', $material)" icon="eye">{{ __('View') }}</x-ui.table.action>
@@ -40,7 +46,7 @@
                 </x-ui.table.row>
             @empty
                 <x-ui.table.row>
-                    <x-ui.table.cell colspan="4">
+                    <x-ui.table.cell colspan="7">
                         <x-ui.empty-state
                             icon="box-seam"
                             :title="request()->filled('search') ? __('No results match these filters.') : __('No materials yet.')"

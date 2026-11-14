@@ -26,12 +26,12 @@ final class MaterialReader
 {
     public function __construct(private OperationalDatabaseGuard $databases) {}
 
-    public function paginate(): LengthAwarePaginator
+    public function paginate(array $filters = []): LengthAwarePaginator
     {
         $this->databases->require();
 
-        $query = Material::query();
-        $perPage = \App\Support\TableQuery::apply($query, request(), ['name', 'description'], ['name', 'created_at']);
+        $query = Material::query()->with(['parent', 'defaultUnitMapping.defaultUnit']);
+        $perPage = \App\Support\TableQuery::apply($query, new \Illuminate\Http\Request($filters), ['name', 'description'], ['name', 'created_at']);
 
         return $query->paginate($perPage)->withQueryString();
     }
@@ -40,7 +40,7 @@ final class MaterialReader
     {
         $this->databases->require();
 
-        return Material::query()->whereKey($material)->firstOrFail();
+        return Material::query()->with(['parent', 'defaultUnitMapping.defaultUnit'])->whereKey($material)->firstOrFail();
     }
 
     /**

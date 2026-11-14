@@ -36,6 +36,7 @@ it('gives each database type its own seeders', function () {
         Database\Seeders\Primary\RbacSeeder::class,
         Database\Seeders\Primary\TenantSettingsSeeder::class,
     ])->and($factory->seedersFor(DatabaseType::OPERATIONAL))->toBe([
+        Database\Seeders\Operational\ReferenceDataSeeder::class,
         Database\Seeders\Operational\MaterialSeeder::class,
     ]);
 });

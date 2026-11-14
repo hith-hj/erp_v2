@@ -18,6 +18,24 @@ final class Material extends OperationalModel
     protected $fillable = [
         'name',
         'description',
+        'type',
+        'is_active',
+        'parent_id',
         'created_by_user_id',
     ];
+
+    protected function casts(): array
+    {
+        return ['is_active' => 'boolean'];
+    }
+
+    public function parent(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_id')->withTrashed();
+    }
+
+    public function defaultUnitMapping(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(MaterialUnit::class)->where('default_slot', 1);
+    }
 }

@@ -11,13 +11,15 @@
 @endsection
 
 @section('content')
-    <x-ui.card class="max-w-lg">
+    <div class="mx-auto max-w-3xl">@include('tenant.materials.parent-search')</div>
+    <x-ui.card class="mx-auto max-w-3xl" :title="__('Material details')" :subtitle="__('Create the material, then configure its default unit and conversion factors before receiving stock.')">
         <form method="POST" action="{{ route('tenant.materials.store') }}" class="space-y-4">
             @csrf
 
             <x-ui.input name="name" :label="__('Name')" icon="box-seam" :value="old('name')" required />
 
             <x-ui.textarea name="description" :label="__('Description')" :value="old('description')" rows="4" />
+            @include('tenant.materials.metadata-fields')
 
             <div class="flex gap-2 pt-2">
                 <x-ui.button type="submit" icon="plus-lg">{{ __('Create') }}</x-ui.button>
