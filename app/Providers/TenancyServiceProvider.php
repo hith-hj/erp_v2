@@ -177,7 +177,8 @@ final class TenancyServiceProvider extends ServiceProvider
      *
      * `select-database` is intentionally *not* bypassed for admins: operational
      * database access always requires an explicit `user_database_access`
-     * grant (Spec §16, §27). Database management is restricted to tenant admins.
+     * grant (Spec §16, §27). Database verbs can be delegated individually;
+     * User and role administration is admin-only.
      */
     private function registerAuthorization(): void
     {
@@ -190,29 +191,29 @@ final class TenancyServiceProvider extends ServiceProvider
         );
 
         Gate::define(
-            'manage-databases',
-            fn ($user): bool => Gate::forUser($user)->allows('manage', TenantDatabase::class)
-        );
-
-        Gate::define(
             'manage-users',
             fn ($user): bool => $user instanceof PrimaryUser && $user->is_active && ! $user->trashed() && $user->hasRole('admin')
         );
+
+        foreach (['settings.view', 'settings.update'] as $ability) {
+            Gate::define($ability, fn ($user): bool => $user instanceof PrimaryUser
+                && $user->is_active && ! $user->trashed()
+                && ($user->hasRole('admin') || $user->hasPermission($ability)));
+        }
+
+        foreach (['view' => 'viewAny', 'create' => 'create', 'copy' => 'copy', 'select' => 'selectAny', 'manage-access' => 'manageAccess'] as $verb => $method) {
+            Gate::define('databases.'.$verb, fn ($user): bool => Gate::forUser($user)->allows($method, TenantDatabase::class));
+        }
 
         // Keep route and view ability names stable while policies own decisions.
         foreach (['view' => 'viewAny', 'create' => 'create', 'update' => 'update', 'delete' => 'delete'] as $verb => $method) {
             Gate::define('materials.'.$verb, fn ($user): bool => Gate::forUser($user)->allows($method, Material::class));
         }
 
-        // Legacy permissions must never short-circuit a resource policy.
+        // Database deletion is not a tenant operation.
         Gate::before(function (mixed $user, string $ability): ?bool {
-            if (str_starts_with($ability, 'databases.')) {
-                return $user instanceof PrimaryUser && $user->is_active && ! $user->trashed()
-                    && ($user->hasRole('admin') || $user->hasPermission($ability));
-            }
-
-            if (str_starts_with($ability, 'users.')) {
-                return $user instanceof PrimaryUser && $user->hasPermission($ability);
+            if (in_array($ability, ['databases.delete', 'databases.archive'], true)) {
+                return false;
             }
 
             return null;

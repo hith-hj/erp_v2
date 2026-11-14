@@ -23,6 +23,7 @@ final class OperationalDatabaseCopy
 
     public function validateSource(User $actor, string $id, array $tables): TenantDatabase
     {
+        Gate::forUser($actor)->authorize('databases.copy');
         $source = tenant()->operationalDatabases()->where('status', DatabaseStatus::ACTIVE)->find($id);
         if ($source === null || array_diff($tables, $this->catalog->tables()) !== []) {
             throw ValidationException::withMessages(['copy_source' => __('Select an active source database and supported tables.')]);

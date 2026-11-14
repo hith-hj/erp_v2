@@ -72,7 +72,7 @@ final class DashboardController extends Controller
         UpdateAppearanceRequest $request,
         UpdateAppearanceSetting $update,
     ): RedirectResponse {
-        $update->handle(self::PRIMARY_COLOR, $request->primaryColor());
+        $update->handle($request->user('tenant'), self::PRIMARY_COLOR, $request->primaryColor());
 
         return redirect()
             ->route('tenant.settings')

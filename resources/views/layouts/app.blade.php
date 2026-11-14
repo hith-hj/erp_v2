@@ -72,7 +72,9 @@
     // works standalone with its own defaults.
     $userMenuItems = array_values(array_filter([
         ['label' => __('Profile'), 'icon' => 'bi-person', 'url' => $profileUrl],
-        ['label' => __('Settings'), 'icon' => 'bi-gear', 'url' => $settingsUrl],
+        $context === 'central' || tenant_can('settings.view')
+            ? ['label' => __('Settings'), 'icon' => 'bi-gear', 'url' => $settingsUrl]
+            : null,
         [
             'label' => __('Log out'),
             'icon' => 'bi-box-arrow-right',

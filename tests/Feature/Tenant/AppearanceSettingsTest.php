@@ -2,7 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Actions\Settings\UpdateAppearanceSetting;
+use App\Models\Primary\Permission;
+use App\Models\Primary\Role;
 use App\Models\Primary\TenantSetting;
+use Database\Seeders\Primary\RbacSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 
 /*
 |--------------------------------------------------------------------------|
@@ -14,9 +19,38 @@ use App\Models\Primary\TenantSetting;
 beforeEach(function () {
     $this->acme = create_tenant_with_domain('acme.localhost');
     create_tenant_primary_database($this->acme);
+    $this->seed(RbacSeeder::class);
     $this->user = create_tenant_user();
+    $this->user->roles()->attach(Role::where('name', 'admin')->firstOrFail());
     $this->baseUrl = 'http://acme.localhost';
 });
+
+it('denies employees access to tenant settings and keeps settings out of their navigation', function () {
+    $employee = create_tenant_user('employee@acme.test');
+    $this->actingAs($employee, 'tenant')->get($this->baseUrl.'/settings')->assertForbidden();
+    $this->put($this->baseUrl.'/settings', ['primary_color' => '#123456'])->assertForbidden();
+    $this->get($this->baseUrl.'/dashboard')->assertOk()->assertDontSee('href="'.$this->baseUrl.'/settings"', false);
+    expect(TenantSetting::where('key', 'primary_color')->exists())->toBeFalse();
+    expect(fn () => app(UpdateAppearanceSetting::class)->handle($employee, 'primary_color', '#123456'))
+        ->toThrow(AuthorizationException::class);
+});
+
+it('allows settings management through a role or a direct grant without granting administration', function (bool $direct) {
+    $employee = create_tenant_user('settings@acme.test');
+    $permission = Permission::where('name', 'settings.update')->firstOrFail();
+    if ($direct) {
+        $employee->permissions()->attach($permission);
+    } else {
+        $role = Role::create(['name' => 'settings-manager']);
+        $role->permissions()->attach($permission);
+        $employee->roles()->attach($role);
+    }
+    $this->actingAs($employee, 'tenant')->get($this->baseUrl.'/settings')->assertOk();
+    $this->put($this->baseUrl.'/settings', ['primary_color' => '#123456'])->assertRedirect();
+    $this->get($this->baseUrl.'/users')->assertForbidden();
+    $this->get($this->baseUrl.'/databases/manage')->assertForbidden();
+    expect(TenantSetting::where('key', 'primary_color')->value('value'))->toBe('#123456');
+})->with([true, false]);
 
 it('stores a valid primary colour setting', function () {
     $this->actingAs($this->user, 'tenant')

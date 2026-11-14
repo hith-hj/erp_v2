@@ -4,7 +4,9 @@
 @section('heading', __('Database access control'))
 @section('subtitle', __('Grant or revoke user access to existing operational databases.'))
 @section('actions')
+    @can('databases.create')
     <x-ui.button :href="route('tenant.database-management.create')" icon="plus-lg">{{ __('Provision database') }}</x-ui.button>
+    @endcan
     <x-ui.button :href="route('tenant.operational-databases.index')" variant="secondary">{{ __('Select a database') }}</x-ui.button>
 @endsection
 

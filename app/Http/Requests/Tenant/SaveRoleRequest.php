@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Tenant;
 
+use App\Models\Primary\Permission;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -25,7 +26,7 @@ final class SaveRoleRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:100', 'regex:/^[a-z][a-z0-9_-]*$/', 'not_in:admin', Rule::unique('primary.roles', 'name')->ignore($this->route('role'))],
             'permissions' => ['present', 'array', 'max:200'],
-            'permissions.*' => ['required', 'string', 'distinct', Rule::exists('primary.permissions', 'id')],
+            'permissions.*' => ['required', 'string', 'distinct', Rule::exists('primary.permissions', 'id')->whereIn('name', Permission::NAMES)],
         ];
     }
 }

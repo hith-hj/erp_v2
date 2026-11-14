@@ -11,6 +11,7 @@ use App\Models\Primary\Role;
 use App\Models\Primary\User as PrimaryUser;
 use App\Services\Users\UserLimitGuard;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Create the tenant's initial super-admin in its primary database.
@@ -40,7 +41,10 @@ final class CreateTenantAdmin
 
         return DB::connection('primary')->transaction(function () use ($dto, $tenant): PrimaryUser {
             Role::firstOrCreate(['name' => 'admin']);
-            Role::where('name', 'admin')->lockForUpdate()->firstOrFail();
+            $role = Role::where('name', 'admin')->lockForUpdate()->firstOrFail();
+            if ($role->users()->exists()) {
+                throw ValidationException::withMessages(['user' => __('Only one administrator is allowed per tenant.')]);
+            }
             $this->userLimits->assertCanCreate($tenant);
 
             $admin = PrimaryUser::create([

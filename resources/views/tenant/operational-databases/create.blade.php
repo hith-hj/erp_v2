@@ -3,7 +3,9 @@
 @section('heading', __('Provision operational database'))
 @section('subtitle', __('Create an empty operational database or copy records from an existing one.'))
 @section('actions')
+    @can('databases.manage-access')
     <x-ui.button :href="route('tenant.database-management.index')" variant="secondary">{{ __('Database access control') }}</x-ui.button>
+    @endcan
     <x-ui.button :href="route('tenant.operational-databases.index')" variant="secondary">{{ __('Select a database') }}</x-ui.button>
 @endsection
 @section('content')
@@ -14,7 +16,10 @@
                 <x-ui.input name="name" :label="__('Name')" :value="old('name')" />
                 <x-ui.select name="driver" :label="__('Driver')" :selected="old('driver', 'sqlite')"
                              :options="['sqlite' => __('sqlite'), 'mysql' => __('mysql')]" />
+                @can('databases.select')
                 <x-ui.checkbox name="is_default" value="1" :label="__('Make default')" />
+                @endcan
+                @can('databases.copy')
                 <fieldset class="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700">
                     <legend class="px-2 font-medium">{{ __('Optional data copy') }}</legend>
                     <x-ui.select name="copy_mode" x-model="copyMode" :label="__('Initial database content')"
@@ -42,7 +47,12 @@
                         @error('copy_tables') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
                     </div>
                 </fieldset>
+                @else
+                    <input type="hidden" name="copy_mode" value="empty">
+                @endcan
+                @can('databases.manage-access')
                 <x-ui.database-grants :sources="$sources" :users="$grantUsers" :active-user-count="$activeUserCount" creator />
+                @endcan
                 <x-ui.button type="submit">{{ __('Provision database') }}</x-ui.button>
             </form>
         </x-ui.card>

@@ -579,5 +579,7 @@
     "Other limits inherited": "الحدود الأخرى موروثة",
     "No features declared": "لا توجد ميزات محددة",
     "User limit reached: this subscription allows :limit users, including inactive users and administrators.": "تم بلوغ حد المستخدمين: يسمح هذا الاشتراك بعدد :limit من المستخدمين، بما في ذلك المستخدمون غير النشطين والمسؤولون.",
-    "Features are defined in code. Grant or deny them through plans and tenant subscriptions.": "تُعرّف الميزات في الكود. يمكن منحها أو منعها من خلال الخطط واشتراكات المستأجرين."
+    "Features are defined in code. Grant or deny them through plans and tenant subscriptions.": "تُعرّف الميزات في الكود. يمكن منحها أو منعها من خلال الخطط واشتراكات المستأجرين.",
+    "Only one administrator is allowed per tenant.": "يُسمح بمدير واحد فقط لكل مؤسسة.",
+    "Only the administrator role may have all permissions.": "يمكن لدور المدير فقط امتلاك جميع الصلاحيات."
 }

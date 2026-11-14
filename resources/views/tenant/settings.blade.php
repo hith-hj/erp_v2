@@ -12,6 +12,7 @@
                 tenant's layout.
             </p>
 
+            @can('settings.update')
             <form method="POST" action="{{ route('tenant.settings.update') }}" class="mt-4 flex flex-wrap items-end gap-3">
                 @csrf
                 @method('PUT')
@@ -23,6 +24,7 @@
 
                 <x-ui.button type="submit" icon="check-lg">{{ __('Save appearance') }}</x-ui.button>
             </form>
+            @endcan
 
             <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">{{ __('Theme, direction and side-nav style are saved per device in this browser.') }}</p>
         </x-ui.card>

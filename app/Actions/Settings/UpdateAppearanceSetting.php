@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Actions\Settings;
 
 use App\Models\Primary\TenantSetting;
+use App\Models\Primary\User;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Persist a tenant appearance preference (Step 11.4).
@@ -17,8 +19,10 @@ use App\Models\Primary\TenantSetting;
  */
 final class UpdateAppearanceSetting
 {
-    public function handle(string $key, string $value): TenantSetting
+    public function handle(User $actor, string $key, string $value): TenantSetting
     {
+        Gate::forUser($actor)->authorize('settings.update');
+
         return TenantSetting::query()->updateOrCreate(
             ['key' => $key],
             ['value' => $value],

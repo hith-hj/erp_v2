@@ -12,6 +12,24 @@ final class Permission extends Model
 {
     use HasUlids;
 
+    /** @var list<string> Permissions supported by tenant operations. */
+    public const NAMES = [
+        'databases.*',
+        'databases.view',
+        'databases.create',
+        'databases.copy',
+        'databases.select',
+        'databases.manage-access',
+        'settings.*',
+        'settings.view',
+        'settings.update',
+        'materials.*',
+        'materials.view',
+        'materials.create',
+        'materials.update',
+        'materials.delete',
+    ];
+
     protected $connection = 'primary';
 
     protected $fillable = [

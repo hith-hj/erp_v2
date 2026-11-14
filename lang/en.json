@@ -579,5 +579,7 @@
     "Other limits inherited": "Other limits inherited",
     "No features declared": "No features declared",
     "User limit reached: this subscription allows :limit users, including inactive users and administrators.": "User limit reached: this subscription allows :limit users, including inactive users and administrators.",
-    "Features are defined in code. Grant or deny them through plans and tenant subscriptions.": "Features are defined in code. Grant or deny them through plans and tenant subscriptions."
+    "Features are defined in code. Grant or deny them through plans and tenant subscriptions.": "Features are defined in code. Grant or deny them through plans and tenant subscriptions.",
+    "Only one administrator is allowed per tenant.": "Only one administrator is allowed per tenant.",
+    "Only the administrator role may have all permissions.": "Only the administrator role may have all permissions."
 }

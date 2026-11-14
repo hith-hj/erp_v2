@@ -45,7 +45,7 @@ final class SelectOperationalDatabase
      */
     public function handle(Tenant $tenant, PrimaryUser $user, string $databaseId): TenantDatabase
     {
-        Gate::forUser($user)->authorize('manage-databases');
+        Gate::forUser($user)->authorize('databases.select');
 
         return DB::connection('central')->transaction(function () use ($tenant, $user, $databaseId): TenantDatabase {
             $lockedTenant = Tenant::query()->whereKey($tenant->id)->lockForUpdate()->firstOrFail();

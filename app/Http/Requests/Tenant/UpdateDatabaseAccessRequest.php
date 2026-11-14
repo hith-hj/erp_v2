@@ -19,7 +19,7 @@ final class UpdateDatabaseAccessRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return tenant_can('manage-databases');
+        return tenant_can('databases.manage-access');
     }
 
     public function rules(): array

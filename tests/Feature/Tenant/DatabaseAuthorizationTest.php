@@ -35,7 +35,7 @@ it('allows employees to connect but denies database selection and management', f
     $this->get('http://acme.localhost/dashboard')->assertOk()->assertSee('Current operations')
         ->assertDontSee('Other operations')->assertDontSee('Choose operational database')
         ->assertDontSee('View all databases')->assertSee('Browse and maintain records in your selected database.');
-    expect(Gate::forUser($this->user)->allows('manage-databases'))->toBeFalse();
+    expect(Gate::forUser($this->user)->allows('databases.create'))->toBeFalse();
 });
 
 it('ignores an old personal selection and follows changes to the workspace default', function () {
@@ -53,19 +53,19 @@ it('does not fall back to another grant when the active default is unavailable o
     $this->get($this->probe)->assertStatus(409)->assertSessionMissing(RequireOperationalDatabase::SESSION_KEY);
 });
 
-it('allows a delegated database management role to manage and select only granted active databases', function (string $permission) {
+it('allows a delegated database management role to manage and select only granted active databases', function (array $permissions) {
     $role = Role::firstOrCreate(['name' => 'database-manager']);
-    $role->permissions()->attach(Permission::where('name', $permission)->firstOrFail());
+    $role->permissions()->attach(Permission::whereIn('name', $permissions)->pluck('id'));
     $this->user->roles()->attach($role);
     $this->get('http://acme.localhost/databases/manage')->assertOk();
     $this->post('http://acme.localhost/databases/select', ['database' => $this->other->id])->assertRedirect();
     $this->get($this->probe)->assertOk()->assertJsonPath('resolved_operational_database', $this->other->id);
     $this->user->databases()->where('tenant_database_id', $this->other->id)->delete();
     $this->post('http://acme.localhost/databases/select', ['database' => $this->other->id])->assertForbidden();
-})->with(['databases.manage', 'databases.*']);
+})->with(['wildcard' => [['databases.*']], 'granular' => [['databases.manage-access', 'databases.select']]]);
 
 it('keeps the workspace selection after the selecting manager loses management permission', function () {
-    $permission = Permission::where('name', 'databases.manage')->firstOrFail();
+    $permission = Permission::where('name', 'databases.select')->firstOrFail();
     $this->user->permissions()->attach($permission);
     $this->post('http://acme.localhost/databases/select', ['database' => $this->other->id])->assertRedirect();
     $this->user->permissions()->detach($permission);
@@ -74,7 +74,7 @@ it('keeps the workspace selection after the selecting manager loses management p
 });
 
 it('persists selection across sessions and overrides stale selections for everyone', function () {
-    $this->user->permissions()->attach(Permission::where('name', 'databases.manage')->firstOrFail());
+    $this->user->permissions()->attach(Permission::where('name', 'databases.select')->firstOrFail());
     $this->post('http://acme.localhost/databases/select', ['database' => $this->other->id])->assertRedirect();
     expect($this->other->fresh()->is_default)->toBeTrue()
         ->and($this->default->fresh()->is_default)->toBeFalse()
@@ -96,7 +96,7 @@ it('persists selection across sessions and overrides stale selections for everyo
 });
 
 it('does not change the persisted workspace database when selection fails', function () {
-    $this->user->permissions()->attach(Permission::where('name', 'databases.manage')->firstOrFail());
+    $this->user->permissions()->attach(Permission::where('name', 'databases.select')->firstOrFail());
     $this->user->databases()->where('tenant_database_id', $this->other->id)->delete();
     $this->post('http://acme.localhost/databases/select', ['database' => $this->other->id])->assertForbidden();
     $this->other->update(['status' => DatabaseStatus::SUSPENDED]);

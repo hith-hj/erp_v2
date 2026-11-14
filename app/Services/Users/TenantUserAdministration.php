@@ -35,6 +35,10 @@ final class TenantUserAdministration
             $before = $target->exists ? $this->snapshot($target) : null;
             $roles = $data['roles'] ?? [];
 
+            if (in_array($admin->id, $roles, true) && $admin->users()->when($target->exists, fn ($query) => $query->whereKeyNot($target->id))->exists()) {
+                throw ValidationException::withMessages(['roles' => __('Only one administrator is allowed per tenant.')]);
+            }
+
             if ($target->exists && $target->roles()->whereKey($admin->id)->exists() && ! in_array($admin->id, $roles, true)) {
                 $this->assertCanRemoveAdministrator($actor, $target, $admin);
             }
@@ -142,7 +146,7 @@ final class TenantUserAdministration
 
     private function lockAdministrators(): Role
     {
-        // Every mutation takes this lock, serializing concurrent admin removals.
+        // Serialize administrator assignments and removals for this tenant.
         return Role::query()->where('name', 'admin')->lockForUpdate()->firstOrFail();
     }
 

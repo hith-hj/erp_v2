@@ -213,14 +213,23 @@ it('gates each material route behind its own verb', function () {
     }
 });
 
-it('restricts the operational database selector to database managers', function () {
-    foreach (['tenant.operational-databases.index', 'tenant.operational-databases.select'] as $name) {
+it('guards database and settings routes with their individual capabilities', function () {
+    foreach ([
+        'tenant.operational-databases.index' => 'databases.view',
+        'tenant.operational-databases.select' => 'databases.select',
+        'tenant.database-management.index' => 'databases.manage-access',
+        'tenant.database-management.access' => 'databases.manage-access',
+        'tenant.database-management.create' => 'databases.create',
+        'tenant.database-management.store' => 'databases.create',
+        'tenant.settings' => 'settings.view',
+        'tenant.settings.update' => 'settings.update',
+    ] as $name => $ability) {
         $guarded = array_filter(
             Route::getRoutes()->getByName($name)->gatherMiddleware(),
             static fn ($middleware): bool => is_string($middleware) && str_starts_with($middleware, 'can:')
         );
 
-        expect($guarded)->toContain('can:manage-databases');
+        expect($guarded)->toContain('can:'.$ability);
     }
 });
 

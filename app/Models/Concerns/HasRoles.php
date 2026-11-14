@@ -27,7 +27,7 @@ trait HasRoles
      * @var array<string, array<int, string>>
      */
     private const IMPLIES = [
-        'view' => ['create', 'update', 'delete', 'archive', 'restore'],
+        'view' => ['create', 'update', 'delete', 'archive', 'restore', 'copy', 'select', 'manage-access'],
     ];
 
     public function roles(): BelongsToMany
@@ -65,8 +65,8 @@ trait HasRoles
      *
      * An ability is granted by any of the names {@see self::permissionNames()}
      * lists: the exact permission, every ability that implies it (see
-     * {@see self::IMPLIES}), or an ancestor wildcard. So `users.view` is held by
-     * a `users.view`, a `users.create`, or a `users.*` grant — while the
+     * {@see self::IMPLIES}), or an ancestor wildcard. So `materials.view` is held by
+     * a `materials.view`, a `materials.create`, or a `materials.*` grant — while the
      * implication only runs one way.
      *
      * This is the single point every check funnels through: the Gate behind
@@ -76,6 +76,11 @@ trait HasRoles
      */
     public function hasPermission(string $ability): bool
     {
+        // Database deletion is never a tenant capability, including through wildcards.
+        if ($ability === 'databases.delete') {
+            return false;
+        }
+
         return $this->loadMissing(['roles.permissions', 'permissions'])->roles
             ->flatMap(fn (Role $role) => $role->permissions)
             ->concat($this->permissions)

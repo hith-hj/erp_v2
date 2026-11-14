@@ -2,15 +2,13 @@
 
 declare(strict_types=1);
 
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 it('recreates the direct permissions table without changing accounts or database grants', function () {
-    Artisan::call('migrate:rollback', [
-        '--database' => 'primary', '--path' => ['database/migrations/primary'], '--step' => 1, '--force' => true,
-    ]);
+    $migration = require database_path('migrations/primary/2026_10_21_000009_create_permission_user_table.php');
+    DB::usingConnection('primary', fn () => $migration->down());
     expect(Schema::connection('primary')->hasColumn('users', 'is_active'))->toBeTrue()
         ->and(Schema::connection('primary')->hasColumn('users', 'deleted_at'))->toBeTrue()
         ->and(Schema::connection('primary')->hasTable('permission_user'))->toBeFalse();
@@ -24,7 +22,7 @@ it('recreates the direct permissions table without changing accounts or database
         'id' => (string) Str::ulid(), 'user_id' => $userId, 'tenant_database_id' => $databaseId,
         'created_at' => now(), 'updated_at' => now(),
     ]);
-    Artisan::call('migrate', ['--database' => 'primary', '--path' => ['database/migrations/primary'], '--force' => true]);
+    DB::usingConnection('primary', fn () => $migration->up());
     expect(Schema::connection('primary')->hasTable('permission_user'))->toBeTrue();
     $user = App\Models\Primary\User::findOrFail($userId);
     expect($user->is_active)->toBeTrue()->and($user->deleted_at)->toBeNull()

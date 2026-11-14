@@ -97,7 +97,7 @@ it('validates duplicate email invalid role and mismatched passwords', function (
 });
 
 it('denies every administration action to non admins even with wildcard user permissions', function () {
-    $this->employee->permissions()->attach(Permission::where('name', 'users.*')->firstOrFail());
+    $this->employee->permissions()->attach(Permission::firstOrCreate(['name' => 'users.*']));
     $this->actingAs($this->employee->fresh(), 'tenant');
     foreach (['/users', '/users/create', '/users/'.$this->admin->id, '/users/'.$this->admin->id.'/databases', '/roles'] as $path) {
         $this->get($this->base.$path)->assertForbidden();
@@ -244,6 +244,36 @@ it('protects the administrator role against renaming permission replacement and 
     expect($this->adminRole->fresh()->name)->toBe('admin');
 });
 
+it('rejects custom roles with all permissions including equivalent wildcard grants', function () {
+    foreach ([Permission::pluck('id')->all(), Permission::where(fn ($query) => $query->where('name', 'like', '%.*')->orWhere('name', 'settings.update'))->pluck('id')->all(), Permission::where('name', 'not like', '%.*')->pluck('id')->all()] as $ids) {
+        $this->post($this->base.'/roles', ['name' => 'duplicate-admin', 'permissions' => $ids])->assertSessionHasErrors('permissions');
+        $role = Role::where('name', 'manager')->firstOrFail();
+        $before = $role->permissions()->pluck('permissions.id')->all();
+        $this->put($this->base.'/roles/'.$role->id, ['name' => 'manager', 'permissions' => $ids])->assertSessionHasErrors('permissions');
+        expect($role->permissions()->pluck('permissions.id')->all())->toBe($before);
+    }
+    expect(Role::where('name', 'duplicate-admin')->exists())->toBeFalse();
+});
+
+it('rejects a second administrator on user creation and promotion while allowing admin edits', function () {
+    $this->post($this->base.'/users', [
+        'name' => 'Extra admin', 'email' => 'extra-admin@acme.test', 'roles' => [$this->adminRole->id],
+        'password' => 'password123', 'password_confirmation' => 'password123',
+    ])->assertSessionHasErrors('roles');
+    $this->put($this->base.'/users/'.$this->employee->id, tenantUserPayload($this->employee, ['roles' => [$this->adminRole->id]]))
+        ->assertSessionHasErrors('roles');
+    $this->put($this->base.'/users/'.$this->admin->id, tenantUserPayload($this->admin, ['roles' => [$this->adminRole->id]]))
+        ->assertSessionHasNoErrors();
+    expect($this->adminRole->users()->count())->toBe(1)->and(User::count())->toBe(2);
+});
+
+it('rejects repeated administrator provisioning even when the plan has capacity', function () {
+    $dto = new App\DTO\CreateTenantDTO('Acme', 'acme.localhost', 'another-admin@acme.test', 'password123');
+    expect(fn () => app(App\Actions\Users\CreateTenantAdmin::class)->handle($dto, $this->tenant))
+        ->toThrow(Illuminate\Validation\ValidationException::class, 'Only one administrator');
+    expect($this->adminRole->users()->count())->toBe(1)->and(User::count())->toBe(2);
+});
+
 it('does not expose users from another tenant', function () {
     $otherTenant = create_tenant_with_domain('globex.localhost');
     create_tenant_primary_database($otherTenant);
@@ -277,6 +307,20 @@ it('rejects malformed role names and unknown permissions without changing roles'
     $this->post($this->base.'/roles', ['name' => ['invalid'], 'permissions' => ['invalid']])
         ->assertSessionHasErrors(['name', 'permissions.0']);
     expect(Role::count())->toBe(3);
+});
+
+it('hides and rejects retired and unsupported permission grants', function () {
+    foreach (['users.*', 'databases.archive', 'databases.delete', 'unsupported.operation'] as $name) {
+        $permission = Permission::firstOrCreate(['name' => $name]);
+        $this->get($this->base.'/roles/create')->assertOk()->assertDontSee($name);
+        $this->get($this->base.'/users/create')->assertOk()->assertDontSee($name);
+        $this->post($this->base.'/roles', ['name' => 'retired-grant', 'permissions' => [$permission->id]])
+            ->assertSessionHasErrors('permissions.0');
+        $this->put($this->base.'/users/'.$this->employee->id, tenantUserPayload($this->employee, ['permissions' => [$permission->id]]))
+            ->assertSessionHasErrors('permissions.0');
+    }
+    expect($this->employee->permissions()->count())->toBe(0)
+        ->and(Role::where('name', 'retired-grant')->exists())->toBeFalse();
 });
 
 it('escapes employee names and audit values in rendered screens', function () {

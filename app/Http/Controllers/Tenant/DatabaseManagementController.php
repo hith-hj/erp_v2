@@ -75,17 +75,18 @@ final class DatabaseManagementController extends Controller
     private function accessOptions(): array
     {
         $sources = tenant()->activeOperationalDatabases()->orderBy('name')->get();
-        $counts = UserDatabaseAccess::query()->whereIn('tenant_database_id', $sources->modelKeys())
+        $canManageAccess = tenant_can('databases.manage-access');
+        $counts = $canManageAccess ? UserDatabaseAccess::query()->whereIn('tenant_database_id', $sources->modelKeys())
             ->whereHas('user', fn ($query) => $query->where('is_active', true))
-            ->selectRaw('tenant_database_id, COUNT(*) AS aggregate')->groupBy('tenant_database_id')->pluck('aggregate', 'tenant_database_id');
+            ->selectRaw('tenant_database_id, COUNT(*) AS aggregate')->groupBy('tenant_database_id')->pluck('aggregate', 'tenant_database_id') : collect();
         foreach ($sources as $source) {
             $source->setAttribute('active_grant_count', (int) ($counts[$source->id] ?? 0));
         }
 
         return [
             'sources' => $sources,
-            'activeUserCount' => User::where('is_active', true)->count(),
-            'grantUsers' => User::where('is_active', true)->orderBy('name')->get(['id', 'name', 'email']),
+            'activeUserCount' => $canManageAccess ? User::where('is_active', true)->count() : 0,
+            'grantUsers' => $canManageAccess ? User::where('is_active', true)->orderBy('name')->get(['id', 'name', 'email']) : collect(),
         ];
     }
 }

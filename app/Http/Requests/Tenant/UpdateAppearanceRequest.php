@@ -17,7 +17,7 @@ final class UpdateAppearanceRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        return tenant_can('settings.update');
     }
 
     /**

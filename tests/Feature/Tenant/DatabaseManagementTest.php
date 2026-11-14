@@ -27,6 +27,13 @@ it('shows admins the management screen without requiring a database grant', func
     $this->get('http://acme.localhost/databases')->assertOk()->assertSee('Database access control');
 });
 
+it('excludes database deletion from permission forms and exposes no tenant deletion endpoint', function () {
+    $this->get('http://acme.localhost/roles/create')->assertOk()->assertDontSee('databases.delete');
+    $this->get('http://acme.localhost/users/create')->assertOk()->assertDontSee('databases.delete');
+    $this->delete('http://acme.localhost/databases/'.$this->database->id)->assertNotFound();
+    expect($this->database->fresh())->not->toBeNull();
+});
+
 it('separates provisioning forms from existing database access controls', function () {
     $this->get('http://acme.localhost/databases/create')->assertOk()
         ->assertSee('name="copy_mode"', false)->assertDontSee('name="user_search"', false)
@@ -40,7 +47,7 @@ it('separates provisioning forms from existing database access controls', functi
 it('denies managers with unrelated and policy-named permissions', function () {
     $manager = create_tenant_user('manager@acme.test');
     $role = Role::where('name', 'manager')->firstOrFail();
-    foreach (['databases.view', 'manage-databases', 'manage', 'updateAccess', 'select'] as $name) {
+    foreach (['unrelated.operation', 'manage', 'updateAccess', 'select'] as $name) {
         $role->permissions()->attach(Permission::firstOrCreate(['name' => $name]));
     }
     $manager->roles()->attach($role);
@@ -91,7 +98,7 @@ it('keeps tenant management reachable with no default or operational database', 
 
 it('denies central users tenant database management policies', function () {
     $central = create_central_user();
-    expect(Gate::forUser($central)->allows('manage-databases'))->toBeFalse()
+    expect(Gate::forUser($central)->allows('databases.create'))->toBeFalse()
         ->and(Gate::forUser($central)->allows('updateAccess', $this->database))->toBeFalse();
 });
 

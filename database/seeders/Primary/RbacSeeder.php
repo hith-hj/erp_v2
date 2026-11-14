@@ -23,39 +23,18 @@ final class RbacSeeder extends Seeder
     /**
      * Permissions seeded into every tenant primary database.
      *
-     * Each one is referenced by the routes it guards (`->can('materials.view')`),
-     * which is also what shows or hides the matching side-nav entry. Resource
+     * Routes and policies enforce these capabilities; route abilities also
+     * determine the matching side-nav visibility. Resource
      * permissions are stored per verb so a role can be narrowed to reading;
      * `User::hasPermission()` expands them, so a `materials.*` wildcard grant
      * would still cover all four (and any verb added later).
      *
      * @var array<int, string>
      */
-    public const PERMISSIONS = [
-        'users.*',
-        'users.view',
-        'users.create',
-        'users.update',
-        'users.promote',
-        'users.demote',
-        'users.delete',
-
-        'databases.*',
-        'databases.manage',
-        'databases.view',
-        'databases.create',
-        'databases.delete',
-        'databases.archive',
-
-        'materials.*',
-        'materials.view',
-        'materials.create',
-        'materials.update',
-        'materials.delete',
-    ];
+    public const PERMISSIONS = Permission::NAMES;
 
     /**
-     * Permission grants per role. `admin` receives every permission; `manager`
+     * Permission grants per role. `admin` receives every supported capability; `manager`
      * may administer the full material
      * catalogue; `user` has no grants and only acts through explicit
      * `user_database_access` rows.
@@ -68,8 +47,8 @@ final class RbacSeeder extends Seeder
      */
     public const GRANTS = [
         'admin' => [
-            'users.*',
             'databases.*',
+            'settings.*',
             'materials.*',
         ],
         'manager' => [

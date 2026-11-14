@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Tenant;
 
+use App\Models\Primary\Permission;
 use App\Models\Primary\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -37,7 +38,7 @@ final class SaveUserRequest extends FormRequest
             'roles' => ['present', 'array', 'max:100'],
             'roles.*' => ['required', 'string', 'distinct', Rule::exists('primary.roles', 'id')],
             'permissions' => ['present', 'array', 'max:200'],
-            'permissions.*' => ['required', 'string', 'distinct', Rule::exists('primary.permissions', 'id')],
+            'permissions.*' => ['required', 'string', 'distinct', Rule::exists('primary.permissions', 'id')->whereIn('name', Permission::NAMES)],
         ];
     }
 }

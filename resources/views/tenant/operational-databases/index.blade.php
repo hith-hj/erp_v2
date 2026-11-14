@@ -6,10 +6,12 @@
 
 @section('content')
     <div class="space-y-3">
-        @if (tenant_can('manage-databases'))
+        @can('databases.manage-access')
             <x-ui.button :href="route('tenant.database-management.index')" variant="secondary">{{ __('Database access control') }}</x-ui.button>
+        @endcan
+        @can('databases.create')
             <x-ui.button :href="route('tenant.database-management.create')" icon="plus-lg">{{ __('Provision database') }}</x-ui.button>
-        @endif
+        @endcan
         <x-ui.table.toolbar />
         <x-ui.table>
             <x-slot:head>
@@ -49,11 +51,13 @@
                     </x-ui.table.cell>
 
                     <x-ui.table.cell class="text-end">
+                        @can('databases.select')
                         <form method="POST" action="{{ route('tenant.operational-databases.select') }}" data-confirm="{{ __('Activate this database for the entire workspace? All users with access will use it on their next request.') }}">
                             @csrf
                             <input type="hidden" name="database" value="{{ $operationalDatabase->id }}">
                             <x-ui.button type="submit" size="sm">{{ __('Activate database') }}</x-ui.button>
                         </form>
+                        @endcan
                     </x-ui.table.cell>
                 </x-ui.table.row>
             @empty

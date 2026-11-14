@@ -108,7 +108,7 @@ it('guards tenant screens behind tenant authentication', function () {
 });
 
 it('lists only the operational databases a database manager may select', function () {
-    $this->user->permissions()->attach(Permission::where('name', 'databases.manage')->firstOrFail());
+    $this->user->permissions()->attach(Permission::where('name', 'databases.view')->firstOrFail());
     $this->actingAs($this->user, 'tenant')
         ->get('http://acme.localhost/databases')
         ->assertOk()
@@ -118,7 +118,7 @@ it('lists only the operational databases a database manager may select', functio
 
 it('does not list operational databases the user has no grant for', function () {
     $other = create_tenant_user('other@acme.test');
-    $other->permissions()->attach(Permission::where('name', 'databases.manage')->firstOrFail());
+    $other->permissions()->attach(Permission::where('name', 'databases.view')->firstOrFail());
 
     $this->actingAs($other, 'tenant')
         ->get('http://acme.localhost/databases')
@@ -137,6 +137,7 @@ it('logs a tenant user out', function () {
 });
 
 it('shows the profile and settings screens', function () {
+    $this->user->permissions()->attach(Permission::where('name', 'settings.view')->firstOrFail());
     $this->actingAs($this->user, 'tenant')
         ->get('http://acme.localhost/profile')
         ->assertOk()

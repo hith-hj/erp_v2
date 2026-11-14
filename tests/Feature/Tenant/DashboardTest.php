@@ -50,7 +50,7 @@ it('shows operational shortcuts only with a valid selection and the matching per
     $database = create_operational_database($this->tenant);
     grant_operational_database_access($this->user, $database);
     $this->user->roles()->attach(Role::where('name', 'manager')->firstOrFail());
-    $this->user->permissions()->attach(App\Models\Primary\Permission::where('name', 'databases.manage')->firstOrFail());
+    $this->user->permissions()->attach(App\Models\Primary\Permission::where('name', 'databases.view')->firstOrFail());
     $this->get($this->url)->assertOk()->assertSee('Browse and maintain records in your selected database.');
     $this->withSession([RequireOperationalDatabase::SESSION_KEY => $database->id])->get($this->url)
         ->assertOk()->assertSee('Browse and maintain records in your selected database.');

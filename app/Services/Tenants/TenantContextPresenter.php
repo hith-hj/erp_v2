@@ -114,7 +114,7 @@ final class TenantContextPresenter
             ->where('type', DatabaseType::OPERATIONAL)
             ->where('status', DatabaseStatus::ACTIVE)
             ->whereIn('id', $grantedIds)
-            ->when(! Gate::forUser($user)->allows('manage-databases'), fn ($query) => $query->where('is_default', true))
+            ->when(! Gate::forUser($user)->allows('databases.view'), fn ($query) => $query->where('is_default', true))
             ->orderByDesc('is_default')
             ->orderBy('name')
             ->get();

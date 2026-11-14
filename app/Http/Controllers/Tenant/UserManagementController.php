@@ -120,7 +120,7 @@ final class UserManagementController extends Controller
     {
         return view('tenant.users.form', [
             'managedUser' => $user, 'roles' => Role::with('permissions')->orderBy('name')->get(),
-            'permissions' => Permission::orderBy('name')->get(),
+            'permissions' => Permission::whereIn('name', Permission::NAMES)->orderBy('name')->get(),
         ]);
     }
 }

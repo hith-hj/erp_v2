@@ -4,7 +4,7 @@
 @section('heading', $tenant?->name ?? __('Dashboard'))
 @section('subtitle', __('Your workspace at a glance.'))
 @section('actions')
-    @can('manage-databases')
+    @can('databases.select')
     <x-ui.button :href="route('tenant.operational-databases.index')" icon="database">{{ __('Choose operational database') }}</x-ui.button>
     @endcan
 @endsection
@@ -22,7 +22,7 @@
                 <div class="min-w-0 rounded-xl border border-primary/15 bg-white/80 p-4 dark:bg-slate-900/80 lg:w-80 lg:shrink-0">
                     <p class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('Current operational database') }}</p>
                     <p class="mt-2 break-words text-base font-semibold">{{ $selectedOperationalDatabase?->name ?? __('No database selected') }}</p>
-                    <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ $selectedOperationalDatabase ? __('Your operational screens use this database.') : (tenant_can('manage-databases') ? __('Select a database below to start working with its records.') : __('Contact your administrator to enable access to the active workspace database.')) }}</p>
+                    <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ $selectedOperationalDatabase ? __('Your operational screens use this database.') : (tenant_can('databases.select') ? __('Select a database below to start working with its records.') : __('Contact your administrator to enable access to the active workspace database.')) }}</p>
                 </div>
             </div>
         </section>
@@ -48,7 +48,7 @@
 
         <div class="grid items-start gap-6 xl:grid-cols-3">
             <div class="space-y-6 xl:col-span-2">
-                @can('manage-databases')
+                @can('databases.view')
                 <x-ui.card :title="__('Your operational databases')" :subtitle="__('Only active databases you have been granted are shown.')" :padded="false">
                     <x-slot:header><x-ui.button :href="route('tenant.operational-databases.index')" variant="ghost" size="sm">{{ __('View all databases') }}</x-ui.button></x-slot:header>
                     <ul class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -73,7 +73,7 @@
                                 <x-ui.icon name="database-exclamation" class="text-3xl text-slate-400" />
                                 <p class="mt-3 text-sm font-semibold">{{ __('No databases available yet') }}</p>
                                 <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500 dark:text-slate-400">{{ __('Ask your administrator to grant access to an active operational database.') }}</p>
-                                @can('manage-databases')
+                                @can('databases.select')
                                     <div class="mt-4"><x-ui.button :href="route('tenant.database-management.index')" variant="secondary">{{ __('Manage databases') }}</x-ui.button></div>
                                 @endcan
                             </li>

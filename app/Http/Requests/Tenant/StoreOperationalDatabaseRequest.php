@@ -12,7 +12,7 @@ final class StoreOperationalDatabaseRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return tenant_can('manage-databases');
+        return tenant_can('databases.create');
     }
 
     public function rules(): array

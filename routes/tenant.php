@@ -81,26 +81,25 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
             Route::controller(DashboardController::class)->group(function () {
                 Route::get('/dashboard', 'index')->name('dashboard');
                 Route::get('/profile', 'profile')->name('profile');
-                Route::get('/settings', 'settings')->name('settings');
-                Route::put('/settings', 'updateSettings')->name('settings.update');
+                Route::get('/settings', 'settings')->name('settings')->can('settings.view');
+                Route::put('/settings', 'updateSettings')->name('settings.update')->can('settings.update');
             });
 
             // For database managers, listing/selecting stays reachable even when the currently
             // selected operational database has become unavailable — that is exactly the
             // screen a user needs in order to switch away from it (Spec §16).
-            Route::middleware('can:manage-databases')->controller(OperationalDatabaseController::class)->name('operational-databases.')->group(function () {
-                Route::get('/databases', 'index')->name('index');
-                Route::post('/databases/select', 'select')->name('select');
+            Route::controller(OperationalDatabaseController::class)->name('operational-databases.')->group(function () {
+                Route::get('/databases', 'index')->name('index')->can('databases.view');
+                Route::post('/databases/select', 'select')->name('select')->can('databases.select');
             });
 
-            Route::middleware('can:manage-databases')
-                ->controller(DatabaseManagementController::class)
+            Route::controller(DatabaseManagementController::class)
                 ->name('database-management.')
                 ->group(function (): void {
-                    Route::get('/databases/manage', 'index')->name('index');
-                    Route::get('/databases/create', 'create')->name('create');
-                    Route::post('/databases', 'store')->name('store');
-                    Route::put('/databases/{database}/access', 'updateAccess')->name('access');
+                    Route::get('/databases/manage', 'index')->name('index')->can('databases.manage-access');
+                    Route::get('/databases/create', 'create')->name('create')->can('databases.create');
+                    Route::post('/databases', 'store')->name('store')->can('databases.create');
+                    Route::put('/databases/{database}/access', 'updateAccess')->name('access')->can('databases.manage-access');
                 });
 
             // Re-scope all three managers once the operational database is resolved, so

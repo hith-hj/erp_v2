@@ -12,22 +12,41 @@ use Illuminate\Contracts\Auth\Authenticatable;
 
 final class TenantDatabasePolicy
 {
-    public function manage(Authenticatable $user): bool
-    {
-        return $user instanceof User && $user->is_active && ! $user->trashed()
-            && ($user->hasRole('admin') || $user->hasPermission('databases.manage'));
-    }
-
     public function updateAccess(Authenticatable $user, TenantDatabase $database): bool
     {
-        return $this->manage($user)
+        return $this->allows($user, 'databases.manage-access')
             && tenant()?->id === $database->tenant_id
             && $database->type === DatabaseType::OPERATIONAL;
     }
 
     public function select(Authenticatable $user, TenantDatabase $database): bool
     {
-        return $this->manage($user) && $this->access($user, $database);
+        return $this->allows($user, 'databases.select') && $this->access($user, $database);
+    }
+
+    public function viewAny(Authenticatable $user): bool
+    {
+        return $this->allows($user, 'databases.view');
+    }
+
+    public function create(Authenticatable $user): bool
+    {
+        return $this->allows($user, 'databases.create');
+    }
+
+    public function copy(Authenticatable $user): bool
+    {
+        return $this->allows($user, 'databases.copy');
+    }
+
+    public function selectAny(Authenticatable $user): bool
+    {
+        return $this->allows($user, 'databases.select');
+    }
+
+    public function manageAccess(Authenticatable $user): bool
+    {
+        return $this->allows($user, 'databases.manage-access');
     }
 
     public function access(Authenticatable $user, TenantDatabase $database): bool
@@ -37,5 +56,11 @@ final class TenantDatabasePolicy
             && $database->type === DatabaseType::OPERATIONAL
             && $database->status === DatabaseStatus::ACTIVE
             && $user->canAccessDatabase($database);
+    }
+
+    private function allows(Authenticatable $user, string $ability): bool
+    {
+        return $user instanceof User && $user->is_active && ! $user->trashed()
+            && ($user->hasRole('admin') || $user->hasPermission($ability));
     }
 }

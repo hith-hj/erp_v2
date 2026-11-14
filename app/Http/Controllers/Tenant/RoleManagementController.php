@@ -9,6 +9,7 @@ use App\Http\Requests\Tenant\SaveRoleRequest;
 use App\Models\Primary\ActivityLog;
 use App\Models\Primary\Permission;
 use App\Models\Primary\Role;
+use App\Models\Primary\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -69,6 +70,14 @@ final class RoleManagementController extends Controller
             $target = $id ? Role::lockForUpdate()->findOrFail($id) : new Role;
             $this->assertEditable($target);
             $before = $target->exists ? $this->snapshot($target) : null;
+            $permissions = Permission::whereIn('name', Permission::NAMES)->get();
+            $holder = new User;
+            $holder->setRelation('roles', (new Role)->newCollection());
+            $holder->setRelation('permissions', $permissions->whereIn('id', $request->validated('permissions')));
+            $abilities = $permissions->reject(fn (Permission $permission): bool => str_ends_with($permission->name, '.*'));
+            if ($permissions->isNotEmpty() && ($abilities->isEmpty() ? $permissions : $abilities)->every(fn (Permission $permission): bool => $holder->hasPermission($permission->name))) {
+                throw ValidationException::withMessages(['permissions' => __('Only the administrator role may have all permissions.')]);
+            }
             $target->fill(['name' => $request->validated('name')])->save();
             $target->permissions()->sync($request->validated('permissions'));
             $this->audit($request, $target, $id ? 'role.updated' : 'role.created', $before, $this->snapshot($target));
@@ -86,7 +95,7 @@ final class RoleManagementController extends Controller
 
     private function form(Role $role): View
     {
-        return view('tenant.roles.form', ['role' => $role, 'permissions' => Permission::orderBy('name')->get()]);
+        return view('tenant.roles.form', ['role' => $role, 'permissions' => Permission::whereIn('name', Permission::NAMES)->orderBy('name')->get()]);
     }
 
     /** @return array<string, mixed> */

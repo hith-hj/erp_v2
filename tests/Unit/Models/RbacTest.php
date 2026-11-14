@@ -82,9 +82,9 @@ it('grants database management only to admin and material permissions to manager
     $user = Role::where('name', 'user')->firstOrFail();
 
     expect($admin->permissions()->pluck('name')->all())
-        ->toBe(RbacSeeder::GRANTS['admin'])
+        ->toEqualCanonicalizing(RbacSeeder::GRANTS['admin'])
         ->and($manager->permissions()->pluck('name')->all())
-        ->toBe(RbacSeeder::GRANTS['manager'])
+        ->toEqualCanonicalizing(RbacSeeder::GRANTS['manager'])
         ->and($user->permissions()->count())->toBe(0);
 });
 
@@ -105,9 +105,10 @@ it('expands wildcard permissions when answering hasPermission', function () {
     $plain = create_tenant_user('user@acme.test');
     $plain->roles()->attach(Role::where('name', 'user')->firstOrFail()->id);
 
-    expect($admin->hasPermission('users.view'))->toBeTrue()
-        ->and($admin->hasPermission('users.*'))->toBeTrue()
-        ->and($admin->hasPermission('databases.delete'))->toBeTrue();
+    expect($admin->hasPermission('materials.view'))->toBeTrue()
+        ->and($admin->hasPermission('materials.*'))->toBeTrue()
+        ->and($admin->hasPermission('databases.select'))->toBeTrue()
+        ->and($admin->hasPermission('databases.delete'))->toBeFalse();
 
     expect($manager->hasPermission('databases.select'))->toBeFalse()
         ->and($manager->hasPermission('users.view'))->toBeFalse();
@@ -125,6 +126,20 @@ it('answers hasRole and hasAnyRole', function () {
         ->and($user->hasAnyRole(['admin', 'user']))->toBeFalse();
 });
 
+it('never grants database deletion through admin wildcard or direct permissions', function () {
+    $admin = navRbacUser('admin', ['databases.*']);
+    $manager = navRbacUser('database-manager', ['databases.*']);
+    $direct = create_tenant_user('direct@acme.test');
+    $direct->permissions()->attach(Permission::create(['name' => 'databases.delete']));
+
+    foreach ([$admin, $manager, $direct] as $user) {
+        expect($user->hasPermission('databases.delete'))->toBeFalse()
+            ->and(Gate::forUser($user)->allows('databases.delete'))->toBeFalse();
+    }
+    expect(Gate::forUser($admin)->allows('databases.create'))->toBeTrue()
+        ->and(Gate::forUser($manager)->allows('databases.create'))->toBeTrue();
+});
+
 it('authorises administrative abilities through permissions and the admin role', function () {
     $manager = create_tenant_user('manager@acme.test');
     $manager->roles()->attach(Role::where('name', 'manager')->firstOrFail()->id);
@@ -132,9 +147,9 @@ it('authorises administrative abilities through permissions and the admin role',
     $plain = create_tenant_user('user@acme.test');
     $plain->roles()->attach(Role::where('name', 'user')->firstOrFail()->id);
 
-    expect(Gate::forUser($manager)->allows('manage-databases'))->toBeFalse()
+    expect(Gate::forUser($manager)->allows('databases.create'))->toBeFalse()
         ->and(Gate::forUser($manager)->allows('manage-users'))->toBeFalse()
-        ->and(Gate::forUser($plain)->allows('manage-databases'))->toBeFalse()
+        ->and(Gate::forUser($plain)->allows('databases.create'))->toBeFalse()
         ->and(Gate::forUser($plain)->allows('manage-users'))->toBeFalse();
 });
 
@@ -204,7 +219,7 @@ it('never bypasses the explicit operational database grant, not even for admins'
     ]);
     $other = App\Models\Central\TenantDatabase::factory()->create(['tenant_id' => $tenant->id]);
 
-    expect(Gate::forUser($admin)->allows('manage-databases'))->toBeTrue()
+    expect(Gate::forUser($admin)->allows('databases.create'))->toBeTrue()
         ->and(Gate::forUser($admin)->allows('select-database', $operationalDatabase))->toBeFalse();
 
     grant_operational_database_access($admin, $operationalDatabase);

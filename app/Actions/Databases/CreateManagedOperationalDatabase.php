@@ -29,9 +29,18 @@ final class CreateManagedOperationalDatabase
 
     public function handle(User $actor, array $input): TenantDatabase
     {
-        Gate::forUser($actor)->authorize('manage-databases');
+        Gate::forUser($actor)->authorize('databases.create');
         // Calls without a mode retain the existing API's seeded/include behavior.
         $mode = $input['copy_mode'] ?? (filled($input['copy_source'] ?? null) ? 'include' : 'default');
+        if (in_array($mode, ['include', 'exclude'], true)) {
+            Gate::forUser($actor)->authorize('databases.copy');
+        }
+        if ($input['is_default'] ?? false) {
+            Gate::forUser($actor)->authorize('databases.select');
+        }
+        if (($input['grant_mode'] ?? 'creator') !== 'creator') {
+            Gate::forUser($actor)->authorize('databases.manage-access');
+        }
         $tables = $this->copy->selectedTables($mode, $mode === 'empty' ? [] : ($input['copy_tables'] ?? []));
         $source = in_array($mode, ['include', 'exclude'], true)
             ? $this->copy->validateSource($actor, $input['copy_source'] ?? '', $tables) : null;

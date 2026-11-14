@@ -34,11 +34,11 @@ beforeEach(function () {
 function registerNavRoutes(): void
 {
     Route::get('/_nav/dashboard', fn () => '')->name('nav.dashboard');
-    Route::get('/_nav/databases', fn () => '')->name('nav.databases.index')->can('manage-databases');
-    Route::get('/_nav/databases/select', fn () => '')->name('nav.databases.select')->can('manage-databases');
+    Route::get('/_nav/databases', fn () => '')->name('nav.databases.index')->can('databases.view');
+    Route::get('/_nav/databases/select', fn () => '')->name('nav.databases.select')->can('databases.select');
     Route::get('/_nav/materials', fn () => '')->name('nav.materials.index')->can('materials.view');
     Route::get('/_nav/materials/create', fn () => '')->name('nav.materials.create')->can('materials.create');
-    Route::get('/_nav/users', fn () => '')->name('nav.users.index')->can('users.view');
+    Route::get('/_nav/users', fn () => '')->name('nav.users.index')->can('manage-users');
 }
 
 /**
@@ -150,7 +150,7 @@ it('shows a permission-gated entry to a holder of that permission', function () 
 });
 
 it('shows database navigation only to delegated database managers', function () {
-    expect(navLabels(Navigation::visible(navFixture(), navUser('database-manager', ['databases.manage']))))
+    expect(navLabels(Navigation::visible(navFixture(), navUser('database-manager', ['databases.view']))))
         ->toBe(['Dashboard', 'Databases']);
 });
 
