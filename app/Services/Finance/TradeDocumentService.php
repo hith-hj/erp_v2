@@ -124,7 +124,7 @@ final class TradeDocumentService
                 $rate = __('Rate override required');
             }
 
-            return [$cashier->id => $cashier->name.' · '.$cashier->currency->code.' · '.$rate.' '.$document->currency_code.'/'.$cashier->currency->code];
+            return [$cashier->id => $cashier->name.' · '.$cashier->currency->code.' · '.(is_numeric($rate) ? display_decimal($rate) : $rate).' '.$document->currency_code.'/'.$cashier->currency->code];
         });
 
         $credits = app(TradeCreditBalance::class)->forReturns($returns->getCollection());

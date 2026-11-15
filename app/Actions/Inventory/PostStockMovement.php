@@ -32,6 +32,9 @@ final class PostStockMovement
         try {
             return StockMovement::transactional(function () use ($actor, $data, $reverseId, $fingerprint): StockMovement {
                 $original = $reverseId === null ? null : StockMovement::query()->findOrFail($reverseId);
+                if ($original !== null && \App\Models\Operational\ProductionLine::query()->where(fn ($query) => $query->where('stock_movement_id', $original->id)->orWhere('reversal_movement_id', $original->id))->exists()) {
+                    throw ValidationException::withMessages(['record' => __('Production stock must be reversed through its production run.')]);
+                }
                 if ($original !== null && (\App\Models\Operational\TradeLine::query()->where('stock_movement_id', $original->id)->exists()
                     || \App\Models\Operational\TradeReturnLine::query()->where('stock_movement_id', $original->id)->exists())) {
                     throw ValidationException::withMessages(['record' => __('Document stock must be corrected through the document workflow.')]);

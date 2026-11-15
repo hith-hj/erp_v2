@@ -41,7 +41,7 @@
                     <x-ui.table.cell>{{ $operationalDatabase->driver->value }}</x-ui.table.cell>
 
                     <x-ui.table.cell numeric>
-                        {{ number_format($operationalDatabase->size_bytes / 1048576, 2) }} MB
+                        {{ number_format($operationalDatabase->size_bytes / 1048576, 3) }} MB
                     </x-ui.table.cell>
 
                     <x-ui.table.cell>

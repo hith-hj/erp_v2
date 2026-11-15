@@ -20,7 +20,7 @@ final class CashPostingController extends Controller
         $id = $request->validated('cashier_id');
 
         return $id === null ? redirect()->route('tenant.cashiers.index')
-            : redirect()->route('tenant.cashiers.show', ['record' => $id]);
+            : redirect()->route('tenant.cashiers.show', ['record' => $id, 'section' => 'history']);
     }
 
     public function create(CashIndexRequest $request): View
@@ -32,6 +32,6 @@ final class CashPostingController extends Controller
     {
         $posted = $this->service->post($request->user('tenant'), $request->validated(), $request->route('posting'));
 
-        return redirect()->route('tenant.cashiers.show', ['record' => $posted->cashier_id])->with('status', __('Cash posting saved.'));
+        return redirect()->route('tenant.cashiers.show', ['record' => $posted->cashier_id, 'section' => 'history'])->with('status', __('Cash posting saved.'));
     }
 }

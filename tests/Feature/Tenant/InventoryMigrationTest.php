@@ -59,7 +59,7 @@ it('renders inventory stock and movement entry screens with configured units', f
 
 it('normalizes stock exactly and makes identical retries idempotent', function () {
     $payload = ($this->movement)();
-    $this->post($this->base.'/stock', $payload)->assertRedirect()->assertSessionHasNoErrors();
+    $this->post($this->base.'/stock', $payload)->assertRedirect($this->base.'/inventories/'.$this->source->id.'?tab=movements&section=movements')->assertSessionHasNoErrors();
     $this->post($this->base.'/stock', $payload)->assertRedirect()->assertSessionHasNoErrors();
     ($this->openStockContext)();
     expect(StockBalance::sole()->quantity)->toBe('1.2125')->and(StockMovement::count())->toBe(1);
@@ -67,7 +67,7 @@ it('normalizes stock exactly and makes identical retries idempotent', function (
     expect($movement->entered_quantity)->toBe('0.1')->and($movement->conversion_rate)->toBe('12.12500000')
         ->and($movement->default_unit_id)->toBe($this->piece->id)->and($movement->quantity)->toBe('1.2125');
     $this->post($this->base.'/stock', array_replace($payload, ['quantity' => '2']))->assertSessionHasErrors('request_key');
-    $this->get($this->base.'/inventories/'.$this->source->id.'?tab=movements')->assertOk()->assertSee('1.2125');
+    $this->get($this->base.'/inventories/'.$this->source->id.'?tab=movements')->assertOk()->assertSee('1.213');
 });
 
 it('transfers and reverses stock atomically without changing the original movement', function () {

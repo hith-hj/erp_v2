@@ -27,7 +27,7 @@ it('shows only active granted databases and their combined storage', function ()
     grant_operational_database_access($this->user, $inactive);
 
     $this->get($this->url)->assertOk()->assertSee('Visible records')->assertDontSee('Suspended records')
-        ->assertDontSee('Private records')->assertSee('2.0 MB')
+        ->assertDontSee('Private records')->assertSee('2.000 MB')
         ->assertViewHas('accessibleOperationalDatabaseCount', 1)
         ->assertViewHas('accessibleStorageBytes', 2097152);
 });

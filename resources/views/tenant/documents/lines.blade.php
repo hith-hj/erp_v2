@@ -1,13 +1,15 @@
 <section x-data="tradeLines(@js(array_values(old('lines', $lines))), @js($materialUnits))" class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-700">
-        <h2 class="font-semibold">{{ __('Materials') }} <span class="text-sm text-slate-500" x-text="'(' + rows.length + '/100)' "></span></h2>
+        <h2 class="font-semibold">{{ __('Materials') }} <span class="text-sm text-slate-500" x-text="'(' + rows.length + '/100)' "></span>
+            <x-ui.help id="line-keyboard-help" :text="__('Arrow keys move between cells. Enter moves down and adds a row at the end. F2 edits a cell; Escape resumes navigation.')" />
+        </h2>
         <div class="flex items-center gap-2">
             <label for="line-count" class="text-sm">{{ __('Rows count') }}</label>
             <input id="line-count" type="number" min="1" max="30" x-model="addCount" @keydown.enter.prevent="add(addCount)" class="w-20 rounded-lg border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-800">
             <x-ui.button type="button" variant="secondary" @click="add(addCount)" x-bind:disabled="rows.length >= 100">{{ __('Add lines') }}</x-ui.button>
         </div>
     </div>
-    <p id="line-keyboard-help" class="px-4 py-2 text-xs text-slate-500 dark:text-slate-400">{{ __('Arrow keys move between cells. Enter moves down and adds a row at the end. F2 edits a cell; Escape resumes navigation.') }}</p>
+
     <div class="overflow-x-auto">
         <table class="w-full min-w-[760px] border-collapse text-sm" aria-describedby="line-keyboard-help">
             <thead class="bg-slate-50 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">

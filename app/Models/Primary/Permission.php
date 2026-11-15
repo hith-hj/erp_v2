@@ -14,6 +14,8 @@ final class Permission extends Model
 
     /** @var list<string> Permissions supported by tenant operations. */
     public const NAMES = [
+        'manufacturing.*', 'manufacturing.view', 'manufacturing.create-recipe', 'manufacturing.delete-recipe',
+        'manufacturing.create', 'manufacturing.post', 'manufacturing.reverse', 'manufacturing.delete', 'manufacturing.export',
         'documents.*',
         'documents.view',
         'documents.create',

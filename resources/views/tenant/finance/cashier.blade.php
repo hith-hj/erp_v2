@@ -19,23 +19,43 @@
                 @endif
             </x-slot:actions>
         </x-ui.resource-header>
+        @php
+            $recordSections = ['details' => ['Record details', 'safe']];
+            if ($postings !== null) $recordSections['history'] = ['Cash history', 'clock-history'];
+            if (tenant_can('cashiers.set-default') || tenant_can('cashiers.delete')) $recordSections['maintenance'] = ['Record maintenance', 'gear'];
+        @endphp
+        <x-ui.record-tabs :sections="$recordSections">
+<x-ui.record-panel name="details">
         <div class="grid gap-4 sm:grid-cols-3">
-            @if ($canViewBalance)<x-ui.metric :label="__('Available balance')" :value="$cashier->balance.' '.$cashier->currency?->code" icon="wallet2" :hint="__('In this cashier’s currency')" />@endif
+            @if ($canViewBalance)<x-ui.metric :label="__('Available balance')" :value="display_decimal($cashier->balance).' '.$cashier->currency?->code" icon="wallet2" :hint="__('In this cashier’s currency')" />@endif
             <x-ui.metric :label="__('Currency')" :value="$cashier->currency?->name ?? '—'" :hint="$cashier->currency?->code" icon="currency-exchange" />
             <x-ui.metric :label="__('Last updated')" :value="$cashier->updated_at?->format('Y-m-d H:i') ?? '—'" icon="calendar3" />
         </div>
+
+</x-ui.record-panel>
+@if ($postings !== null)
+<x-ui.record-panel name="history">
         @if ($postings !== null)
-            <div class="flex items-center gap-3"><span class="grid size-10 place-items-center rounded-xl bg-primary/10 text-accent"><x-ui.icon name="clock-history" /></span><div><h2 class="text-base font-semibold">{{ __('Cash history') }}</h2><p class="text-xs text-slate-500">{{ __('Deposits, withdrawals, transfers and reversals for this cashier.') }}</p></div><x-ui.badge tone="neutral">{{ number_format($postings->total()) }}</x-ui.badge></div>
+            <div class="flex items-center gap-3"><span class="grid size-10 place-items-center rounded-xl bg-primary/10 text-accent"><x-ui.icon name="clock-history" /></span><div><h2 class="text-base font-semibold">{{ __('Cash history') }}</h2><x-ui.help :text="__('Deposits, withdrawals, transfers and reversals for this cashier.')" /></div><x-ui.badge tone="neutral">{{ number_format($postings->total()) }}</x-ui.badge></div>
             <x-ui.table.toolbar :search-label="__('Search posting reasons')" />
             @include('tenant.cash-postings.history')
         @else
             <x-ui.card :title="__('Cash history')"><p class="text-sm text-slate-500">{{ __('Your role does not include cash history access.') }}</p></x-ui.card>
         @endif
+
+</x-ui.record-panel>
+@endif
+@if (isset($recordSections['maintenance']))
+<x-ui.record-panel name="maintenance">
         @if (tenant_can('cashiers.set-default') || tenant_can('cashiers.delete'))
-            <details class="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"><summary class="cursor-pointer p-4 text-sm font-medium text-slate-500"><x-ui.icon name="gear" class="me-2" />{{ __('Record maintenance') }}</summary><div class="flex flex-wrap gap-3 border-t border-slate-200 p-4 dark:border-slate-800">
+            <x-ui.card :title="__('Record maintenance')"><div class="flex flex-wrap gap-3">
                 @if (tenant_can('cashiers.set-default') && ! $cashier->is_default && $cashier->is_active)<form method="POST" action="{{ route('tenant.cashiers.set-default', $cashier->id) }}">@csrf @method('PATCH')<input type="hidden" name="version" value="{{ $cashier->version }}"><x-ui.button type="submit" variant="secondary" icon="star">{{ __('Set default') }}</x-ui.button></form>@endif
                 @if (tenant_can('cashiers.delete'))<form method="POST" action="{{ route('tenant.cashiers.destroy', $cashier->id) }}" data-confirm="{{ __('Archive this record?') }}">@csrf @method('DELETE')<input type="hidden" name="version" value="{{ $cashier->version }}"><x-ui.button type="submit" variant="outline-danger" icon="archive">{{ __('Archive') }}</x-ui.button></form>@endif
-            </div></details>
+            </div></x-ui.card>
         @endif
+
+</x-ui.record-panel>
+@endif
+</x-ui.record-tabs>
     </div>
 @endsection

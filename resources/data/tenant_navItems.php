@@ -61,6 +61,13 @@ return [
         'label' => 'Operations',
         'items' => [
             [
+                'label' => 'Manufacturing',
+                'url' => route('tenant.manufacturing.index'),
+                'icon' => 'bi-gear',
+                'route' => 'tenant.manufacturing.index',
+                'routes' => ['tenant.manufacturing.*'],
+            ],
+            [
                 'label' => 'Purchases and sales',
                 'url' => route('tenant.documents.index'),
                 'icon' => 'bi-receipt',

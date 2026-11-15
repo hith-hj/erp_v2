@@ -11,30 +11,29 @@
 @endsection
 @section('content')
     <div class="space-y-5">
+        @php
+            $recordSections = ['details' => ['Account', 'person'], 'permissions' => ['Effective permissions', 'shield-check'], 'audit' => ['Audit history', 'clock-history']];
+            if (! $managedUser->trashed() && $managedUser->id !== auth('tenant')->id()) $recordSections['maintenance'] = ['Record maintenance', 'gear'];
+        @endphp
+        <x-ui.record-tabs :sections="$recordSections" :default="request('activity') !== null || request('page') !== null ? 'audit' : 'details'">
+<x-ui.record-panel name="details">
         <x-ui.card :title="__('Account')">
             <dl class="space-y-2">
                 <div><dt class="font-medium">{{ __('Status') }}</dt><dd>{{ $managedUser->trashed() ? __('Deleted') : ($managedUser->is_active ? __('Active') : __('Suspended')) }}</dd></div>
                 <div><dt class="font-medium">{{ __('Roles') }}</dt><dd>{{ $managedUser->roles->pluck('name')->join(', ') ?: __('None') }}</dd></div>
-                <div><dt class="font-medium">{{ __('Effective permissions') }}</dt><dd class="break-words">{{ $managedUser->roles->flatMap(fn ($role) => $role->permissions)->concat($managedUser->permissions)->pluck('name')->unique()->sort()->join(', ') ?: __('None') }}</dd></div>
+
                 <div><dt class="font-medium">{{ __('Database grants') }}</dt><dd>{{ $managedUser->databases_count }} · {{ __('Only active databases are accessible.') }}</dd></div>
             </dl>
-            @if (! $managedUser->trashed() && $managedUser->id !== auth('tenant')->id())
-                <div class="mt-4 flex flex-wrap gap-3">
-                    <form method="POST" action="{{ route('tenant.users.status', $managedUser) }}" data-confirm="{{ $managedUser->is_active ? __('Suspend this user and revoke their sessions?') : __('Activate this user? Existing database grants will become usable for active databases.') }}">
-                        @csrf @method('PATCH')
-                        <input type="hidden" name="is_active" value="{{ $managedUser->is_active ? '0' : '1' }}">
-                        <x-ui.button type="submit" variant="secondary">{{ $managedUser->is_active ? __('Suspend user') : __('Activate user') }}</x-ui.button>
-                    </form>
-                    <form method="POST" action="{{ route('tenant.users.destroy', $managedUser) }}" data-confirm="{{ __('Delete this user and revoke all their grants? Their audit history will be preserved.') }}">
-                        @csrf @method('DELETE')
-                        <x-ui.button type="submit" variant="danger">{{ __('Delete user') }}</x-ui.button>
-                    </form>
-                </div>
-            @endif
             @if ($managedUser->trashed())
                 <p class="mt-3">{{ __('This account has been deleted. Its audit history remains available below.') }}</p>
             @endif
         </x-ui.card>
+
+</x-ui.record-panel>
+<x-ui.record-panel name="permissions">
+<x-ui.card :title="__('Effective permissions')"><dl class="text-sm">                <div><dt class="font-medium">{{ __('Effective permissions') }}</dt><dd class="break-words">{{ $managedUser->roles->flatMap(fn ($role) => $role->permissions)->concat($managedUser->permissions)->pluck('name')->unique()->sort()->join(', ') ?: __('None') }}</dd></div></dl></x-ui.card>
+</x-ui.record-panel>
+<x-ui.record-panel name="audit">
         <x-ui.card :title="__('Audit history')">
             <form method="GET" class="mb-4 flex items-end gap-3">
                 <x-ui.select name="activity" :label="__('Activity')" :selected="request('activity', 'all')" :options="['all' => __('Performed by or concerning this user'), 'performed' => __('Performed by this user'), 'account' => __('Changes to this account')]" />
@@ -56,5 +55,26 @@
             </div>
             <div class="mt-4">{{ $entries->links() }}</div>
         </x-ui.card>
+
+</x-ui.record-panel>
+@if (isset($recordSections['maintenance']))
+<x-ui.record-panel name="maintenance">
+<x-ui.card :title="__('Record maintenance')">            @if (! $managedUser->trashed() && $managedUser->id !== auth('tenant')->id())
+                <div class="mt-4 flex flex-wrap gap-3">
+                    <form method="POST" action="{{ route('tenant.users.status', $managedUser) }}" data-confirm="{{ $managedUser->is_active ? __('Suspend this user and revoke their sessions?') : __('Activate this user? Existing database grants will become usable for active databases.') }}">
+                        @csrf @method('PATCH')
+                        <input type="hidden" name="is_active" value="{{ $managedUser->is_active ? '0' : '1' }}">
+                        <x-ui.button type="submit" variant="secondary">{{ $managedUser->is_active ? __('Suspend user') : __('Activate user') }}</x-ui.button>
+                    </form>
+                    <form method="POST" action="{{ route('tenant.users.destroy', $managedUser) }}" data-confirm="{{ __('Delete this user and revoke all their grants? Their audit history will be preserved.') }}">
+                        @csrf @method('DELETE')
+                        <x-ui.button type="submit" variant="danger">{{ __('Delete user') }}</x-ui.button>
+                    </form>
+                </div>
+            @endif
+</x-ui.card>
+</x-ui.record-panel>
+@endif
+</x-ui.record-tabs>
     </div>
 @endsection

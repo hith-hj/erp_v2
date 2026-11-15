@@ -7,10 +7,7 @@
 @section('content')
     <div class="grid gap-6 lg:grid-cols-3">
         <x-ui.card :title="__('Appearance')">
-            <p class="text-sm text-slate-500 dark:text-slate-400">
-                The primary colour drives the navigation, buttons and highlights of this
-                tenant's layout.
-            </p>
+            <x-ui.help :text="__('The primary colour drives the navigation, buttons and highlights of this workspace.')" />
 
             @can('settings.update')
             <form method="POST" action="{{ route('tenant.settings.update') }}" class="mt-4 flex flex-wrap items-end gap-3">
@@ -26,7 +23,7 @@
             </form>
             @endcan
 
-            <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">{{ __('Theme, direction and side-nav style are saved per device in this browser.') }}</p>
+            <x-ui.help :text="__('Theme, direction and side-nav style are saved per device in this browser.')" />
         </x-ui.card>
 
         <div class="lg:col-span-2">

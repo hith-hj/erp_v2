@@ -47,6 +47,8 @@ final class ReferenceDataController extends Controller
             'resource' => $resource,
             'record' => $this->service->find($request->user('tenant'), $resource, $record),
             'currencies' => $resource === ReferenceResource::CURRENCIES ? $this->service->currencies($request->user('tenant')) : collect(),
+            'unitMaterials' => $resource === ReferenceResource::UNITS && \Illuminate\Support\Facades\Gate::forUser($request->user('tenant')->fresh())->allows('materials.view')
+                ? $this->service->unitMaterials($request->user('tenant'), $record) : null,
         ]);
     }
 

@@ -20,7 +20,7 @@ final class StockController extends Controller
         $id = $request->validated('inventory_id');
 
         return $id === null ? redirect()->route('tenant.inventories.index')
-            : redirect()->route('tenant.inventories.show', ['inventory' => $id, 'tab' => 'movements']);
+            : redirect()->route('tenant.inventories.show', ['inventory' => $id, 'tab' => 'movements', 'section' => 'movements']);
     }
 
     public function create(StockIndexRequest $request): View
@@ -32,13 +32,13 @@ final class StockController extends Controller
     {
         $posted = $this->service->post($request->user('tenant'), $request->validated());
 
-        return redirect()->route('tenant.inventories.show', ['inventory' => $posted->inventory_id, 'tab' => 'movements'])->with('status', __('Stock movement posted.'));
+        return redirect()->route('tenant.inventories.show', ['inventory' => $posted->inventory_id, 'tab' => 'movements', 'section' => 'movements'])->with('status', __('Stock movement posted.'));
     }
 
     public function reverse(StockRequest $request, string $movement): RedirectResponse
     {
         $posted = $this->service->reverse($request->user('tenant'), $movement, $request->validated());
 
-        return redirect()->route('tenant.inventories.show', ['inventory' => $posted->inventory_id, 'tab' => 'movements'])->with('status', __('Stock movement reversed.'));
+        return redirect()->route('tenant.inventories.show', ['inventory' => $posted->inventory_id, 'tab' => 'movements', 'section' => 'movements'])->with('status', __('Stock movement reversed.'));
     }
 }

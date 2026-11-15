@@ -24,14 +24,14 @@
             </div>
         </x-ui.card>
         <x-ui.card :title="__('Additional permissions')">
-            <p class="mb-3 text-sm">{{ __('These permissions are added to those inherited from roles. Unchecking one does not remove a permission granted by a role.') }}</p>
+            <x-ui.help :text="__('These permissions are added to those inherited from roles. Unchecking one does not remove a permission granted by a role.')" />
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach ($permissions as $permission)
                     <x-ui.checkbox name="permissions[]" :id="'permission-'.$permission->id" :value="$permission->id" :label="$permission->name" :checked="in_array($permission->id, old('permissions', $managedUser->exists ? $managedUser->permissions->modelKeys() : []), true)" />
                 @endforeach
             </div>
         </x-ui.card>
-        <p class="text-sm">{{ __('Only administrators manage users and roles. Database managers manage database grants. Employees use the active default database and need an explicit grant.') }}</p>
+        <x-ui.help :text="__('Only administrators manage users and roles. Database managers manage database grants. Employees use the active default database and need an explicit grant.')" />
         <div class="flex gap-3">
             <x-ui.button type="submit">{{ __('Save user') }}</x-ui.button>
             <x-ui.button :href="$managedUser->exists ? route('tenant.users.show', $managedUser) : route('tenant.users.index')" variant="secondary">{{ __('Cancel') }}</x-ui.button>

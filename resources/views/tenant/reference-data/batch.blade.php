@@ -8,7 +8,7 @@
             <x-ui.input name="count" type="number" :label="__('Number of records')" :value="$count" min="1" max="25" required />
             <x-ui.button type="submit">{{ __('Prepare rows') }}</x-ui.button>
         </form>
-        <p>{{ __('Choose the number of records before entering data. All rows are saved together.') }}</p>
+        <x-ui.help :text="__('Choose the number of records before entering data. All rows are saved together.')" />
         <form method="POST" action="{{ route('tenant.'.$resource->value.'.batch-store') }}" class="space-y-4">
             @csrf
             @for ($index = 0; $index < $count; $index++)

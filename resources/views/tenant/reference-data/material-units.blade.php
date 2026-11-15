@@ -1,12 +1,20 @@
 @extends('layouts.tenant')
-@section('heading', __('Unit conversions'))
+@section('heading', $material->name)
+@section('subtitle', __('Material profile'))
+@section('actions')
+    <x-ui.button :href="route('tenant.materials.index')" variant="secondary" icon="arrow-return-left">{{ __('Materials') }}</x-ui.button>
+@endsection
 @section('crumbs')
     <li><a href="{{ route('tenant.materials.show', $material->id) }}">{{ $material->name }}</a></li>
 @endsection
 @section('content')
-    <div class="mx-auto max-w-5xl space-y-5">
-        @include('tenant.reference-data.intro', ['resource' => \App\Enums\ReferenceResource::UNITS, 'title' => $material->name])
-        <x-ui.alert>{{ __('Quantities are normalized to the default unit for this material. Each conversion rate is the number of default units in one selected unit.') }}</x-ui.alert>
+    <div class="space-y-4">
+        <x-ui.resource-header :title="$material->name">
+            <x-ui.badge :tone="$material->is_active ? 'success' : 'neutral'">{{ $material->is_active ? __('Active') : __('Inactive') }}</x-ui.badge>
+            <x-ui.badge tone="info">{{ $material->type === 'manufactured' ? __('Manufactured material') : __('Base material') }}</x-ui.badge>
+        </x-ui.resource-header>
+        @include('tenant.materials.tabs', ['activeMaterialTab' => 'units'])
+        <x-ui.help :text="__('Quantities are normalized to the default unit for this material. Each conversion rate is the number of default units in one selected unit.')" />
         <x-ui.card :title="__('Unit conversions')" :subtitle="__('Existing conversions are preserved to protect stored quantities. Additional units may be added.')">
             <form method="POST" action="{{ route('tenant.materials.units.store', $material->id) }}" class="space-y-5">
                 @csrf
@@ -18,7 +26,7 @@
                 @foreach ($mappings->whereNull('default_slot')->values() as $index => $mapping)
                     <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800">
                         <span class="font-medium">{{ $units->firstWhere('id', $mapping->unit_id)?->name }}</span>
-                        <span dir="ltr" class="font-mono">1 = {{ $mapping->rate_to_default }} {{ $units->firstWhere('id', $defaultId)?->code }}</span>
+                        <span dir="ltr" class="font-mono">1 = {{ display_decimal($mapping->rate_to_default) }} {{ $units->firstWhere('id', $defaultId)?->code }}</span>
                         <input type="hidden" name="conversions[{{ $index }}][unit_id]" value="{{ $mapping->unit_id }}">
                         <input type="hidden" name="conversions[{{ $index }}][rate_to_default]" value="{{ $mapping->rate_to_default }}">
                     </div>

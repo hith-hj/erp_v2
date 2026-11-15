@@ -2,7 +2,7 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
             <span class="grid size-10 place-items-center rounded-xl bg-primary/10 text-accent"><x-ui.icon name="journal-bookmark" /></span>
-            <div><h2 class="text-base font-semibold">{{ __('Material cost accounts') }}</h2><p class="text-sm text-slate-500">{{ __('Cost classifications for this material.') }}</p></div>
+            <div><h2 class="text-base font-semibold">{{ __('Material cost accounts') }}</h2><x-ui.help :text="__('Cost classifications for this material.')" :label="__('Material cost accounts')" /></div>
             <x-ui.badge tone="neutral">{{ number_format($costAccounts->total()) }}</x-ui.badge>
         </div>
         @if (tenant_can('accounts.create') && $material->is_active)

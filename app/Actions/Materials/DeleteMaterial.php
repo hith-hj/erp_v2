@@ -20,6 +20,7 @@ final class DeleteMaterial
             Material::withTrashed()->orderBy('id')->lockForUpdate()->first();
             $record = Material::query()->lockForUpdate()->findOrFail($id);
             app(\App\Services\Finance\TradeReferenceGuard::class)->archive($record);
+            app(\App\Services\Manufacturing\ManufacturingReferenceGuard::class)->archive($record);
             if (\App\Models\Operational\Account::withTrashed()->where('material_id', $id)->exists()
                 || Material::withTrashed()->where('parent_id', $id)->exists()
                 || StockMovement::query()->where('material_id', $id)->exists()

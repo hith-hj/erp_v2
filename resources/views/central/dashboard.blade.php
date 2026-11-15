@@ -19,7 +19,7 @@
                 ['label' => 'Plans', 'value' => $planCount, 'icon' => 'card-checklist'],
                 ['label' => 'Databases', 'value' => $databaseCount, 'icon' => 'database'],
                 ['label' => 'Active databases', 'value' => $activeDatabaseCount, 'icon' => 'database-check'],
-                ['label' => 'Storage used', 'value' => number_format($totalSizeBytes / 1048576, 2).' MB', 'icon' => 'hdd-stack'],
+                ['label' => 'Storage used', 'value' => number_format($totalSizeBytes / 1048576, 3).' MB', 'icon' => 'hdd-stack'],
             ];
         @endphp
 

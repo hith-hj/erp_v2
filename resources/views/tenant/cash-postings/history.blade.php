@@ -16,7 +16,7 @@
                         @if ($posting->reverses_id)<span class="block font-mono text-xs text-slate-500" dir="ltr">{{ $posting->reverses_id }}</span>@endif
                     </x-ui.table.cell>
                     <x-ui.table.cell>{{ $posting->cashier?->name }}@if ($posting->destination)<span class="block text-xs text-slate-500">{{ __('To') }} {{ $posting->destination->name }}</span>@endif</x-ui.table.cell>
-                    <x-ui.table.cell><span dir="ltr" class="font-mono text-base font-semibold tabular-nums">{{ $posting->amount }} {{ $posting->currency_code }}</span></x-ui.table.cell>
+                    <x-ui.table.cell><span dir="ltr" class="font-mono text-base font-semibold tabular-nums">{{ display_decimal($posting->amount) }} {{ $posting->currency_code }}</span></x-ui.table.cell>
                     <x-ui.table.cell><span class="block max-w-xs whitespace-pre-wrap break-words">{{ $posting->reason }}</span><details class="mt-1 text-xs text-slate-400"><summary class="cursor-pointer">{{ __('Reference') }}</summary><span class="font-mono" dir="ltr">{{ $posting->id }}</span></details></x-ui.table.cell>
                     <x-ui.table.cell>
                         @if (tenant_can('cash-postings.reverse') && $posting->kind !== 'reversal' && ! $posting->reversal)

@@ -305,13 +305,15 @@ it('configures material-specific defaults and displays exact unit conversions', 
     $payload['version'] = $other->version;
     $payload['conversions'][0]['rate_to_default'] = '24';
     $this->post($this->base.'/materials/'.$other->id.'/units', $payload)->assertRedirect()->assertSessionHasNoErrors();
-    $this->get($this->base.'/units')->assertOk()->assertSee('Default unit by material')->assertSee('Screws')->assertSee('Bolts')->assertSee('12.12500000')->assertSee('24.00000000');
+    $this->get($this->base.'/units')->assertOk()->assertDontSee('Default unit by material')->assertDontSee('Screws')->assertDontSee('Bolts');
+    $this->get($this->base.'/units/'.$box->id.'?section=materials')->assertOk()->assertSee('Default unit by material')->assertSee('Screws')->assertSee('Bolts')->assertSee('12.125')->assertSee('24.000');
+    $this->get($this->base.'/units/'.$piece->id.'?section=materials')->assertOk()->assertSee('Screws')->assertSee('Bolts')->assertDontSee('12.125');
     ($this->openReferenceContext)();
     $service = app(App\Services\ReferenceData\ReferenceDataService::class);
     expect($service->normalizeQuantity($this->user, $material->id, $box->id, '0.1'))->toBe('1.2125')
         ->and($service->normalizeQuantity($this->user, $other->id, $box->id, '0.1'))->toBe('2.4')
         ->and($service->normalizeQuantity($this->user, $material->id, $piece->id, '0'))->toBe('0');
-    $this->get($this->base.'/materials/'.$material->id.'/units')->assertOk()->assertSee('12.12500000');
+    $this->get($this->base.'/materials/'.$material->id.'/units')->assertOk()->assertSee('12.125');
     $this->delete($this->base.'/units/'.$piece->id, ['version' => $piece->version])->assertSessionHasErrors('record');
     $this->delete($this->base.'/units/'.$box->id, ['version' => $box->version])->assertSessionHasErrors('record');
     expect(app(OperationalCopyCatalog::class)->resolve('include', ['materials']))->toContain('materials', 'units', 'material_units');
@@ -346,7 +348,9 @@ it('requires both material and unit permissions for configuring conversions', fu
     $this->post($this->base.'/materials/'.$material->id.'/units', ['version' => $material->version,
         'default_unit_id' => $unit->id, 'conversions' => []])->assertForbidden();
     $this->get($this->base.'/units')->assertOk()->assertDontSee('Restricted')->assertDontSee('Default unit by material');
+    $this->get($this->base.'/units/'.$unit->id.'?section=materials')->assertOk()->assertDontSee('Restricted')->assertDontSee('Default unit by material');
     ($this->openReferenceContext)();
+    expect(fn () => app(App\Services\ReferenceData\ReferenceDataService::class)->unitMaterials($this->user, $unit->id))->toThrow(AuthorizationException::class);
     expect(App\Models\Operational\MaterialUnit::count())->toBe(0);
 });
 

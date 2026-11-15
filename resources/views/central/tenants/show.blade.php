@@ -90,7 +90,7 @@
                     <div class="flex justify-between">
                         <dt class="text-slate-500 dark:text-slate-400">{{ __('Storage used') }}</dt>
                         <dd class="tabular-nums">
-                            {{ number_format($usedSizeBytes / 1048576, 2) }} MB
+                            {{ number_format($usedSizeBytes / 1048576, 3) }} MB
                             @if ($maxTotalSizeMb !== null)
                                 / {{ $maxTotalSizeMb }} MB
                             @endif
@@ -144,7 +144,7 @@
                             </x-ui.badge>
                         </x-ui.table.cell>
 
-                        <x-ui.table.cell numeric>{{ number_format($database->size_bytes / 1048576, 2) }} MB</x-ui.table.cell>
+                        <x-ui.table.cell numeric>{{ number_format($database->size_bytes / 1048576, 3) }} MB</x-ui.table.cell>
 
                         <x-ui.table.cell>
                             @if ($database->is_default)

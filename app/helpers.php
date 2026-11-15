@@ -185,3 +185,9 @@ if (! function_exists('tenant_can')) {
         return $user instanceof App\Models\Primary\User && Illuminate\Support\Facades\Gate::forUser($user)->allows($ability);
     }
 }
+
+/** Format quantities, money and rates for display without changing stored precision. */
+function display_decimal(string|int|null $value): string
+{
+    return App\Support\DecimalDisplay::format($value);
+}

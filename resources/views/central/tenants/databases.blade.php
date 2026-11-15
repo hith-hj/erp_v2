@@ -49,7 +49,7 @@
                         </x-ui.table.cell>
 
                         <x-ui.table.cell numeric>
-                            {{ number_format($database->size_bytes / 1048576, 2) }} MB
+                            {{ number_format($database->size_bytes / 1048576, 3) }} MB
                         </x-ui.table.cell>
                     </x-ui.table.row>
                 @empty

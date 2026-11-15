@@ -125,6 +125,23 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                     Route::{$verb}($path, [App\Http\Controllers\Tenant\TradeDocumentController::class, $method])
                         ->defaults('tradeAbility', $ability)->name('documents.'.$name)->can('documents.'.$ability);
                 }
+                foreach ([
+                    ['get', '/manufacturing', 'index', 'index', 'view'],
+                    ['get', '/manufacturing/export', 'export', 'export', 'export'],
+                    ['get', '/manufacturing/recipes/create', 'form', 'recipes.create', 'create-recipe'],
+                    ['post', '/manufacturing/recipes', 'mutate', 'recipes.store', 'create-recipe'],
+                    ['get', '/manufacturing/recipes/{recipe}', 'recipe', 'recipes.show', 'view'],
+                    ['delete', '/manufacturing/recipes/{recipe}', 'mutate', 'recipes.destroy', 'delete-recipe'],
+                    ['get', '/manufacturing/create', 'form', 'create', 'create'],
+                    ['post', '/manufacturing', 'mutate', 'store', 'create'],
+                    ['get', '/manufacturing/{production}', 'show', 'show', 'view'],
+                    ['delete', '/manufacturing/{production}', 'mutate', 'destroy', 'delete'],
+                    ['post', '/manufacturing/{production}/post', 'mutate', 'post', 'post'],
+                    ['post', '/manufacturing/{production}/reverse', 'mutate', 'reverse', 'reverse'],
+                ] as [$verb, $path, $method, $name, $ability]) {
+                    Route::{$verb}($path, [App\Http\Controllers\Tenant\ManufacturingController::class, $method])
+                        ->defaults('manufacturingAbility', $ability)->name('manufacturing.'.$name)->can('manufacturing.'.$ability);
+                }
                 foreach (['accounts', 'cashiers'] as $resource) {
                     foreach ([
                         ['get', '', 'index', 'index', 'view'],

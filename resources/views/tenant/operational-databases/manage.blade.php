@@ -19,7 +19,7 @@
             <x-ui.button :href="request()->url()" variant="ghost">{{ __('Reset') }}</x-ui.button>
         </form>
         <x-ui.table.pagination :paginator="$users" />
-        <p>{{ __('Access changes apply only to users shown on this page.') }}</p>
+        <x-ui.help :text="__('Access changes apply only to users shown on this page.')" />
         @forelse ($databases as $database)
             <x-ui.card :title="$database->name">
                 <p class="mb-3">{{ __($database->status->value) }}{{ $database->is_default ? ' · '.__('Default') : '' }}</p>

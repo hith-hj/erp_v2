@@ -24,7 +24,7 @@
                     <legend class="px-2 font-medium">{{ __('Optional data copy') }}</legend>
                     <x-ui.select name="copy_mode" x-model="copyMode" :label="__('Initial database content')"
                         :options="['empty' => __('Empty database'), 'include' => __('Copy only selected tables'), 'exclude' => __('Copy all except selected tables')]" />
-                    <p x-show="copyMode === 'empty'" class="text-sm text-slate-600 dark:text-slate-300">{{ __('Creates all tables without business records or sample data.') }}</p>
+                    <x-ui.help x-show="copyMode === 'empty'" :text="__('Creates all tables without business records or sample data.')" />
                     <div x-show="copyMode !== 'empty'" x-cloak class="space-y-3">
                         <x-ui.select name="copy_source" :label="__('Source operational database')" :placeholder="__('Select a database')"
                             x-bind:disabled="copyMode === 'empty'"
@@ -38,12 +38,12 @@
                             <x-ui.checkbox name="copy_tables[]" :id="'copy-table-'.$table" :value="$table" x-bind:disabled="copyMode === 'empty'"
                                 :checked="in_array($table, old('copy_tables', []))" :label="$label" />
                             @if ($copyCatalog->relatedTables($table) !== [])
-                                <p class="ms-6 text-xs text-slate-500 dark:text-slate-400">{{ __('Related tables: :tables', ['tables' => collect($copyCatalog->relatedTables($table))->map(fn ($related) => $copyOptions[$related])->implode(', ')]) }}</p>
+                                <x-ui.help :text="__('Related tables: :tables', ['tables' => collect($copyCatalog->relatedTables($table))->map(fn ($related) => $copyOptions[$related])->implode(', ')])" />
                             @endif
                         @endforeach
-                        <p class="text-sm text-slate-600 dark:text-slate-300">{{ __('Required related tables are included automatically. Exclusions that remove required data must also exclude the dependent tables.') }}</p>
-                        <p x-show="copyMode === 'exclude'" class="text-sm text-slate-600 dark:text-slate-300">{{ __('Excluded tables remain empty. No tables are deleted from either database.') }}</p>
-                        <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">{{ __('Copies all selected records, including archived records. Sample data is skipped.') }}</p>
+                        <x-ui.help :text="__('Required related tables are included automatically. Exclusions that remove required data must also exclude the dependent tables.')" />
+                        <x-ui.help x-show="copyMode === 'exclude'" :text="__('Excluded tables remain empty. No tables are deleted from either database.')" />
+                        <x-ui.help :text="__('Copies all selected records, including archived records. Sample data is skipped.')" />
                         @error('copy_tables') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
                     </div>
                 </fieldset>

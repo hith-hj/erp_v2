@@ -17,12 +17,12 @@
                 <div class="min-w-0">
                     <p class="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{{ __('Your workspace') }}</p>
                     <h2 id="workspace-welcome" class="break-words text-2xl font-semibold tracking-tight sm:text-3xl">{{ __('Welcome back, :name.', ['name' => $dashboardUser->name]) }}</h2>
-                    <p class="mt-2 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-300">{{ __('Continue your daily tasks in your workspace’s active operational database.') }}</p>
+                    <x-ui.help :text="__('Continue your daily tasks in your workspace’s active operational database.')" />
                 </div>
                 <div class="min-w-0 rounded-xl border border-primary/15 bg-white/80 p-4 dark:bg-slate-900/80 lg:w-80 lg:shrink-0">
                     <p class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('Current operational database') }}</p>
                     <p class="mt-2 break-words text-base font-semibold">{{ $selectedOperationalDatabase?->name ?? __('No database selected') }}</p>
-                    <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ $selectedOperationalDatabase ? __('Your operational screens use this database.') : (tenant_can('databases.select') ? __('Select a database below to start working with its records.') : __('Contact your administrator to enable access to the active workspace database.')) }}</p>
+                    <x-ui.help :text="$selectedOperationalDatabase ? __('Your operational screens use this database.') : (tenant_can('databases.select') ? __('Select a database below to start working with its records.') : __('Contact your administrator to enable access to the active workspace database.'))" />
                 </div>
             </div>
         </section>
@@ -31,7 +31,7 @@
             @php
                 $metrics = [
                     ['label' => __('Accessible operational databases'), 'value' => number_format($accessibleOperationalDatabaseCount), 'hint' => __('Active databases granted to your account'), 'icon' => 'database'],
-                    ['label' => __('Storage used'), 'value' => number_format($accessibleStorageBytes / 1048576, 1).' MB', 'hint' => __('Across your accessible databases'), 'icon' => 'hdd-stack'],
+                    ['label' => __('Storage used'), 'value' => number_format($accessibleStorageBytes / 1048576, 3).' MB', 'hint' => __('Across your accessible databases'), 'icon' => 'hdd-stack'],
                     ['label' => $canManageUsers ? __('Active team members') : __('Assigned roles'), 'value' => number_format($canManageUsers ? $activeUserCount : $dashboardRoles->count()), 'hint' => $canManageUsers ? __('Current active accounts in this workspace') : __('Your roles define what you can do'), 'icon' => 'people'],
                 ];
             @endphp
@@ -41,7 +41,7 @@
                         <div><p class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ $metric['label'] }}</p><p class="mt-2 text-3xl font-semibold tabular-nums">{{ $metric['value'] }}</p></div>
                         <span class="rounded-lg bg-primary/10 p-2.5 text-primary"><x-ui.icon :name="$metric['icon']" /></span>
                     </div>
-                    <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">{{ $metric['hint'] }}</p>
+                    <x-ui.help :text="$metric['hint']" :label="$metric['label']" />
                 </x-ui.card>
             @endforeach
         </div>
@@ -56,7 +56,7 @@
                             <li class="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
                                 <div class="flex min-w-0 flex-1 items-center gap-3">
                                     <span class="shrink-0 rounded-lg bg-slate-100 p-3 dark:bg-slate-800"><x-ui.icon name="database" /></span>
-                                    <div class="min-w-0"><p class="break-words text-sm font-semibold">{{ $database->name }}</p><p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ strtoupper($database->driver->value) }} · {{ number_format($database->size_bytes / 1048576, 1) }} MB @if ($database->is_default) · {{ __('Default') }} @endif</p></div>
+                                    <div class="min-w-0"><p class="break-words text-sm font-semibold">{{ $database->name }}</p><p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ strtoupper($database->driver->value) }} · {{ number_format($database->size_bytes / 1048576, 3) }} MB @if ($database->is_default) · {{ __('Default') }} @endif</p></div>
                                 </div>
                                 @if ($selectedOperationalDatabase?->id === $database->id)
                                     <x-ui.badge tone="success">{{ __('Selected') }}</x-ui.badge>
@@ -72,7 +72,7 @@
                             <li class="px-5 py-10 text-center">
                                 <x-ui.icon name="database-exclamation" class="text-3xl text-slate-400" />
                                 <p class="mt-3 text-sm font-semibold">{{ __('No databases available yet') }}</p>
-                                <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500 dark:text-slate-400">{{ __('Ask your administrator to grant access to an active operational database.') }}</p>
+                                <x-ui.help :text="__('Ask your administrator to grant access to an active operational database.')" />
                                 @can('databases.select')
                                     <div class="mt-4"><x-ui.button :href="route('tenant.database-management.index')" variant="secondary">{{ __('Manage databases') }}</x-ui.button></div>
                                 @endcan
@@ -102,9 +102,9 @@
                     @endphp
                     <div class="grid gap-3 sm:grid-cols-2">
                         @foreach ($quickActions as $action)
-                            <a href="{{ route($action['route']) }}" class="rounded-xl border border-slate-200 p-4 transition hover:border-primary/50 hover:bg-primary/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary dark:border-slate-700">
-                                <x-ui.icon :name="$action['icon']" class="text-lg text-primary" /><p class="mt-2 text-sm font-semibold">{{ $action['label'] }}</p><p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ $action['hint'] }}</p>
-                            </a>
+                            <div class="flex items-start justify-between gap-2 rounded-xl border border-slate-200 p-4 dark:border-slate-700"><a href="{{ route($action['route']) }}" class="min-w-0 flex-1 hover:text-accent">
+                                <x-ui.icon :name="$action['icon']" class="text-lg text-primary" /><p class="mt-2 text-sm font-semibold">{{ $action['label'] }}</p>
+                            </a><x-ui.help :text="$action['hint']" :label="$action['label']" /></div>
                         @endforeach
                     </div>
                 </x-ui.card>
@@ -126,7 +126,7 @@
                         <div><dt class="text-xs text-slate-500 dark:text-slate-400">{{ __('Roles') }}</dt><dd class="mt-1 break-words font-medium">{{ $dashboardRoles->join(', ') ?: __('No roles assigned') }}</dd></div>
                         <div><dt class="text-xs text-slate-500 dark:text-slate-400">{{ __('Primary database') }}</dt><dd class="mt-1 break-words font-medium">{{ $primaryDatabase?->name ?? __('Not provisioned') }}</dd></div>
                     </dl>
-                    <p class="mt-5 rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-500 dark:bg-slate-800 dark:text-slate-400">{{ __('Database access requires both an active database and a grant to your account.') }}</p>
+                    <x-ui.help :text="__('Database access requires both an active database and a grant to your account.')" />
                 </x-ui.card>
             </div>
         </div>

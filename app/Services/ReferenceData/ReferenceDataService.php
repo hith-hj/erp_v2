@@ -25,9 +25,6 @@ final class ReferenceDataService
     {
         app(OperationalAccess::class)->authorize($actor, $resource->value.'.view');
         $query = ($resource->model())::query();
-        if ($resource === ReferenceResource::UNITS && \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('materials.view')) {
-            $query->withCount('materialUnits')->with(['materialUnits' => fn ($query) => $query->with(['material', 'defaultUnit'])->orderBy('material_id')->limit(5)]);
-        }
         if ($resource === ReferenceResource::PARTNERS) {
             $query->with(['types', 'details']);
             $input = \Illuminate\Support\Facades\Validator::make($filters, ['type' => ['nullable', 'ulid']])->validate();
@@ -98,6 +95,16 @@ final class ReferenceDataService
             'units' => \App\Models\Operational\Unit::query()->orderBy('name')->get(),
             'mappings' => \App\Models\Operational\MaterialUnit::query()->where('material_id', $id)->get(),
         ];
+    }
+
+    public function unitMaterials(User $actor, string $id): LengthAwarePaginator
+    {
+        app(OperationalAccess::class)->authorize($actor, 'units.view');
+        app(OperationalAccess::class)->authorize($actor, 'materials.view');
+
+        return \App\Models\Operational\Unit::query()->findOrFail($id)->materialUnits()
+            ->with(['material', 'defaultUnit'])->orderBy('material_id')
+            ->paginate(25, ['*'], 'materials_page')->withQueryString();
     }
 
     public function configureMaterialUnits(User $actor, string $id, array $data): void

@@ -15,7 +15,7 @@
 --}}
 @props(['stickyHead' => false])
 
-<div {{ $attributes->class('overflow-x-auto rounded-xl bg-white ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800') }}>
+<div {{ $attributes->class('ui-table overflow-x-auto rounded-xl bg-white ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800') }}>
     <table class="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
         @isset($head)
             <thead @class([

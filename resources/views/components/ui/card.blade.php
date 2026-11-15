@@ -16,13 +16,13 @@
 ]) }}>
     @if ($title || $subtitle || isset($header))
         <header class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800 sm:px-5">
-            <div class="min-w-0">
+            <div @class(['min-w-0', 'flex flex-wrap items-center gap-1' => request()->routeIs('tenant.*')])>
                 @if ($title)
                     <h2 class="text-sm font-semibold">{{ $title }}</h2>
                 @endif
 
                 @if ($subtitle)
-                    <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{{ $subtitle }}</p>
+                    @if (request()->routeIs('tenant.*'))<x-ui.help :text="$subtitle" :label="$title" />@else<p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{{ $subtitle }}</p>@endif
                 @endif
             </div>
 

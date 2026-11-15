@@ -14,9 +14,6 @@
 @section('content')
     <div class="space-y-4">
         @include('tenant.reference-data.intro')
-        @if ($resource === \App\Enums\ReferenceResource::UNITS)
-            <x-ui.alert>{{ __('Default units and conversion rates belong to each material. Configure them from the material page.') }}</x-ui.alert>
-        @endif
         <x-ui.table.toolbar>
             @if ($resource === \App\Enums\ReferenceResource::PARTNERS)
                 <div class="lg:w-56"><x-ui.select name="type" :label="__('Partner type')" :options="$types->pluck('name', 'id')" :value="request('type')" :placeholder="__('All types')" /></div>
@@ -45,9 +42,7 @@
                     @if ($resource === \App\Enums\ReferenceResource::PARTNERS)
                         <x-ui.table.heading>{{ __('Status') }}</x-ui.table.heading>
                     @endif
-                    @if ($resource === \App\Enums\ReferenceResource::UNITS && tenant_can('materials.view'))
-                        <x-ui.table.heading>{{ __('Default unit by material') }}</x-ui.table.heading>
-                    @endif
+
                     <x-ui.table.heading>{{ __('Actions') }}</x-ui.table.heading>
                 </tr>
             </x-slot:head>
@@ -61,36 +56,11 @@
                         <x-ui.table.cell><div class="flex flex-wrap gap-1">@foreach ($record->types as $type)<x-ui.badge>{{ $type->name }}</x-ui.badge>@endforeach</div></x-ui.table.cell>
                     @endif
                     @if ($resource === \App\Enums\ReferenceResource::CURRENCIES)
-                        <x-ui.table.cell><span class="font-mono tabular-nums" dir="ltr">{{ $record->rate_to_default }}</span></x-ui.table.cell>
+                        <x-ui.table.cell><span class="font-mono tabular-nums" dir="ltr">{{ display_decimal($record->rate_to_default) }}</span></x-ui.table.cell>
                         <x-ui.table.cell>@if ($record->is_default)<x-ui.badge tone="success" icon="star-fill">{{ __('Default') }}</x-ui.badge>@else<span class="text-slate-400">—</span>@endif</x-ui.table.cell>
                     @endif
                     @if ($resource === \App\Enums\ReferenceResource::PARTNERS)
                         <x-ui.table.cell><x-ui.badge :tone="$record->is_active ? 'success' : 'neutral'">{{ $record->is_active ? __('Active') : __('Inactive') }}</x-ui.badge></x-ui.table.cell>
-                    @endif
-                    @if ($resource === \App\Enums\ReferenceResource::UNITS && tenant_can('materials.view'))
-                        <x-ui.table.cell>
-                            <div class="space-y-2">
-                                @forelse ($record->materialUnits as $mapping)
-                                    <div class="flex flex-wrap items-center gap-2 text-xs">
-                                        @if ($mapping->material)
-                                            <a class="font-medium hover:text-accent" href="{{ route('tenant.materials.units', $mapping->material_id) }}">{{ $mapping->material->name }}</a>
-                                        @else
-                                            <span>{{ __('Archived material') }}</span>
-                                        @endif
-                                        @if ($mapping->default_slot === 1)
-                                            <x-ui.badge tone="success" icon="star-fill">{{ __('Default') }}</x-ui.badge>
-                                        @else
-                                            <span class="font-mono" dir="ltr">1 {{ $record->code }} = {{ $mapping->rate_to_default }} {{ $mapping->defaultUnit?->code }}</span>
-                                        @endif
-                                    </div>
-                                @empty
-                                    <span class="text-xs text-slate-500 dark:text-slate-400">{{ __('No material conversions configured.') }}</span>
-                                @endforelse
-                                @if ($record->material_units_count > $record->materialUnits->count())
-                                    <span class="text-xs text-slate-500">{{ __(':count more materials', ['count' => $record->material_units_count - $record->materialUnits->count()]) }}</span>
-                                @endif
-                            </div>
-                        </x-ui.table.cell>
                     @endif
                     <x-ui.table.actions>
                         <x-ui.table.action :href="route('tenant.'.$resource->value.'.show', $record->id)" icon="eye">{{ __('View') }}</x-ui.table.action>
@@ -100,7 +70,7 @@
                     </x-ui.table.actions>
                 </x-ui.table.row>
             @empty
-                <x-ui.table.row><x-ui.table.cell :colspan="$resource === \App\Enums\ReferenceResource::ACCOUNT_TYPES ? 2 : (in_array($resource, [\App\Enums\ReferenceResource::CURRENCIES, \App\Enums\ReferenceResource::PARTNERS], true) ? 5 : ($resource === \App\Enums\ReferenceResource::UNITS && tenant_can('materials.view') ? 4 : 3))"><x-ui.empty-state :icon="$resource->icon()" :title="__('No records found.')">{{ __('Create a record or adjust your filters to get started.') }}</x-ui.empty-state></x-ui.table.cell></x-ui.table.row>
+                <x-ui.table.row><x-ui.table.cell :colspan="$resource === \App\Enums\ReferenceResource::ACCOUNT_TYPES ? 2 : (in_array($resource, [\App\Enums\ReferenceResource::CURRENCIES, \App\Enums\ReferenceResource::PARTNERS], true) ? 5 : 3)"><x-ui.empty-state :icon="$resource->icon()" :title="__('No records found.')">{{ __('Create a record or adjust your filters to get started.') }}</x-ui.empty-state></x-ui.table.cell></x-ui.table.row>
             @endforelse
         </x-ui.table>
         <x-ui.table.pagination :paginator="$records" />

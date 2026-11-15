@@ -8,7 +8,8 @@ function decimal(value) {
 }
 
 function format(value) {
-    return `${value / scale}.${String(value % scale).padStart(8, '0')}`;
+    const displayed = (value + 50000n) / 100000n;
+    return `${displayed / 1000n}.${String(displayed % 1000n).padStart(3, '0')}`;
 }
 
 export function lineAmount(row) {
@@ -16,18 +17,18 @@ export function lineAmount(row) {
     return quantity === null || price === null ? null : (quantity * price + scale / 2n) / scale;
 }
 
-export function gridDestination(key, row, column, count, rtl = false) {
+export function gridDestination(key, row, column, count, rtl = false, columns = 4) {
     if (key === 'ArrowUp') row--;
     else if (key === 'ArrowDown' || key === 'Enter') row++;
     else if (key === 'ArrowLeft') column += rtl ? 1 : -1;
     else if (key === 'ArrowRight') column += rtl ? -1 : 1;
     else return null;
-    return row >= 0 && row < count && column >= 0 && column < 4 ? [row, column] : null;
+    return row >= 0 && row < count && column >= 0 && column < columns ? [row, column] : null;
 }
 
 export default function tradeLines(initial, materialUnits) {
     return {
-        rows: initial.length ? initial : [blank()], materialUnits, addCount: 5,
+        rows: initial.length ? initial : [blank()], materialUnits, addCount: 5, gridColumns: 4,
         units(row) { return this.materialUnits[row.material_id] ?? []; },
         changeMaterial(row) {
             const units = this.units(row);
@@ -66,7 +67,7 @@ export default function tradeLines(initial, materialUnits) {
                 this.$nextTick(() => this.focus(row + 1, column));
                 return;
             }
-            const destination = gridDestination(event.key, row, column, this.rows.length, getComputedStyle(this.$refs.lines).direction === 'rtl');
+            const destination = gridDestination(event.key, row, column, this.rows.length, getComputedStyle(this.$refs.lines).direction === 'rtl', this.gridColumns);
             if (destination) this.focus(...destination);
         },
     };

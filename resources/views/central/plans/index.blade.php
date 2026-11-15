@@ -52,7 +52,7 @@
                         @forelse ($limits as $key => $value)
                             <div class="flex items-baseline justify-between gap-4">
                                 <dt class="text-slate-500 dark:text-slate-400">{{ \App\Enums\PlanLimit::from($key)->label() }}</dt>
-                                <dd class="font-semibold tabular-nums text-slate-900 dark:text-slate-100">{{ number_format((float) $value, is_float($value) && floor($value) !== $value ? 2 : 0) }}</dd>
+                                <dd class="font-semibold tabular-nums text-slate-900 dark:text-slate-100">{{ number_format((float) $value, is_float($value) && floor($value) !== $value ? 3 : 0) }}</dd>
                             </div>
                         @empty
                             <div class="text-slate-500 dark:text-slate-400">{{ $plan->parent_id ? __('Inherited from parent') : __('Default limits apply') }}</div>

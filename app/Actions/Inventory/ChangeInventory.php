@@ -34,6 +34,7 @@ final class ChangeInventory
                 $record->save();
             } else {
                 app(\App\Services\Finance\TradeReferenceGuard::class)->archive($record);
+                app(\App\Services\Manufacturing\ManufacturingReferenceGuard::class)->archive($record);
                 if ($record->is_default || StockBalance::withTrashed()->where('inventory_id', $id)->where('quantity', '!=', '0')->exists()
                     || \App\Models\Operational\StockMovement::query()->where(fn ($query) => $query->where('inventory_id', $id)->orWhere('destination_id', $id))->exists()) {
                     throw ValidationException::withMessages(['record' => __('Default inventories and inventories with stock cannot be archived.')]);

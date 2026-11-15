@@ -131,9 +131,14 @@
             <div class="ms-[var(--sidebar-offset)] flex min-h-screen min-w-0 flex-col ">
                 @include('partials.topnav')
 
-                <main class="flex-1 px-4 pt-6 pb-8 sm:px-6 lg:px-8">
+                <main class="{{ $context === 'tenant' ? 'tenant-workspace' : '' }} flex-1 min-w-0 px-4 pt-6 pb-8 sm:px-6 lg:px-8">
                     <header class="mb-6 flex flex-wrap items-start justify-between gap-3">
                         <div class="min-w-0">
+                            @php
+                                $pageSubtitle = trim(strip_tags($__env->yieldContent('subtitle')));
+                                $subtitleIsHelp = $context === 'tenant' && preg_match('/[.。؟]$/u', $pageSubtitle) === 1 && ! str_contains($__env->yieldContent('subtitle'), '<');
+                            @endphp
+                            <div class="flex items-center gap-1">
                             <h1 class="text-xl font-semibold">
                                 @hasSection('heading')
                                     @yield('heading')
@@ -141,9 +146,13 @@
                                     @yield('title')
                                 @endif
                             </h1>
+                                @if ($subtitleIsHelp)<x-ui.help :text="$pageSubtitle" />@endif
+                            </div>
 
                             @hasSection('subtitle')
+                                @unless ($subtitleIsHelp)
                                 <p class="mt-1 text-sm text-slate-500">@yield('subtitle')</p>
+                                @endunless
                             @endif
                         </div>
 
