@@ -190,6 +190,7 @@ final class TenancyServiceProvider extends ServiceProvider
             }
         }
         foreach ([
+            'documents.view', 'documents.create', 'documents.update', 'documents.delete', 'documents.save', 'documents.pay', 'documents.check', 'documents.audit', 'documents.return', 'documents.refund', 'documents.apply-credit', 'documents.correct', 'documents.export',
             'accounts.view',
             'accounts.create',
             'accounts.update',

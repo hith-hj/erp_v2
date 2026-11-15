@@ -1,0 +1,103 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions\Finance;
+
+use App\Models\Operational\Currency;
+use App\Models\Operational\Inventory;
+use App\Models\Operational\Material;
+use App\Models\Operational\MaterialUnit;
+use App\Models\Operational\Partner;
+use App\Models\Operational\TradeDocument;
+use App\Models\Operational\TradeLine;
+use App\Models\Primary\User;
+use App\Services\Finance\DocumentAmounts;
+use App\Services\Tenancy\OperationalAccess;
+use Brick\Math\BigDecimal;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+final class CreateTradeDraft
+{
+    public function handle(User $actor, array $input, ?string $id = null): TradeDocument
+    {
+        app(OperationalAccess::class)->authorize($actor, $id === null ? 'documents.create' : 'documents.update');
+        $decimal = ['required', 'string', 'regex:/^(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,8})?$/D'];
+        $data = Validator::make($input, [
+            'kind' => ['required', Rule::in(['purchase', 'sale'])],
+            'partner_id' => ['required', 'ulid'], 'inventory_id' => ['required', 'ulid'],
+            'currency_id' => ['required', 'ulid'], 'reference' => ['nullable', 'string', 'max:100'],
+            'note' => ['nullable', 'string', 'max:5000'], 'mark' => ['nullable', 'integer', 'between:-32768,32767'], 'level' => ['nullable', 'integer', 'between:-32768,32767'],
+            'recorded_discount' => ['nullable', 'string', 'regex:/^(?:100|[0-9]{1,2})(?:\.[0-9]{1,8})?$/D'],
+            'request_key' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9_-]+$/D'],
+            'lines' => ['required', 'array', 'min:1', 'max:100'],
+            'lines.*.material_id' => ['required', 'ulid'], 'lines.*.unit_id' => ['required', 'ulid'],
+            'lines.*.quantity' => [...$decimal, 'not_regex:/^0(?:\.0+)?$/D'], 'lines.*.unit_price' => $decimal,
+            ...($id === null ? [] : ['version' => ['required', 'integer', 'min:1']]),
+        ])->validate();
+        $fingerprint = hash('sha256', json_encode([$actor->id, $data], JSON_THROW_ON_ERROR));
+
+        return app(\App\Services\Finance\TradeRetry::class)->run(TradeDocument::class, $data['request_key'], $fingerprint, fn () => TradeDocument::transactional(function () use ($actor, $data, $fingerprint, $id): TradeDocument {
+            $editing = $id === null ? null : TradeDocument::query()->lockForUpdate()->findOrFail($id);
+            if ($editing !== null && $editing->status !== 'draft') {
+                throw ValidationException::withMessages(['record' => __('Only drafts can be edited.')]);
+            }
+            // Serializes same-partner draft creation and retry keys without touching stock.
+            $partner = Partner::query()->lockForUpdate()->findOrFail($data['partner_id']);
+            if ($id === null && ($existing = TradeDocument::withTrashed()->where('request_key', $data['request_key'])->first())) {
+                if ($existing->trashed()) {
+                    throw ValidationException::withMessages(['request_key' => __('This draft was deleted. Use a new request key.')]);
+                }
+                if (! hash_equals($existing->fingerprint, $fingerprint)) {
+                    throw ValidationException::withMessages(['request_key' => __('This request key was already used with different data.')]);
+                }
+
+                return $existing;
+            }
+            $role = $data['kind'] === 'purchase' ? 'vendor' : 'customer';
+            if (! $partner->is_active || ! $partner->types()->whereRaw('LOWER(code) = ?', [$role])->exists()) {
+                throw ValidationException::withMessages(['partner_id' => $role === 'vendor'
+                    ? __('Purchases require an active partner classified as Vendor (code VENDOR).')
+                    : __('Sales require an active partner classified as Customer (code CUSTOMER).')]);
+            }
+            Inventory::query()->where('is_active', true)->findOrFail($data['inventory_id']);
+            $currency = Currency::query()->findOrFail($data['currency_id']);
+            $amounts = app(DocumentAmounts::class);
+            $lines = [];
+            foreach ($data['lines'] as $line) {
+                $line = \Illuminate\Support\Arr::only($line, ['material_id', 'unit_id', 'quantity', 'unit_price']);
+                Material::query()->where('is_active', true)->findOrFail($line['material_id']);
+                $mapping = MaterialUnit::query()->where('material_id', $line['material_id'])->where('unit_id', $line['unit_id'])->firstOrFail();
+                $normalized = BigDecimal::of($line['quantity'])->multipliedBy($mapping->rate_to_default)->strippedOfTrailingZeros();
+                if ($normalized->getScale() > 16 || $normalized->isGreaterThanOrEqualTo('1000000000000000000000000')) {
+                    throw ValidationException::withMessages(['lines' => __('The normalized quantity exceeds supported precision.')]);
+                }
+                $lines[] = [...$line, 'default_unit_id' => $mapping->default_unit_id, 'conversion_rate' => $mapping->rate_to_default,
+                    'normalized_quantity' => (string) $normalized, 'total' => $amounts->line($line['quantity'], $line['unit_price'])];
+            }
+            $attributes = [
+                'kind' => $data['kind'], 'status' => 'draft', 'partner_id' => $partner->id,
+                'inventory_id' => $data['inventory_id'], 'currency_id' => $currency->id, 'currency_code' => $currency->code, 'currency_rate' => $currency->rate_to_default, 'rate_base_id' => Currency::query()->where('default_slot', 1)->value('id'),
+                'reference' => $data['reference'] ?? null, 'note' => $data['note'] ?? null, 'mark' => $data['mark'] ?? 0, 'level' => $data['level'] ?? 0, 'recorded_discount' => $data['recorded_discount'] ?? null, 'total' => $amounts->total(array_column($lines, 'total')),
+                'request_key' => $data['request_key'], 'fingerprint' => $fingerprint, 'created_by_user_id' => $actor->id,
+            ];
+            if ($editing === null) {
+                $document = TradeDocument::create($attributes);
+            } else {
+                unset($attributes['request_key'], $attributes['fingerprint'], $attributes['created_by_user_id']);
+                $document = $editing;
+                $document->fill($attributes)->saveWithVersion((int) $data['version']);
+                foreach (TradeLine::query()->where('trade_document_id', $id)->get() as $oldLine) {
+                    $oldLine->delete();
+                }
+            }
+            foreach ($lines as $line) {
+                TradeLine::create([...$line, 'trade_document_id' => $document->id, 'created_by_user_id' => $actor->id]);
+            }
+
+            return $document;
+        }));
+    }
+}

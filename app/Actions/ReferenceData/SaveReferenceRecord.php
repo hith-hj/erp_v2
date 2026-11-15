@@ -38,6 +38,10 @@ final class SaveReferenceRecord
                     }
                     $record->default_slot = 1;
                 }
+                if ($record instanceof PartnerType && $record->exists && ($attributes['code'] ?? $record->code) !== $record->code
+                    && \App\Models\Operational\TradeDocument::withTrashed()->whereIn('partner_id', $record->partners()->select('partners.id'))->exists()) {
+                    throw ValidationException::withMessages(['code' => __('A classification code referenced by trade history cannot be changed.')]);
+                }
                 $record->fill($attributes);
                 if ($id === null) {
                     $record->save();
@@ -49,6 +53,12 @@ final class SaveReferenceRecord
                     $types = PartnerType::query()->whereKey($data['type_ids'])->lockForUpdate()->get();
                     if ($types->count() !== count($data['type_ids'])) {
                         throw ValidationException::withMessages(['type_ids' => __('Select available partner types.')]);
+                    }
+                    foreach (['purchase' => 'vendor', 'sale' => 'customer'] as $kind => $code) {
+                        if (\App\Models\Operational\TradeDocument::withTrashed()->where('partner_id', $record->id)->where('kind', $kind)->exists()
+                            && ! $types->contains(fn ($type) => mb_strtolower($type->code) === $code)) {
+                            throw ValidationException::withMessages(['type_ids' => __('Partner classifications referenced by trade history must be retained.')]);
+                        }
                     }
                     $existing = $record->types()->pluck('partner_types.id')->all();
                     $sync = [];

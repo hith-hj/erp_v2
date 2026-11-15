@@ -1,0 +1,330 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\Operational\Inventory;
+use App\Models\Operational\Material;
+use App\Models\Operational\MaterialUnit;
+use App\Models\Operational\StockBalance;
+use App\Models\Operational\StockMovement;
+use App\Models\Operational\Unit;
+use App\Models\Primary\Role;
+use App\Services\Database\TenantConnectionManager;
+use App\Services\Tenancy\OperationalDatabaseContext;
+use App\Services\Tenancy\TenantContext;
+use Database\Seeders\Primary\RbacSeeder;
+use Illuminate\Support\Str;
+
+beforeEach(function () {
+    $this->tenant = create_tenant_with_domain('trade.localhost');
+    create_tenant_primary_database($this->tenant);
+    $this->seed(RbacSeeder::class);
+    $this->database = create_operational_database($this->tenant);
+    $this->user = create_tenant_user();
+    $this->user->roles()->attach(Role::where('name', 'admin')->sole());
+    grant_operational_database_access($this->user, $this->database);
+    $this->actingAs($this->user, 'tenant');
+    $this->openStockContext = function (): void {
+        app(TenantContext::class)->setTenant($this->tenant);
+        app(TenantConnectionManager::class)->initializeTenant($this->tenant);
+        app(TenantConnectionManager::class)->initialize($this->database);
+        app(OperationalDatabaseContext::class)->setOperationalDatabase($this->database);
+    };
+    ($this->openStockContext)();
+    $this->source = Inventory::create(['name' => 'Main warehouse', 'is_active' => true]);
+    $this->destination = Inventory::create(['name' => 'Second warehouse', 'is_active' => true]);
+    $this->material = Material::create(['name' => 'Steel']);
+    $this->piece = Unit::create(['name' => 'Piece', 'code' => 'PC']);
+    $this->box = Unit::create(['name' => 'Box', 'code' => 'BOX']);
+    MaterialUnit::create(['material_id' => $this->material->id, 'unit_id' => $this->piece->id,
+        'default_unit_id' => $this->piece->id, 'rate_to_default' => '1', 'default_slot' => 1]);
+    MaterialUnit::create(['material_id' => $this->material->id, 'unit_id' => $this->box->id,
+        'default_unit_id' => $this->piece->id, 'rate_to_default' => '12.125']);
+    $this->movement = fn (array $overrides = []): array => array_replace([
+        'kind' => 'receipt', 'inventory_id' => $this->source->id, 'material_id' => $this->material->id,
+        'unit_id' => $this->box->id, 'quantity' => '0.1', 'reason' => 'Opening stock', 'request_key' => (string) Str::ulid(),
+    ], $overrides);
+    $this->base = 'http://trade.localhost';
+});
+
+it('keeps drafts stock neutral and posts stock and bill atomically on save', function () {
+    $currency = App\Models\Operational\Currency::create(['name' => 'Dollar', 'code' => 'USD', 'rate_to_default' => '1']);
+    $partner = App\Models\Operational\Partner::create(['name' => 'Vendor', 'code' => 'V1', 'is_active' => true]);
+    $type = App\Models\Operational\PartnerType::create(['name' => 'Vendor', 'code' => 'VENDOR']);
+    $partner->types()->attach($type, ['id' => (string) Str::ulid()]);
+    $data = ['kind' => 'purchase', 'partner_id' => $partner->id, 'inventory_id' => $this->source->id,
+        'currency_id' => $currency->id, 'request_key' => (string) Str::ulid(),
+        'lines' => [['material_id' => $this->material->id, 'unit_id' => $this->box->id, 'quantity' => '0.1', 'unit_price' => '2']]];
+    $document = app(App\Services\Finance\TradeDocumentService::class)->create($this->user, $data);
+    expect(StockMovement::count())->toBe(0)->and(App\Models\Operational\TradeBill::count())->toBe(0);
+    expect(app(App\Services\Finance\TradeDocumentService::class)->create($this->user, $data)->id)->toBe($document->id);
+    app(App\Services\Finance\TradeDocumentService::class)->save($this->user, $document->id, 1);
+    expect(StockBalance::sole()->quantity)->toBe('1.2125');
+    foreach (['/documents', '/documents/create', '/documents/'.$document->id] as $path) {
+        $this->get($this->base.$path)->assertOk();
+    }
+    ($this->openStockContext)();
+    expect(App\Models\Operational\TradeBill::sole()->outstanding)->toBe('0.20000000');
+});
+
+it('rolls stock and bill back when the draft version is stale', function () {
+    $currency = App\Models\Operational\Currency::create(['name' => 'Dollar', 'code' => 'USD', 'rate_to_default' => '1']);
+    $partner = App\Models\Operational\Partner::create(['name' => 'Vendor', 'code' => 'V1', 'is_active' => true]);
+    $type = App\Models\Operational\PartnerType::create(['name' => 'Vendor', 'code' => 'vendor']);
+    $partner->types()->attach($type, ['id' => (string) Str::ulid()]);
+    $document = app(App\Actions\Finance\CreateTradeDraft::class)->handle($this->user, [
+        'kind' => 'purchase', 'partner_id' => $partner->id, 'inventory_id' => $this->source->id,
+        'currency_id' => $currency->id, 'request_key' => (string) Str::ulid(),
+        'lines' => [['material_id' => $this->material->id, 'unit_id' => $this->piece->id, 'quantity' => '1', 'unit_price' => '2']],
+    ]);
+    expect(fn () => app(App\Actions\Finance\SaveTradeDocument::class)->handle($this->user, $document->id, 99))->toThrow(App\Exceptions\StaleRecordException::class);
+    expect(StockMovement::count())->toBe(0)->and(StockBalance::count())->toBe(0)->and(App\Models\Operational\TradeBill::count())->toBe(0);
+});
+it('settles across currencies with a suggested rate and optional override', function () {
+    $usd = App\Models\Operational\Currency::create(['name' => 'Dollar', 'code' => 'USD', 'rate_to_default' => '1']);
+    $usd->default_slot = 1;
+    $usd->save();
+    $eur = App\Models\Operational\Currency::create(['name' => 'Euro', 'code' => 'EUR', 'rate_to_default' => '1.1']);
+    $cashier = App\Models\Operational\Cashier::create(['name' => 'Euro safe', 'currency_id' => $eur->id, 'is_active' => true]);
+    app(App\Actions\Finance\PostCash::class)->handle($this->user, ['kind' => 'deposit', 'cashier_id' => $cashier->id, 'amount' => '100', 'reason' => 'Opening', 'request_key' => (string) Str::ulid()]);
+    $partner = App\Models\Operational\Partner::create(['name' => 'Vendor', 'code' => 'V1', 'is_active' => true]);
+    $type = App\Models\Operational\PartnerType::create(['name' => 'Vendor', 'code' => 'vendor']);
+    $partner->types()->attach($type, ['id' => (string) Str::ulid()]);
+    $document = app(App\Actions\Finance\CreateTradeDraft::class)->handle($this->user, [
+        'kind' => 'purchase', 'partner_id' => $partner->id, 'inventory_id' => $this->source->id,
+        'currency_id' => $usd->id, 'request_key' => (string) Str::ulid(),
+        'lines' => [['material_id' => $this->material->id, 'unit_id' => $this->piece->id, 'quantity' => '1', 'unit_price' => '100']],
+    ]);
+    app(App\Actions\Finance\SaveTradeDocument::class)->handle($this->user, $document->id, 1);
+    $input = ['cashier_id' => $cashier->id, 'amount' => '10', 'reason' => 'Installment', 'request_key' => (string) Str::ulid()];
+    $action = app(App\Actions\Finance\SettleTradeBill::class);
+    $first = $action->handle($this->user, $document->id, $input);
+    expect($first->bill_amount)->toBe('11.00000000')->and($cashier->fresh()->balance)->toBe('90');
+    expect($action->handle($this->user, $document->id, $input)->id)->toBe($first->id);
+    $second = $action->handle($this->user, $document->id, [...$input, 'rate' => '1.2', 'request_key' => (string) Str::ulid()]);
+    expect($second->bill_amount)->toBe('12.00000000')->and(App\Models\Operational\TradeBill::sole()->outstanding)->toBe('77.00000000');
+    expect($eur->fresh()->rate_to_default)->toBe('1.10000000');
+});
+
+it('rejects unknown approval operations before any database mutation', function () {
+    expect(fn () => app(App\Actions\Finance\ApproveTradeDocument::class)->handle($this->user, (string) Str::ulid(), 'draft', 1))
+        ->toThrow(Symfony\Component\HttpKernel\Exception\HttpException::class);
+});
+
+it('preserves original lines and supports paid return credits and cross-currency refunds', function () {
+    $usd = App\Models\Operational\Currency::create(['name' => 'Dollar', 'code' => 'USD', 'rate_to_default' => '1']);
+    $usd->default_slot = 1;
+    $usd->save();
+    $eur = App\Models\Operational\Currency::create(['name' => 'Euro', 'code' => 'EUR', 'rate_to_default' => '2']);
+    $safe = App\Models\Operational\Cashier::create(['name' => 'Euro safe', 'currency_id' => $eur->id, 'is_active' => true]);
+    app(App\Actions\Finance\PostCash::class)->handle($this->user, ['kind' => 'deposit', 'cashier_id' => $safe->id, 'amount' => '100', 'reason' => 'Opening', 'request_key' => (string) Str::ulid()]);
+    $partner = App\Models\Operational\Partner::create(['name' => 'Vendor', 'code' => 'V', 'is_active' => true]);
+    $type = App\Models\Operational\PartnerType::create(['name' => 'Vendor', 'code' => 'vendor']);
+    $partner->types()->attach($type, ['id' => (string) Str::ulid()]);
+    $document = app(App\Actions\Finance\CreateTradeDraft::class)->handle($this->user, [
+        'kind' => 'purchase', 'partner_id' => $partner->id, 'inventory_id' => $this->source->id,
+        'currency_id' => $usd->id, 'request_key' => (string) Str::ulid(),
+        'lines' => [['material_id' => $this->material->id, 'unit_id' => $this->piece->id, 'quantity' => '10', 'unit_price' => '10']],
+    ]);
+    app(App\Actions\Finance\SaveTradeDocument::class)->handle($this->user, $document->id, 1);
+    app(App\Actions\Finance\SettleTradeBill::class)->handle($this->user, $document->id, ['cashier_id' => $safe->id, 'amount' => '50', 'reason' => 'Pay', 'request_key' => (string) Str::ulid()]);
+    $line = App\Models\Operational\TradeLine::sole();
+    $action = app(App\Actions\Finance\ReturnTradeMaterials::class);
+    $payload = ['mode' => 'credit', 'reason' => 'Return', 'request_key' => (string) Str::ulid(), 'lines' => [['line_id' => $line->id, 'quantity' => '2.5']]];
+    $credit = $action->handle($this->user, $document->id, $payload);
+    expect($credit->credit_amount)->toBe('25.00000000')->and($line->fresh()->quantity)->toBe('10');
+    expect($action->handle($this->user, $document->id, $payload)->id)->toBe($credit->id);
+    $beforeMovements = StockMovement::count();
+    $beforeReturns = App\Models\Operational\TradeReturn::count();
+    expect(fn () => $action->handle($this->user, $document->id, [...$payload, 'mode' => 'refund', 'request_key' => (string) Str::ulid(), 'refund' => ['cashier_id' => $safe->id, 'amount' => '1000']]))->toThrow(Illuminate\Validation\ValidationException::class);
+    expect(StockMovement::count())->toBe($beforeMovements)->and(App\Models\Operational\TradeReturn::count())->toBe($beforeReturns);
+    expect(StockBalance::sole()->quantity)->toBe('7.5')->and($safe->fresh()->balance)->toBe('50');
+    $refund = $action->handle($this->user, $document->id, [...$payload, 'mode' => 'refund', 'request_key' => (string) Str::ulid(), 'refund' => ['cashier_id' => $safe->id, 'amount' => '12.5']]);
+    expect($refund->credit_amount)->toBe('25.00000000')->and($safe->fresh()->balance)->toBe('62.5');
+    expect(StockBalance::sole()->quantity)->toBe('5')->and(App\Models\Operational\TradeBill::sole()->outstanding)->toBe('0.00000000');
+    expect(App\Models\Operational\TradeSettlement::where('kind', 'refund')->sole()->bill_amount)->toBe('25.00000000');
+    expect(fn () => $action->handle($this->user, $document->id, [...$payload, 'request_key' => (string) Str::ulid(), 'lines' => [['line_id' => $line->id, 'quantity' => '6']]]))->toThrow(Illuminate\Validation\ValidationException::class);
+});
+
+beforeEach(function () {
+    $this->makeDraft = function (string $kind = 'purchase', string $quantity = '10', string $price = '10') {
+        $currency = App\Models\Operational\Currency::firstOrCreate(['code' => 'USD'], ['name' => 'Dollar', 'rate_to_default' => '1']);
+        if (! App\Models\Operational\Currency::where('default_slot', 1)->exists()) {
+            $currency->default_slot = 1;
+            $currency->save();
+        }
+        $partner = App\Models\Operational\Partner::firstOrCreate(['code' => 'TRADE'], ['name' => 'Trade partner', 'is_active' => true]);
+        foreach (['vendor', 'customer'] as $code) {
+            $type = App\Models\Operational\PartnerType::firstOrCreate(['code' => $code], ['name' => $code]);
+            if (! $partner->types()->whereKey($type->id)->exists()) {
+                $partner->types()->attach($type, ['id' => (string) Str::ulid()]);
+            }
+        }
+        $payload = ['kind' => $kind, 'partner_id' => $partner->id, 'inventory_id' => $this->source->id, 'currency_id' => $currency->id,
+            'request_key' => (string) Str::ulid(), 'lines' => [['material_id' => $this->material->id, 'unit_id' => $this->piece->id, 'quantity' => $quantity, 'unit_price' => $price]]];
+
+        return [app(App\Actions\Finance\CreateTradeDraft::class)->handle($this->user, $payload), $payload];
+    };
+});
+
+it('edits deletes and approves drafts through tenant HTTP routes', function () {
+    [$document, $payload] = ($this->makeDraft)();
+    $this->get($this->base.'/documents/'.$document->id.'/edit')->assertOk();
+    $this->put($this->base.'/documents/'.$document->id, [...$payload, 'reference' => 'Updated', 'version' => 1])->assertRedirect()->assertSessionHasNoErrors();
+    ($this->openStockContext)();
+    expect($document->fresh()->reference)->toBe('Updated')->and(StockMovement::count())->toBe(0);
+    $this->post($this->base.'/documents/'.$document->id.'/save', ['version' => 2])->assertRedirect()->assertSessionHasNoErrors();
+    $this->post($this->base.'/documents/'.$document->id.'/check', ['version' => 3])->assertSessionHasNoErrors();
+    $this->post($this->base.'/documents/'.$document->id.'/audit', ['version' => 4])->assertSessionHasNoErrors();
+    ($this->openStockContext)();
+    expect($document->fresh()->status)->toBe('audited')->and(StockMovement::count())->toBe(1);
+    $this->delete($this->base.'/documents/'.$document->id, ['version' => 5])->assertSessionHasErrors('record');
+    ($this->openStockContext)();
+    [$draft] = ($this->makeDraft)();
+    $this->delete($this->base.'/documents/'.$draft->id, ['version' => 1])->assertSessionHasNoErrors();
+    ($this->openStockContext)();
+    expect($draft->fresh()->trashed())->toBeTrue();
+});
+
+it('keeps spare table rows out of drafts and rejects partially entered rows', function () {
+    [$document, $payload] = ($this->makeDraft)();
+    $this->get($this->base.'/documents/'.$document->id.'/edit')
+        ->assertOk()->assertSee('data-column="3"', false)->assertSee('line-keyboard-help', false);
+    $blank = ['material_id' => '', 'unit_id' => '', 'quantity' => '', 'unit_price' => ''];
+    $this->put($this->base.'/documents/'.$document->id, [...$payload, 'version' => 1,
+        'lines' => [...$payload['lines'], $blank],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+    ($this->openStockContext)();
+    expect(App\Models\Operational\TradeLine::where('trade_document_id', $document->id)->count())->toBe(1);
+    $this->put($this->base.'/documents/'.$document->id, [...$payload, 'version' => 2,
+        'lines' => [...$payload['lines'], [...$blank, 'material_id' => $this->material->id]],
+    ])->assertSessionHasErrors();
+    ($this->openStockContext)();
+    expect($document->fresh()->version)->toBe(2)->and(StockMovement::count())->toBe(0);
+});
+
+it('blocks negative stock on sale save and refunds paid sales atomically', function () {
+    [$document] = ($this->makeDraft)('sale');
+    $save = app(App\Actions\Finance\SaveTradeDocument::class);
+    expect(fn () => $save->handle($this->user, $document->id, 1))->toThrow(Illuminate\Validation\ValidationException::class);
+    expect(App\Models\Operational\TradeBill::count())->toBe(0);
+    app(App\Actions\Inventory\PostStockMovement::class)->handle($this->user, ($this->movement)(['unit_id' => $this->piece->id, 'quantity' => '10']));
+    $save->handle($this->user, $document->id, 1);
+    $safe = App\Models\Operational\Cashier::create(['name' => 'Sales safe', 'currency_id' => $document->currency_id, 'is_active' => true]);
+    app(App\Actions\Finance\SettleTradeBill::class)->handle($this->user, $document->id, ['cashier_id' => $safe->id, 'amount' => '100', 'reason' => 'Paid sale', 'request_key' => (string) Str::ulid()]);
+    $line = App\Models\Operational\TradeLine::sole();
+    $return = app(App\Actions\Finance\ReturnTradeMaterials::class)->handle($this->user, $document->id, ['mode' => 'refund', 'reason' => 'Return', 'request_key' => (string) Str::ulid(), 'lines' => [['line_id' => $line->id, 'quantity' => '1']], 'refund' => ['cashier_id' => $safe->id, 'amount' => '10']]);
+    expect($safe->fresh()->balance)->toBe('90')->and(StockBalance::sole()->quantity)->toBe('1');
+    $refund = App\Models\Operational\TradeSettlement::where('kind', 'refund')->sole();
+    app(App\Actions\Finance\ReverseTradeSettlement::class)->handle($this->user, $document->id, ['settlement_id' => $refund->id, 'reason' => 'Correct refund', 'request_key' => (string) Str::ulid()]);
+    expect($safe->fresh()->balance)->toBe('100')->and((string) app(App\Services\Finance\TradeCreditBalance::class)->remaining($return))->toBe('10.00000000');
+});
+
+it('reverses payment settlements once and restores bill outstanding', function () {
+    [$document] = ($this->makeDraft)();
+    app(App\Actions\Finance\SaveTradeDocument::class)->handle($this->user, $document->id, 1);
+    $safe = App\Models\Operational\Cashier::create(['name' => 'Safe', 'currency_id' => $document->currency_id, 'is_active' => true]);
+    app(App\Actions\Finance\PostCash::class)->handle($this->user, ['kind' => 'deposit', 'cashier_id' => $safe->id, 'amount' => '100', 'reason' => 'Opening', 'request_key' => (string) Str::ulid()]);
+    $payment = app(App\Actions\Finance\SettleTradeBill::class)->handle($this->user, $document->id, ['cashier_id' => $safe->id, 'amount' => '20', 'reason' => 'Pay', 'request_key' => (string) Str::ulid()]);
+    $input = ['settlement_id' => $payment->id, 'reason' => 'Wrong payment', 'request_key' => (string) Str::ulid()];
+    $action = app(App\Actions\Finance\ReverseTradeSettlement::class);
+    $reversal = $action->handle($this->user, $document->id, $input);
+    expect($action->handle($this->user, $document->id, $input)->id)->toBe($reversal->id);
+    expect(App\Models\Operational\TradeBill::sole()->outstanding)->toBe('100.00000000')->and($safe->fresh()->balance)->toBe('100');
+    expect(fn () => $action->handle($this->user, $document->id, [...$input, 'request_key' => (string) Str::ulid()]))->toThrow(Illuminate\Validation\ValidationException::class);
+});
+
+it('applies retained credit only to matching partner role and currency and preserves copy dependencies', function () {
+    [$source, $payload] = ($this->makeDraft)();
+    app(App\Actions\Finance\SaveTradeDocument::class)->handle($this->user, $source->id, 1);
+    $safe = App\Models\Operational\Cashier::create(['name' => 'Credit safe', 'currency_id' => $source->currency_id, 'is_active' => true]);
+    app(App\Actions\Finance\PostCash::class)->handle($this->user, ['kind' => 'deposit', 'cashier_id' => $safe->id, 'amount' => '100', 'reason' => 'Opening', 'request_key' => (string) Str::ulid()]);
+    app(App\Actions\Finance\SettleTradeBill::class)->handle($this->user, $source->id, ['cashier_id' => $safe->id, 'amount' => '100', 'reason' => 'Paid', 'request_key' => (string) Str::ulid()]);
+    $credit = app(App\Actions\Finance\ReturnTradeMaterials::class)->handle($this->user, $source->id, ['mode' => 'credit', 'reason' => 'Return', 'request_key' => (string) Str::ulid(), 'lines' => [['line_id' => App\Models\Operational\TradeLine::sole()->id, 'quantity' => '5']]]);
+    [$target] = ($this->makeDraft)();
+    app(App\Actions\Finance\SaveTradeDocument::class)->handle($this->user, $target->id, 1);
+    $input = ['return_id' => $credit->id, 'amount' => '30', 'reason' => 'Apply credit', 'request_key' => (string) Str::ulid()];
+    $action = app(App\Actions\Finance\ApplyTradeCredit::class);
+    $application = $action->handle($this->user, $target->id, $input);
+    expect($action->handle($this->user, $target->id, $input)->id)->toBe($application->id);
+    expect((string) app(App\Services\Finance\TradeCreditBalance::class)->remaining($credit))->toBe('20.00000000');
+    expect(App\Models\Operational\TradeBill::where('trade_document_id', $target->id)->sole()->outstanding)->toBe('70.00000000');
+    expect(fn () => $action->handle($this->user, $target->id, [...$input, 'amount' => '21', 'request_key' => (string) Str::ulid()]))->toThrow(Illuminate\Validation\ValidationException::class);
+    [$sale] = ($this->makeDraft)('sale');
+    expect(fn () => $action->handle($this->user, $sale->id, [...$input, 'request_key' => (string) Str::ulid()]))->toThrow(Illuminate\Validation\ValidationException::class);
+    $tables = app(App\Services\Database\OperationalCopyCatalog::class)->resolve('include', ['trade_documents']);
+    expect($tables)->toContain('trade_lines', 'trade_bills', 'trade_returns', 'trade_settlements', 'trade_credit_applications', 'trade_settlement_reversals', 'cash_postings', 'stock_movements', 'partner_partner_type');
+    expect(fn () => app(App\Services\Finance\TradeReferenceGuard::class)->archive(App\Models\Operational\Partner::findOrFail($source->partner_id)))->toThrow(Illuminate\Validation\ValidationException::class);
+});
+
+it('enforces document permissions and database grants for HTTP and direct callers', function () {
+    [$document, $payload] = ($this->makeDraft)();
+    $this->user->roles()->detach();
+    $this->user->unsetRelation('roles');
+    $this->get($this->base.'/documents')->assertForbidden();
+    ($this->openStockContext)();
+    expect(fn () => app(App\Actions\Finance\CreateTradeDraft::class)->handle($this->user, $payload))->toThrow(Illuminate\Auth\Access\AuthorizationException::class);
+    $this->user->roles()->attach(Role::where('name', 'admin')->sole());
+    $this->user->unsetRelation('roles');
+    Illuminate\Support\Facades\DB::connection('primary')->table('user_database_access')->where('user_id', $this->user->id)->delete();
+    expect(fn () => app(App\Actions\Finance\SaveTradeDocument::class)->handle($this->user, $document->id, 1))->toThrow(Symfony\Component\HttpKernel\Exception\HttpException::class);
+});
+
+it('allowlists draft line fields and exports references without spreadsheet formula execution', function () {
+    [$document, $payload] = ($this->makeDraft)();
+    $payload['request_key'] = (string) Str::ulid();
+    $payload['reference'] = '=1+1';
+    $payload['lines'][0]['stock_movement_id'] = (string) Str::ulid();
+    $this->post($this->base.'/documents', $payload)->assertRedirect()->assertSessionHasNoErrors();
+    ($this->openStockContext)();
+    expect(App\Models\Operational\TradeLine::whereNot('trade_document_id', $document->id)->sole()->stock_movement_id)->toBeNull();
+    $response = $this->get($this->base.'/documents/export')->assertOk()->assertDownload('trade-documents.csv');
+    expect($response->streamedContent())->toContain("'=1+1");
+});
+
+it('accepts a credit return from the HTTP form with blank refund fields', function () {
+    [$document] = ($this->makeDraft)();
+    app(App\Actions\Finance\SaveTradeDocument::class)->handle($this->user, $document->id, 1);
+    $line = App\Models\Operational\TradeLine::sole();
+    $this->post($this->base.'/documents/'.$document->id.'/return', ['mode' => 'credit', 'reason' => 'Unpaid return', 'request_key' => (string) Str::ulid(),
+        'lines' => [['line_id' => $line->id, 'quantity' => '1']], 'refund' => ['cashier_id' => null, 'amount' => '', 'rate' => '']])->assertRedirect()->assertSessionHasNoErrors();
+    ($this->openStockContext)();
+    expect(App\Models\Operational\TradeBill::sole()->outstanding)->toBe('90.00000000')->and(StockBalance::sole()->quantity)->toBe('9');
+});
+
+it('copies complete trade aggregates and keeps workspace query counts stable as returns grow', function () {
+    [$document] = ($this->makeDraft)();
+    app(App\Actions\Finance\SaveTradeDocument::class)->handle($this->user, $document->id, 1);
+    $line = App\Models\Operational\TradeLine::sole();
+    $returnOne = fn () => app(App\Actions\Finance\ReturnTradeMaterials::class)->handle($this->user, $document->id, ['mode' => 'credit', 'reason' => 'Partial return', 'request_key' => (string) Str::ulid(), 'lines' => [['line_id' => $line->id, 'quantity' => '1']]]);
+    $returnOne();
+    $connection = Illuminate\Support\Facades\DB::connection('operational');
+    $measure = function () use ($connection, $document): int {
+        $connection->flushQueryLog();
+        $connection->enableQueryLog();
+        app(App\Services\Finance\TradeDocumentService::class)->show($this->user, $document->id);
+        $count = count($connection->getQueryLog());
+        $connection->disableQueryLog();
+
+        return $count;
+    };
+    $baseline = $measure();
+    $returnOne();
+    $returnOne();
+    $returnOne();
+    expect($measure())->toBe($baseline);
+    $this->post($this->base.'/databases', ['name' => 'Trade snapshot', 'driver' => 'sqlite', 'copy_source' => $this->database->id, 'copy_mode' => 'include', 'copy_tables' => ['trade_documents']])->assertRedirect()->assertSessionHasNoErrors();
+    $copy = $this->tenant->operationalDatabases()->where('name', 'Trade snapshot')->sole();
+    app(TenantConnectionManager::class)->initialize($copy);
+    expect(App\Models\Operational\TradeDocument::sole()->id)->toBe($document->id)->and(App\Models\Operational\TradeReturn::count())->toBe(4);
+    expect(StockBalance::sole()->quantity)->toBe('6')->and(App\Models\Operational\TradeBill::sole()->outstanding)->toBe('60.00000000');
+});
+
+it('does not resolve another operational databases document identifiers', function () {
+    [$document] = ($this->makeDraft)();
+    $other = create_operational_database($this->tenant, ['is_default' => false]);
+    grant_operational_database_access($this->user, $other);
+    app(TenantConnectionManager::class)->initialize($other);
+    app(OperationalDatabaseContext::class)->setOperationalDatabase($other);
+    expect(fn () => app(App\Services\Finance\TradeDocumentService::class)->show($this->user, $document->id))->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class);
+});

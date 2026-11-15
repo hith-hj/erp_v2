@@ -47,6 +47,7 @@ final class RbacSeeder extends Seeder
      */
     public const GRANTS = [
         'admin' => [
+            'documents.*',
             'accounts.*',
             'cashiers.*',
             'cash-postings.*',

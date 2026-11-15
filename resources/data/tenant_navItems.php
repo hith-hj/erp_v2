@@ -61,6 +61,12 @@ return [
         'label' => 'Operations',
         'items' => [
             [
+                'label' => 'Purchases and sales',
+                'url' => route('tenant.documents.index'),
+                'icon' => 'bi-receipt',
+                'route' => 'tenant.documents.index',
+            ],
+            [
                 'label' => 'Cashiers',
                 'url' => route('tenant.cashiers.index'),
                 'icon' => 'bi-safe',
@@ -83,7 +89,7 @@ return [
                 'route' => 'tenant.materials.index',
                 'routes' => ['tenant.materials.*', 'tenant.accounts.*'],
             ],
-                        [
+            [
                 'label' => 'Cards',
                 'icon' => 'bi-collection',
                 'items' => array_map(fn (App\Enums\ReferenceResource $resource): array => [

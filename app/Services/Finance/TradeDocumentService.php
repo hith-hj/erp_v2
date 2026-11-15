@@ -1,0 +1,163 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Finance;
+
+use App\Actions\Finance\ApproveTradeDocument;
+use App\Actions\Finance\CreateTradeDraft;
+use App\Actions\Finance\ReturnTradeMaterials;
+use App\Actions\Finance\SaveTradeDocument;
+use App\Actions\Finance\SettleTradeBill;
+use App\Models\Operational\TradeDocument;
+use App\Models\Operational\TradeReturn;
+use App\Models\Operational\TradeSettlement;
+use App\Models\Primary\User;
+use InvalidArgumentException;
+
+final class TradeDocumentService
+{
+    public function create(User $actor, array $data): TradeDocument
+    {
+        return app(CreateTradeDraft::class)->handle($actor, $data);
+    }
+
+    public function save(User $actor, string $id, int $version): TradeDocument
+    {
+        return app(SaveTradeDocument::class)->handle($actor, $id, $version);
+    }
+
+    public function pay(User $actor, string $id, array $data): TradeSettlement
+    {
+        return app(SettleTradeBill::class)->handle($actor, $id, $data);
+    }
+
+    public function approve(User $actor, string $id, string $operation, int $version): TradeDocument
+    {
+        return app(ApproveTradeDocument::class)->handle($actor, $id, $operation, $version);
+    }
+
+    public function returnMaterials(User $actor, string $id, array $data): TradeReturn
+    {
+        return app(ReturnTradeMaterials::class)->handle($actor, $id, $data);
+    }
+
+    public function refund(User $actor, string $id, string $returnId, array $data): TradeSettlement
+    {
+        return app(SettleTradeBill::class)->handle($actor, $id, $data, $returnId);
+    }
+
+    public function mutate(User $actor, string $operation, ?string $id, array $data): ?string
+    {
+        if ($operation === 'create') {
+            return $this->create($actor, $data)->id;
+        }
+        abort_if($id === null, 404);
+        match ($operation) {
+            'update' => app(CreateTradeDraft::class)->handle($actor, $data, $id),
+            'delete' => app(\App\Actions\Finance\DeleteTradeDraft::class)->handle($actor, $id, (int) ($data['version'] ?? 0)),
+            'save' => $this->save($actor, $id, (int) ($data['version'] ?? 0)),
+            'check', 'audit' => $this->approve($actor, $id, $operation, (int) ($data['version'] ?? 0)),
+            'pay' => $this->pay($actor, $id, $data),
+            'return' => $this->returnMaterials($actor, $id, $data),
+            'apply-credit' => app(\App\Actions\Finance\ApplyTradeCredit::class)->handle($actor, $id, $data),
+            'correct' => app(\App\Actions\Finance\ReverseTradeSettlement::class)->handle($actor, $id, $data),
+            'refund' => $this->refund($actor, $id, $data['return_id'] ?? '', $data),
+            default => abort(404),
+        };
+
+        return $operation === 'delete' ? null : $id;
+    }
+
+    public function index(User $actor, array $filters): array
+    {
+        app(\App\Services\Tenancy\OperationalAccess::class)->authorize($actor, 'documents.view');
+        $records = TradeDocument::query()->leftJoin('trade_bills', 'trade_bills.trade_document_id', '=', 'trade_documents.id')->select('trade_documents.*', 'trade_bills.outstanding')->when($filters['kind'] ?? null, fn ($q, $kind) => $q->where('kind', $kind))
+            ->when($filters['search'] ?? null, fn ($q, $search) => $q->where('reference', 'like', '%'.$search.'%'))
+            ->orderByDesc('trade_documents.id')->paginate(25)->withQueryString();
+
+        return compact('records');
+    }
+
+    public function form(User $actor, ?string $id, array $filters): array
+    {
+        app(\App\Services\Tenancy\OperationalAccess::class)->authorize($actor, $id === null ? 'documents.create' : 'documents.update');
+        $record = $id === null ? null : TradeDocument::query()->where('status', 'draft')->findOrFail($id);
+        $lines = $record === null ? [] : \App\Models\Operational\TradeLine::query()->where('trade_document_id', $id)->get()->toArray();
+        $choices = [];
+        foreach (['partners' => \App\Models\Operational\Partner::class, 'inventories' => \App\Models\Operational\Inventory::class,
+            'currencies' => \App\Models\Operational\Currency::class, 'materials' => \App\Models\Operational\Material::class, 'units' => \App\Models\Operational\Unit::class] as $key => $class) {
+            $query = $class::query()->when($filters['search'] ?? null, fn ($q, $search) => $q->where('name', 'like', '%'.$search.'%'));
+            $choices[$key] = $query->orderBy('name')->limit(100)->pluck('name', 'id');
+            $selected = match ($key) {
+                'partners' => [$record?->partner_id], 'inventories' => [$record?->inventory_id], 'currencies' => [$record?->currency_id],
+                'materials' => array_column($lines, 'material_id'), 'units' => array_column($lines, 'unit_id'),
+            };
+            $choices[$key] = $choices[$key]->union($class::query()->whereKey(array_filter($selected))->pluck('name', 'id'));
+        }
+
+        $materialUnits = \App\Models\Operational\MaterialUnit::query()
+            ->join('units', 'units.id', '=', 'material_units.unit_id')
+            ->whereNull('units.deleted_at')->whereIn('material_id', $choices['materials']->keys())
+            ->orderBy('units.name')->get(['material_units.material_id', 'material_units.unit_id', 'material_units.default_slot', 'units.name'])
+            ->groupBy('material_id')->map(fn ($mappings) => $mappings->map(fn ($mapping) => [
+                'id' => $mapping->unit_id, 'name' => $mapping->name, 'default' => $mapping->default_slot === 1,
+            ])->values());
+
+        return [...$choices, 'materialUnits' => $materialUnits, 'record' => $record, 'lines' => $lines];
+    }
+
+    public function show(User $actor, string $id): array
+    {
+        app(\App\Services\Tenancy\OperationalAccess::class)->authorize($actor, 'documents.view');
+        $document = TradeDocument::query()->findOrFail($id);
+        $lines = \App\Models\Operational\TradeLine::query()->where('trade_document_id', $id)
+            ->join('materials', 'materials.id', '=', 'trade_lines.material_id')->join('units', 'units.id', '=', 'trade_lines.unit_id')->select('trade_lines.*', 'materials.name', 'units.code as unit_code')->get();
+        $bill = \App\Models\Operational\TradeBill::query()->where('trade_document_id', $id)->first();
+        $returns = TradeReturn::query()->where('trade_document_id', $id)->orderByDesc('id')->paginate(25, ['*'], 'returns_page');
+        $settlements = TradeSettlement::query()->where('trade_bill_id', $bill?->id)->orderByDesc('id')->paginate(25, ['*'], 'payments_page');
+        $billCurrency = \App\Models\Operational\Currency::query()->find($document->currency_id);
+        $cashiers = \App\Models\Operational\Cashier::query()->with('currency')->where('is_active', true)->orderBy('name')->limit(100)->get()->mapWithKeys(function ($cashier) use ($billCurrency, $document): array {
+            try {
+                $rate = $billCurrency === null ? '—' : ($cashier->currency_id === $billCurrency->id ? '1.00000000' : app(DocumentAmounts::class)->suggestedRate($cashier->currency->rate_to_default, $billCurrency->rate_to_default));
+            } catch (InvalidArgumentException) {
+                $rate = __('Rate override required');
+            }
+
+            return [$cashier->id => $cashier->name.' · '.$cashier->currency->code.' · '.$rate.' '.$document->currency_code.'/'.$cashier->currency->code];
+        });
+
+        $credits = app(TradeCreditBalance::class)->forReturns($returns->getCollection());
+
+        $partner = \App\Models\Operational\Partner::withTrashed()->findOrFail($document->partner_id);
+        $inventory = \App\Models\Operational\Inventory::withTrashed()->findOrFail($document->inventory_id);
+
+        $applications = \App\Models\Operational\TradeCreditApplication::query()
+            ->join('trade_bills', 'trade_bills.id', '=', 'trade_credit_applications.trade_bill_id')
+            ->where(fn ($q) => $q->where('trade_bill_id', $bill?->id)->orWhereIn('trade_return_id', TradeReturn::query()->where('trade_document_id', $id)->select('id')))
+            ->select('trade_credit_applications.*', 'trade_bills.trade_document_id as target_document_id')->orderByDesc('trade_credit_applications.id')->paginate(25, ['*'], 'credits_page');
+        $reversed = \App\Models\Operational\TradeSettlementReversal::query()->whereIn('trade_settlement_id', $settlements->pluck('id'))->pluck('reason', 'trade_settlement_id');
+
+        return compact('document', 'lines', 'bill', 'returns', 'settlements', 'cashiers', 'credits', 'partner', 'inventory', 'applications', 'reversed');
+    }
+
+    public function export(User $actor, array $filters): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        app(\App\Services\Tenancy\OperationalAccess::class)->authorize($actor, 'documents.export');
+
+        return response()->streamDownload(function () use ($filters): void {
+            $stream = fopen('php://output', 'wb');
+            fputcsv($stream, ['ID', 'Reference', 'Type', 'Status', 'Currency', 'Original total', 'Created at'], ',', '"', '');
+            TradeDocument::query()->when($filters['kind'] ?? null, fn ($q, $kind) => $q->where('kind', $kind))
+                ->when($filters['search'] ?? null, fn ($q, $search) => $q->where('reference', 'like', '%'.$search.'%'))
+                ->chunkById(200, function ($records) use ($stream): void {
+                    foreach ($records as $record) {
+                        $values = [$record->id, $record->reference ?? '', $record->kind, $record->status, $record->currency_code, $record->total, (string) $record->created_at];
+                        $values = array_map(fn ($value) => preg_match('/^[\s]*[=+@-]/u', $value) ? "'".$value : $value, $values);
+                        fputcsv($stream, $values, ',', '"', '');
+                    }
+                });
+            fclose($stream);
+        }, 'trade-documents.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+}

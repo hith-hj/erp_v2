@@ -3,9 +3,11 @@ import Alpine from 'alpinejs';
 import collapse from '@alpinejs/collapse';
 import { installConfirmations } from './confirmations';
 import tenantDomain from './tenant-domain';
+import tradeLines from './trade-lines';
 
 window.Alpine = Alpine;
 Alpine.plugin(collapse);
 Alpine.data('tenantDomain', tenantDomain);
+Alpine.data('tradeLines', tradeLines);
 Alpine.start();
 installConfirmations(document);

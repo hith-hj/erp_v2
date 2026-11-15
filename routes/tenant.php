@@ -111,6 +111,20 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                             ->name($resource->value.'.'.$method)->can($resource->value.'.'.$ability);
                     }
                 }
+                foreach ([
+                    ['get', '/documents', 'index', 'index', 'view'],
+                    ['get', '/documents/create', 'form', 'create', 'create'],
+                    ['get', '/documents/export', 'export', 'export', 'export'],
+                    ['post', '/documents', 'mutate', 'store', 'create'],
+                    ['get', '/documents/{document}/edit', 'form', 'edit', 'update'],
+                    ['put', '/documents/{document}', 'mutate', 'update', 'update'],
+                    ['delete', '/documents/{document}', 'mutate', 'destroy', 'delete'],
+                    ['get', '/documents/{document}', 'show', 'show', 'view'],
+                    ...array_map(fn ($verb) => ['post', '/documents/{document}/'.$verb, 'mutate', $verb, $verb], ['save', 'check', 'audit', 'pay', 'return', 'refund', 'apply-credit', 'correct']),
+                ] as [$verb, $path, $method, $name, $ability]) {
+                    Route::{$verb}($path, [App\Http\Controllers\Tenant\TradeDocumentController::class, $method])
+                        ->defaults('tradeAbility', $ability)->name('documents.'.$name)->can('documents.'.$ability);
+                }
                 foreach (['accounts', 'cashiers'] as $resource) {
                     foreach ([
                         ['get', '', 'index', 'index', 'view'],

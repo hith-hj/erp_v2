@@ -199,8 +199,8 @@ it('gates each material route behind its own verb', function () {
     // Each `can:` is the single source of truth: it authorises the request and
     // supplies the ability the side-nav derives visibility from.
     $abilities = [
-        'tenant.materials.index' => 'can:materials.view',
-        'tenant.materials.show' => 'can:materials.view',
+        'tenant.materials.index' => 'can:materials.browse',
+        'tenant.materials.show' => 'can:materials.browse',
         'tenant.materials.create' => 'can:materials.create',
         'tenant.materials.store' => 'can:materials.create',
         'tenant.materials.update' => 'can:materials.update',
