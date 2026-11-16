@@ -1,0 +1,27 @@
+@extends('layouts.tenant')
+@section('heading', __('Cash ledger'))
+@section('actions')
+    @if(tenant_can('ledgers.export'))<x-ui.button variant="secondary" :href="route('tenant.ledgers.export', request()->only('from','to','cashier_id'))">{{ __('Export CSV') }}</x-ui.button><x-ui.button variant="secondary" onclick="window.print()">{{ __('Print') }}</x-ui.button>@endif
+@endsection
+@section('content')
+<div class="space-y-4">
+    <form method="GET" class="grid sm:grid-cols-4 gap-3 items-end">
+        <x-ui.input name="from" type="date" :label="__('From')" :value="request('from', substr($from, 0, 10))" />
+        <x-ui.input name="to" type="date" :label="__('To')" :value="request('to', substr($to, 0, 10))" />
+        <x-ui.select name="cashier_id" :label="__('Cashier')" :options="$cashiers" :value="$cashierId" :placeholder="__('All cashiers')" />
+        <x-ui.button type="submit">{{ __('Filter') }}</x-ui.button>
+    </form>
+    <x-ui.help :text="__('Opening and closing balances are reconstructed from dated cash postings. Transfers between cashiers cancel in the all-cashiers total.')" />
+    <x-ui.table><x-slot:head><tr><x-ui.table.heading>{{ __('Currency') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Opening balance') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Closing balance') }}</x-ui.table.heading></tr></x-slot:head>
+        @foreach(array_unique([...array_keys($opening), ...array_keys($closing)]) as $id)
+            <x-ui.table.row><x-ui.table.cell>{{ $currencies[$id] }}</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($opening[$id] ?? '0') }}</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($closing[$id] ?? '0') }}</x-ui.table.cell></x-ui.table.row>
+        @endforeach
+    </x-ui.table>
+    <x-ui.table><x-slot:head><tr><x-ui.table.heading>{{ __('Date / type') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Cashier') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Amount') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Cash change') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Reason') }}</x-ui.table.heading></tr></x-slot:head>
+        @forelse($entries as $entry)
+            <x-ui.table.row><x-ui.table.cell>{{ $entry->created_at }}<div class="text-xs">{{ __(ucfirst($entry->kind)) }} · {{ $entry->id }}</div></x-ui.table.cell><x-ui.table.cell>{{ $entry->cashier->name }}@if($entry->destination) → {{ $entry->destination->name }}@endif</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($entry->amount) }} {{ $entry->currency_code }}</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($entry->ledger_delta) }}</x-ui.table.cell><x-ui.table.cell>{{ $entry->reason }}@if($entry->reverses_id)<div class="text-xs">{{ __('Reverses') }} {{ $entry->reverses_id }}</div>@endif</x-ui.table.cell></x-ui.table.row>
+        @empty<x-ui.table.row><x-ui.table.cell colspan="5">{{ __('No cash postings found.') }}</x-ui.table.cell></x-ui.table.row>@endforelse
+    </x-ui.table>
+    <x-ui.table.pagination :paginator="$entries" />
+</div>
+@endsection

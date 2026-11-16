@@ -19,9 +19,19 @@ final class TradeDocumentController extends Controller
         return view('tenant.documents.index', $this->service->index($request->user('tenant'), $request->validated()));
     }
 
-    public function form(TradeRequest $request): View
+    public function form(TradeRequest $request): View|\Illuminate\Http\JsonResponse
     {
-        return view('tenant.documents.form', $this->service->form($request->user('tenant'), $request->route('document'), $request->validated()));
+        $filters = $request->validated();
+        if (! $request->expectsJson()) {
+            $filters = array_replace($filters, array_filter($request->session()->getOldInput(), fn ($key) => in_array($key, ['kind', 'inventory_id'], true), ARRAY_FILTER_USE_KEY));
+        }
+        $data = $this->service->form($request->user('tenant'), $request->route('document'), $filters);
+        if ($request->expectsJson()) {
+            return response()->json(['materials' => $data['materials'], 'materialUnits' => $data['materialUnits'], 'availability' => $data['availability']])
+                ->header('Cache-Control', 'private, no-store');
+        }
+
+        return view('tenant.documents.form', $data);
     }
 
     public function show(TradeRequest $request): View

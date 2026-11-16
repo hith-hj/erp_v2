@@ -14,6 +14,11 @@ final class Permission extends Model
 
     /** @var list<string> Permissions supported by tenant operations. */
     public const NAMES = [
+        'accounting.*', 'accounting.view', 'accounting.allocate', 'accounting.pay', 'accounting.receive',
+        'accounting.contribute', 'accounting.withdraw', 'accounting.reverse', 'accounting.update-capital', 'accounting.export',
+        'ledgers.*', 'ledgers.view', 'ledgers.export',
+        'budgets.*', 'budgets.view', 'budgets.create', 'budgets.delete', 'budgets.export',
+        'expenses.*', 'expenses.view', 'expenses.create', 'expenses.update', 'expenses.delete',
         'manufacturing.*', 'manufacturing.view', 'manufacturing.create-recipe', 'manufacturing.delete-recipe',
         'manufacturing.create', 'manufacturing.post', 'manufacturing.reverse', 'manufacturing.delete', 'manufacturing.export',
         'documents.*',

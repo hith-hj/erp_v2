@@ -65,7 +65,9 @@ final class SettleTradeBill
             }
             $remaining = BigDecimal::of($credit ?? $bill->outstanding)->minus($calculation['credited']);
             if ($remaining->isNegative()) {
-                throw ValidationException::withMessages(['amount' => __('Payment exceeds the outstanding bill amount.')]);
+                throw ValidationException::withMessages(['amount' => $returnId === null
+                    ? __('Payment exceeds the outstanding bill amount.')
+                    : __('Refund exceeds the available partner credit.')]);
             }
             $posting = app(PostCash::class)->handle($actor, [
                 'kind' => ($document->kind === 'purchase') === ($returnId === null) ? 'withdrawal' : 'deposit',

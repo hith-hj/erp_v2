@@ -61,24 +61,21 @@ return [
         'label' => 'Operations',
         'items' => [
             [
-                'label' => 'Manufacturing',
-                'url' => route('tenant.manufacturing.index'),
-                'icon' => 'bi-gear',
-                'route' => 'tenant.manufacturing.index',
-                'routes' => ['tenant.manufacturing.*'],
-            ],
-            [
-                'label' => 'Purchases and sales',
-                'url' => route('tenant.documents.index'),
-                'icon' => 'bi-receipt',
-                'route' => 'tenant.documents.index',
-            ],
-            [
-                'label' => 'Cashiers',
-                'url' => route('tenant.cashiers.index'),
-                'icon' => 'bi-safe',
-                'route' => 'tenant.cashiers.index',
-                'routes' => ['tenant.cashiers.*', 'tenant.cash-postings.*'],
+                'label' => 'Accounting',
+                'icon' => 'bi-journal-text',
+                'routes' => ['tenant.accounting.*', 'tenant.ledgers.*', 'tenant.budgets.*', 'tenant.cashiers.*', 'tenant.cash-postings.*'],
+                'items' => [
+                    ['label' => 'Accounting', 'url' => route('tenant.accounting.index'), 'icon' => 'bi-journal-text', 'route' => 'tenant.accounting.index', 'routes' => ['tenant.accounting.*']],
+                    ['label' => 'Cash ledger', 'url' => route('tenant.ledgers.index'), 'icon' => 'bi-journal', 'route' => 'tenant.ledgers.index', 'routes' => ['tenant.ledgers.*']],
+                    ['label' => 'Financial position', 'url' => route('tenant.budgets.index'), 'icon' => 'bi-bar-chart', 'route' => 'tenant.budgets.index', 'routes' => ['tenant.budgets.*']],
+                    [
+                        'label' => 'Cashiers',
+                        'url' => route('tenant.cashiers.index'),
+                        'icon' => 'bi-safe',
+                        'route' => 'tenant.cashiers.index',
+                        'routes' => ['tenant.cashiers.*', 'tenant.cash-postings.*'],
+                    ],
+                ],
             ],
             [
                 'label' => 'Inventories',
@@ -88,6 +85,12 @@ return [
                 'routes' => ['tenant.inventories.*', 'tenant.stock.*'],
             ],
             [
+                'label' => 'Purchases and sales',
+                'url' => route('tenant.documents.index'),
+                'icon' => 'bi-receipt',
+                'route' => 'tenant.documents.index',
+            ],
+            [
                 'label' => 'Materials',
                 'url' => route('tenant.materials.index'),
                 'icon' => 'bi-box-seam',
@@ -95,6 +98,13 @@ return [
                 // is what shows or hides the entry, so no ability is written here.
                 'route' => 'tenant.materials.index',
                 'routes' => ['tenant.materials.*', 'tenant.accounts.*'],
+            ],
+            [
+                'label' => 'Manufacturing',
+                'url' => route('tenant.manufacturing.index'),
+                'icon' => 'bi-gear',
+                'route' => 'tenant.manufacturing.index',
+                'routes' => ['tenant.manufacturing.*'],
             ],
             [
                 'label' => 'Cards',

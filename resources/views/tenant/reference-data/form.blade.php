@@ -17,7 +17,7 @@
             @endif
             <div class="grid gap-5 sm:grid-cols-2">
             <x-ui.input name="name" :label="__('Name')" :value="old('name', $record?->name)" maxlength="255" required />
-            @if ($resource !== \App\Enums\ReferenceResource::ACCOUNT_TYPES)
+            @if ($resource->hasCode())
                 <x-ui.input name="code" :label="__('Code')" :value="old('code', $record?->code)" maxlength="32" required />
             @endif
             </div>

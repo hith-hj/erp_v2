@@ -19,7 +19,7 @@ final class ReferenceIndexRequest extends FormRequest
     public function rules(): array
     {
         $resource = ReferenceResource::from((string) $this->route('referenceResource'));
-        $sortable = $resource === ReferenceResource::ACCOUNT_TYPES ? ['name', 'created_at'] : ['name', 'code', 'created_at'];
+        $sortable = $resource->hasCode() ? ['name', 'code', 'created_at'] : ['name', 'created_at'];
 
         return [
             'search' => ['nullable', 'string', 'max:255'],

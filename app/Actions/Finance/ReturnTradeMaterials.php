@@ -105,9 +105,17 @@ final class ReturnTradeMaterials
                 if ($credit->isZero()) {
                     throw ValidationException::withMessages(['mode' => __('This return has no paid amount to refund.')]);
                 }
-                app(SettleTradeBill::class)->handle($actor, $documentId, [
-                    ...$data['refund'], 'reason' => $data['reason'], 'request_key' => 'refund_'.$data['request_key'],
-                ], $return->id);
+                try {
+                    app(SettleTradeBill::class)->handle($actor, $documentId, [
+                        ...$data['refund'], 'reason' => $data['reason'], 'request_key' => 'refund_'.$data['request_key'],
+                    ], $return->id);
+                } catch (ValidationException $exception) {
+                    $errors = [];
+                    foreach ($exception->errors() as $key => $messages) {
+                        $errors[in_array($key, ['cashier_id', 'amount', 'rate'], true) ? 'refund.'.$key : $key] = $messages;
+                    }
+                    throw ValidationException::withMessages($errors);
+                }
             }
 
             return $return;

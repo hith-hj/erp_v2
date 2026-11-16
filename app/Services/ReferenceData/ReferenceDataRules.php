@@ -16,7 +16,7 @@ final class ReferenceDataRules
         if ($resource !== ReferenceResource::PARTNERS) {
             $rules['name'][] = Rule::unique('operational.'.$model->getTable(), 'name')->ignore($id);
         }
-        if ($resource !== ReferenceResource::ACCOUNT_TYPES) {
+        if ($resource->hasCode()) {
             $rules['code'] = ['required', 'string', 'max:32', 'regex:/^[A-Z0-9][A-Z0-9_-]*$/',
                 Rule::unique('operational.'.$model->getTable(), 'code')->ignore($id)];
         }

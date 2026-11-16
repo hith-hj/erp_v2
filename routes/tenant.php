@@ -112,6 +112,25 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                     }
                 }
                 foreach ([
+                    ['get', '/accounting', 'index', 'accounting.index', 'accounting.view'],
+                    ['get', '/accounting/create', 'form', 'accounting.create', 'accounting.view'],
+                    ['get', '/accounting/export', 'export', 'accounting.export', 'accounting.export'],
+                    ['post', '/accounting', 'mutate', 'accounting.store', 'accounting.post'],
+                    ['post', '/accounting/{entry}/reverse', 'mutate', 'accounting.reverse', 'accounting.reverse'],
+                    ['put', '/capital', 'mutate', 'accounting.capital', 'accounting.update-capital'],
+                    ['get', '/ledgers', 'ledger', 'ledgers.index', 'ledgers.view'],
+                    ['get', '/ledgers/export', 'export', 'ledgers.export', 'ledgers.export'],
+                    ['get', '/budgets', 'budgets', 'budgets.index', 'budgets.view'],
+                    ['get', '/budgets/create', 'budgetForm', 'budgets.create', 'budgets.create'],
+                    ['post', '/budgets', 'mutate', 'budgets.store', 'budgets.create'],
+                    ['get', '/budgets/{report}/export', 'export', 'budgets.export', 'budgets.export'],
+                    ['get', '/budgets/{report}', 'budget', 'budgets.show', 'budgets.view'],
+                    ['delete', '/budgets/{report}', 'mutate', 'budgets.destroy', 'budgets.delete'],
+                ] as [$verb, $path, $method, $name, $ability]) {
+                    Route::{$verb}($path, [App\Http\Controllers\Tenant\AccountingController::class, $method])
+                        ->defaults('accountingAbility', $ability)->name($name)->can($ability === 'accounting.post' ? 'accounting.view' : $ability);
+                }
+                foreach ([
                     ['get', '/documents', 'index', 'index', 'view'],
                     ['get', '/documents/create', 'form', 'create', 'create'],
                     ['get', '/documents/export', 'export', 'export', 'export'],

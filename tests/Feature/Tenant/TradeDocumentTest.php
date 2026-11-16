@@ -292,6 +292,100 @@ it('accepts a credit return from the HTTP form with blank refund fields', functi
     expect(App\Models\Operational\TradeBill::sole()->outstanding)->toBe('90.00000000')->and(StockBalance::sole()->quantity)->toBe('9');
 });
 
+it('shows original returned and remaining quantities after partial returns', function () {
+    [$document] = ($this->makeDraft)('purchase', '15', '25');
+    app(App\Actions\Finance\SaveTradeDocument::class)->handle($this->user, $document->id, 1);
+    $line = App\Models\Operational\TradeLine::sole();
+    $service = app(App\Services\Finance\TradeDocumentService::class);
+    $this->get($this->base.'/documents/'.$document->id)->assertOk()->assertDontSee('returned-materials-heading');
+    ($this->openStockContext)();
+    $return = fn (string $quantity) => $service->returnMaterials($this->user, $document->id, ['mode' => 'credit', 'reason' => 'Partial return',
+        'request_key' => (string) Str::ulid(), 'lines' => [['line_id' => $line->id, 'quantity' => $quantity]]]);
+    $return('5');
+    $shown = $service->show($this->user, $document->id)['lines']->sole();
+    expect($shown->quantity)->toBe('15')->and($shown->returned_quantity)->toBe('5')
+        ->and($shown->remaining_quantity)->toBe('10')->and(StockBalance::sole()->quantity)->toBe('10');
+    $return('2');
+    $shown = $service->show($this->user, $document->id)['lines']->sole();
+    expect($shown->returned_quantity)->toBe('7')->and($shown->remaining_quantity)->toBe('8')
+        ->and($line->fresh()->quantity)->toBe('15');
+    $this->get($this->base.'/documents/'.$document->id)->assertOk()->assertSee('returned-materials-heading')->assertSee('Original quantity')->assertSee('Returned quantity')->assertSee('Remaining quantity')->assertSee('8.000');
+});
+
+it('offers sale materials and exact stock only from the chosen inventory with unit conversion metadata', function () {
+    app(App\Actions\Inventory\PostStockMovement::class)->handle($this->user, ($this->movement)(['unit_id' => $this->piece->id, 'quantity' => '10']));
+    $unstocked = Material::create(['name' => 'Empty material']);
+    $url = $this->base.'/documents/create?kind=sale&inventory_id='.$this->source->id;
+    $this->getJson($url)->assertOk()->assertJsonPath('materials.'.$this->material->id, 'Steel')
+        ->assertJsonPath('availability.'.$this->material->id, '10')->assertJsonMissingPath('materials.'.$unstocked->id)
+        ->assertJsonFragment(['code' => 'BOX', 'rate' => '12.12500000']);
+    $this->get($url)->assertOk()->assertSee('Available quantity')->assertSee('tradeLines', false);
+    $this->getJson($this->base.'/documents/create?kind=sale&inventory_id='.$this->destination->id)->assertOk()->assertJsonPath('materials', []);
+    $this->getJson($this->base.'/documents/create?kind=purchase&inventory_id='.$this->destination->id)->assertOk()
+        ->assertJsonPath('materials.'.$unstocked->id, 'Empty material');
+    $this->getJson($this->base.'/documents/create?kind=sale&inventory_id='.(string) Str::ulid())->assertNotFound();
+});
+
+it('preserves unavailable sale draft lines while exposing current availability rather than reserving stock', function () {
+    [$document] = ($this->makeDraft)('sale');
+    $response = $this->getJson($this->base.'/documents/'.$document->id.'/edit');
+    $response->assertOk()->assertJsonPath('materials.'.$this->material->id, 'Steel')->assertJsonPath('availability', []);
+    $this->get($this->base.'/documents/'.$document->id.'/edit')->assertOk()->assertSee('Unavailable material');
+    ($this->openStockContext)();
+    expect(StockBalance::count())->toBe(0)->and(StockMovement::count())->toBe(0);
+    $this->user->roles()->detach();
+    $this->actingAs($this->user->fresh(), 'tenant');
+    $this->getJson($this->base.'/documents/create?kind=sale&inventory_id='.$this->source->id)->assertForbidden();
+});
+
+it('explains unpaid refunds and supports HTTP paid returns credit applications and refunds', function () {
+    [$document] = ($this->makeDraft)('sale');
+    app(App\Actions\Inventory\PostStockMovement::class)->handle($this->user, ($this->movement)(['unit_id' => $this->piece->id, 'quantity' => '20']));
+    app(App\Actions\Finance\SaveTradeDocument::class)->handle($this->user, $document->id, 1);
+    $safe = App\Models\Operational\Cashier::create(['name' => 'Sales safe', 'currency_id' => $document->currency_id, 'is_active' => true]);
+    $line = App\Models\Operational\TradeLine::where('trade_document_id', $document->id)->sole();
+    $input = ['mode' => 'refund', 'reason' => 'Return', 'request_key' => (string) Str::ulid(),
+        'lines' => [['line_id' => $line->id, 'quantity' => '2']], 'refund' => ['cashier_id' => $safe->id, 'amount' => '20', 'rate' => '']];
+    $this->from($this->base.'/documents/'.$document->id.'?section=returns')->post($this->base.'/documents/'.$document->id.'/return', $input)
+        ->assertSessionHasErrors('mode');
+    ($this->openStockContext)();
+    expect(App\Models\Operational\TradeReturn::count())->toBe(0)->and(App\Models\Operational\TradeBill::sole()->outstanding)->toBe('100.00000000');
+    app(App\Actions\Finance\SettleTradeBill::class)->handle($this->user, $document->id, ['cashier_id' => $safe->id, 'amount' => '100', 'reason' => 'Payment', 'request_key' => (string) Str::ulid()]);
+    $this->post($this->base.'/documents/'.$document->id.'/return', array_replace($input, ['refund' => ['cashier_id' => $safe->id, 'amount' => '21']]))
+        ->assertSessionHasErrors('refund.amount');
+    ($this->openStockContext)();
+    expect(App\Models\Operational\TradeReturn::count())->toBe(0)->and($safe->fresh()->balance)->toBe('100');
+    $this->post($this->base.'/documents/'.$document->id.'/return', array_replace($input, ['mode' => 'credit', 'refund' => null]))
+        ->assertRedirect()->assertSessionHasNoErrors();
+    ($this->openStockContext)();
+    $return = App\Models\Operational\TradeReturn::sole();
+    expect($return->credit_amount)->toBe('20.00000000');
+    [$target] = ($this->makeDraft)('sale', '1');
+    app(App\Actions\Finance\SaveTradeDocument::class)->handle($this->user, $target->id, 1);
+    $this->post($this->base.'/documents/'.$target->id.'/apply-credit', ['return_id' => $return->id, 'amount' => '10', 'reason' => 'Use credit', 'request_key' => (string) Str::ulid()])
+        ->assertRedirect()->assertSessionHasNoErrors();
+    $this->post($this->base.'/documents/'.$document->id.'/refund', ['return_id' => $return->id, 'cashier_id' => $safe->id, 'amount' => '10', 'rate' => '', 'reason' => 'Refund remainder', 'request_key' => (string) Str::ulid()])
+        ->assertRedirect()->assertSessionHasNoErrors();
+    ($this->openStockContext)();
+    expect((string) app(App\Services\Finance\TradeCreditBalance::class)->remaining($return))->toBe('0.00000000')
+        ->and($safe->fresh()->balance)->toBe('90')
+        ->and(App\Models\Operational\TradeBill::where('trade_document_id', $target->id)->sole()->outstanding)->toBe('0.00000000');
+    $this->get($this->base.'/documents/'.$document->id.'?section=returns')->assertOk()->assertSee('Returns first reduce the outstanding bill.');
+});
+
+it('retains return row indexes for validation and ignores unselected blank quantities', function () {
+    [$document] = ($this->makeDraft)();
+    app(App\Actions\Finance\SaveTradeDocument::class)->handle($this->user, $document->id, 1);
+    $line = App\Models\Operational\TradeLine::sole();
+    $input = ['mode' => 'credit', 'reason' => 'Return', 'request_key' => (string) Str::ulid(),
+        'lines' => [0 => ['line_id' => $line->id, 'quantity' => ''], 5 => ['line_id' => $line->id, 'quantity' => '0']]];
+    $this->post($this->base.'/documents/'.$document->id.'/return', $input)->assertSessionHasErrors('lines.5.quantity');
+    $input['lines'][5]['quantity'] = '1';
+    $this->post($this->base.'/documents/'.$document->id.'/return', $input)->assertRedirect()->assertSessionHasNoErrors();
+    ($this->openStockContext)();
+    expect(App\Models\Operational\TradeReturn::count())->toBe(1)->and(App\Models\Operational\TradeBill::sole()->outstanding)->toBe('90.00000000');
+});
+
 it('copies complete trade aggregates and keeps workspace query counts stable as returns grow', function () {
     [$document] = ($this->makeDraft)();
     app(App\Actions\Finance\SaveTradeDocument::class)->handle($this->user, $document->id, 1);

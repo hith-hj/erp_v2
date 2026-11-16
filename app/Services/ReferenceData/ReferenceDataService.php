@@ -32,7 +32,7 @@ final class ReferenceDataService
                 $query->whereHas('types', fn ($types) => $types->whereKey($input['type']));
             }
         }
-        $columns = $resource === ReferenceResource::ACCOUNT_TYPES ? ['name'] : ['name', 'code'];
+        $columns = $resource->hasCode() ? ['name', 'code'] : ['name'];
         $perPage = TableQuery::apply($query, new Request($filters), $columns, [...$columns, 'created_at']);
 
         return $query->paginate($perPage)->withQueryString();

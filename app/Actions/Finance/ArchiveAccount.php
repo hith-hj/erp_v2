@@ -15,6 +15,7 @@ final class ArchiveAccount
         app(OperationalAccess::class)->authorize($actor, 'accounts.delete');
         Account::transactional(function () use ($id, $version): void {
             $record = Account::query()->lockForUpdate()->findOrFail($id);
+            app(\App\Services\Accounting\AccountingReferenceGuard::class)->archive($record);
             $record->saveWithVersion($version);
             $record->delete();
         });

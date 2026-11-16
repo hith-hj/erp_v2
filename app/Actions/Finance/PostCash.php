@@ -29,6 +29,9 @@ final class PostCash
                 if ($original !== null && \App\Models\Operational\TradeSettlement::query()->where('cash_posting_id', $original->id)->exists()) {
                     throw ValidationException::withMessages(['record' => __('Document settlements must be corrected through the document workflow.')]);
                 }
+                if ($original !== null && \App\Models\Operational\AccountingEntry::query()->where('cash_posting_id', $original->id)->exists()) {
+                    throw ValidationException::withMessages(['record' => __('Accounting cash entries must be reversed through accounting.')]);
+                }
                 $sourceId = $original?->cashier_id ?? $data['cashier_id'];
                 $destinationId = $original?->destination_id ?? ($data['destination_id'] ?? null);
                 $ids = array_values(array_filter([$sourceId, $destinationId]));

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import tradeLines, { gridDestination, lineAmount } from '../../resources/js/trade-lines.js';
+import tradeLines, { gridDestination, lineAmount, availableQuantity } from '../../resources/js/trade-lines.js';
 
 test('arrow navigation respects table boundaries and RTL visual direction', () => {
     assert.deepEqual(gridDestination('ArrowDown', 0, 2, 3), [1, 2]);
@@ -54,4 +54,47 @@ test('Enter adds a final row without submitting and F2 preserves native editing'
     assert.equal(prevented, 2);
     table.navigate(event('Escape'));
     assert.equal(field.dataset.editing, undefined);
+});
+
+
+test('sale availability uses exact unit conversion and combines duplicate material rows', () => {
+    assert.equal(availableQuantity('10', '2'), '5.000');
+    assert.equal(availableQuantity('1', '3'), '0.333');
+    assert.equal(availableQuantity('999999999999999999999999', '1'), '999999999999999999999999.000');
+    const table = tradeLines([{ material_id: 'm', unit_id: 'box', quantity: '2' }, { material_id: 'm', unit_id: 'pc', quantity: '2' }],
+        { m: [{ id: 'pc', rate: '1', code: 'PC' }, { id: 'box', rate: '4', code: 'BOX' }] },
+        { kind: 'sale', inventoryId: 'i', materials: { m: 'Steel', empty: 'Empty' }, availability: { m: '10', empty: '0' } });
+    assert.deepEqual(table.choices(), [{ id: 'm', name: 'Steel' }]);
+    assert.equal(table.materialLabel(table.choices()[0]), 'Steel · 10.000 PC');
+    assert.equal(table.available(table.rows[0]), '2.500');
+    assert.equal(table.exceedsStock(table.rows[0]), false);
+    table.rows[1].quantity = '2.00000001';
+    assert.equal(table.exceedsStock(table.rows[0]), true);
+    table.kind = 'purchase';
+    assert.equal(table.choices().length, 2);
+    assert.equal(table.exceedsStock(table.rows[0]), false);
+});
+
+test('availability refresh ignores stale inventory responses and reports failures', async () => {
+    const oldFetch = globalThis.fetch, oldWindow = globalThis.window;
+    const pending = [];
+    globalThis.window = { location: { origin: 'http://test.localhost' } };
+    globalThis.fetch = () => new Promise(resolve => pending.push(resolve));
+    try {
+        const table = tradeLines([], {}, { kind: 'sale', inventoryId: 'first', url: '/documents/create' });
+        const first = table.refreshMaterials();
+        table.inventoryId = 'second';
+        const second = table.refreshMaterials();
+        pending[1]({ ok: true, json: async () => ({ materials: { b: 'Second' }, materialUnits: {}, availability: { b: '2' } }) });
+        await second;
+        pending[0]({ ok: true, json: async () => ({ materials: { a: 'First' }, materialUnits: {}, availability: { a: '1' } }) });
+        await first;
+        assert.deepEqual(table.choices(), [{ id: 'b', name: 'Second' }]);
+        assert.equal(table.loading, false);
+        globalThis.fetch = async () => { throw new Error('Offline'); };
+        await table.refreshMaterials();
+        assert.equal(table.availabilityError, true);
+        assert.equal(table.loading, false);
+        assert.equal(table.available({ material_id: 'b' }), '—');
+    } finally { globalThis.fetch = oldFetch; globalThis.window = oldWindow; }
 });

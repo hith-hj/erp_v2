@@ -15,7 +15,7 @@
                 <x-ui.card :title="__('Record').' '.($index + 1)" body-class="grid gap-4 sm:grid-cols-2">
 
                     <x-ui.input :name="'rows['.$index.'][name]'" :id="'name-'.$index" :label="__('Name')" :value="old('rows.'.$index.'.name')" :error="$errors->first('rows.'.$index.'.name')" required />
-                    @if ($resource !== \App\Enums\ReferenceResource::ACCOUNT_TYPES)
+                    @if ($resource->hasCode())
                         <x-ui.input :name="'rows['.$index.'][code]'" :id="'code-'.$index" :label="__('Code')" :value="old('rows.'.$index.'.code')" :error="$errors->first('rows.'.$index.'.code')" required />
                     @endif
                     @if ($resource === \App\Enums\ReferenceResource::PARTNERS)

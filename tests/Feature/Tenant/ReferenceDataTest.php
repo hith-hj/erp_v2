@@ -60,6 +60,7 @@ it('supports reference CRUD with optimistic edits and archived code reservation'
 })->with([
     ['units', Unit::class, ['name' => 'Kilogram', 'code' => 'KG']],
     ['account-types', AccountType::class, ['name' => 'Operating']],
+    ['expenses', App\Models\Operational\Expense::class, ['name' => 'Electricity']],
     ['partner-types', PartnerType::class, ['name' => 'Customer', 'code' => 'CUSTOMER']],
     ['currencies', Currency::class, ['name' => 'Dollar', 'code' => 'USD', 'rate_to_default' => '1']],
 ]);
@@ -85,6 +86,58 @@ it('saves multiple partner types and typed details atomically', function () {
     ($this->openReferenceContext)();
     expect($partner->fresh()->types)->toHaveCount(1)->and($partner->fresh()->details->first_name)->toBeNull();
     $this->delete($this->base.'/partner-types/'.$customer->id, ['version' => 1])->assertSessionHasErrors('record');
+});
+
+it('separates expense catalogue permissions and protects direct calls', function () {
+    ($this->openReferenceContext)();
+    $expense = App\Models\Operational\Expense::create(['name' => 'Rent']);
+    $this->user->roles()->detach();
+    $this->user->permissions()->sync([Permission::where('name', 'account-types.*')->sole()->id]);
+    $this->get($this->base.'/expenses')->assertForbidden();
+    ($this->openReferenceContext)();
+    expect(fn () => app(SaveReferenceRecord::class)->handle($this->user, ReferenceResource::EXPENSES, ['name' => 'Wages']))
+        ->toThrow(AuthorizationException::class);
+    $this->user->permissions()->sync([Permission::where('name', 'expenses.view')->sole()->id]);
+    $this->user->unsetRelations();
+    $this->get($this->base.'/expenses')->assertOk()->assertSee('Rent')->assertDontSee($this->base.'/expenses/create', false);
+    $this->post($this->base.'/expenses', ['name' => 'Wages'])->assertForbidden();
+    $this->put($this->base.'/expenses/'.$expense->id, ['name' => 'Changed', 'version' => 1])->assertForbidden();
+    $this->delete($this->base.'/expenses/'.$expense->id, ['version' => 1])->assertForbidden();
+    ($this->openReferenceContext)();
+    $this->user->permissions()->sync([Permission::where('name', 'expenses.create')->sole()->id]);
+    $this->user->unsetRelations();
+    $this->get($this->base.'/expenses')->assertOk();
+    $this->post($this->base.'/expenses', ['name' => 'Wages'])->assertRedirect()->assertSessionHasNoErrors();
+});
+
+it('reserves archived expense names and ignores financial and audit attributes', function () {
+    $this->post($this->base.'/expenses', ['name' => '<script>Rent</script>', 'amount' => '999', 'version' => 99,
+        'created_by_user_id' => (string) Str::ulid()])->assertRedirect()->assertSessionHasNoErrors();
+    ($this->openReferenceContext)();
+    $expense = App\Models\Operational\Expense::sole();
+    expect($expense->created_by_user_id)->toBe($this->user->id)->and($expense->version)->toBe(1);
+    $this->get($this->base.'/expenses/'.$expense->id)->assertOk()->assertSee('&lt;script&gt;Rent&lt;/script&gt;', false)
+        ->assertDontSee('<script>Rent</script>', false);
+    $this->delete($this->base.'/expenses/'.$expense->id, ['version' => 1])->assertRedirect()->assertSessionHasNoErrors();
+    $this->post($this->base.'/expenses', ['name' => '<script>Rent</script>'])->assertSessionHasErrors('name');
+    $this->get($this->base.'/expenses?sort=code')->assertSessionHasErrors('sort');
+});
+
+it('denies expense writes after database access is revoked', function () {
+    ($this->openReferenceContext)();
+    $this->user->databases()->where('tenant_database_id', $this->database->id)->delete();
+    expect(fn () => app(SaveReferenceRecord::class)->handle($this->user, ReferenceResource::EXPENSES, ['name' => 'Rent']))
+        ->toThrow(Symfony\Component\HttpKernel\Exception\HttpException::class);
+});
+
+it('copies the expense catalogue into an isolated destination', function () {
+    ($this->openReferenceContext)();
+    $expense = app(SaveReferenceRecord::class)->handle($this->user, ReferenceResource::EXPENSES, ['name' => 'Rent']);
+    $this->post($this->base.'/databases', ['name' => 'Expense copy', 'driver' => 'sqlite', 'copy_mode' => 'include',
+        'copy_source' => $this->database->id, 'copy_tables' => ['expenses']])->assertRedirect()->assertSessionHasNoErrors();
+    $target = $this->tenant->operationalDatabases()->where('name', 'Expense copy')->sole();
+    app(TenantConnectionManager::class)->initialize($target);
+    expect(App\Models\Operational\Expense::findOrFail($expense->id)->name)->toBe('Rent');
 });
 
 it('rejects invalid partner references without partial records', function () {
@@ -175,7 +228,7 @@ it('creates batches atomically and preserves the batch form', function (string $
     $this->post($this->base.'/'.$resource.'/create-batch', ['rows' => $duplicates])->assertSessionHasErrors();
     ($this->openReferenceContext)();
     expect($class::count())->toBe(2);
-})->with(['units', 'account-types', 'partner-types']);
+})->with(['units', 'account-types', 'partner-types', 'expenses']);
 
 it('rolls back a partially written direct batch when a later row fails validation', function () {
     ($this->openReferenceContext)();

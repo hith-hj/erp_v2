@@ -83,15 +83,26 @@ final class TradeDocumentService
     {
         app(\App\Services\Tenancy\OperationalAccess::class)->authorize($actor, $id === null ? 'documents.create' : 'documents.update');
         $record = $id === null ? null : TradeDocument::query()->where('status', 'draft')->findOrFail($id);
+        $kind = $filters['kind'] ?? $record?->kind ?? 'purchase';
+        $inventoryId = $filters['inventory_id'] ?? $record?->inventory_id
+            ?? \App\Models\Operational\Inventory::query()->where('is_active', true)->orderBy('name')->value('id');
+        if ($inventoryId !== null) {
+            \App\Models\Operational\Inventory::query()->where('is_active', true)->findOrFail($inventoryId);
+        }
         $lines = $record === null ? [] : \App\Models\Operational\TradeLine::query()->where('trade_document_id', $id)->get()->toArray();
         $choices = [];
         foreach (['partners' => \App\Models\Operational\Partner::class, 'inventories' => \App\Models\Operational\Inventory::class,
             'currencies' => \App\Models\Operational\Currency::class, 'materials' => \App\Models\Operational\Material::class, 'units' => \App\Models\Operational\Unit::class] as $key => $class) {
             $query = $class::query()->when($filters['search'] ?? null, fn ($q, $search) => $q->where('name', 'like', '%'.$search.'%'));
+            if ($key === 'materials' && $kind === 'sale') {
+                $query->where('is_active', true)->whereIn('id', \App\Models\Operational\StockBalance::query()->where('inventory_id', $inventoryId)
+                    ->where('quantity', 'not like', '-%')->whereRaw('CAST(quantity AS DECIMAL(40,16)) > 0')->select('material_id'));
+            }
             $choices[$key] = $query->orderBy('name')->limit(100)->pluck('name', 'id');
             $selected = match ($key) {
                 'partners' => [$record?->partner_id], 'inventories' => [$record?->inventory_id], 'currencies' => [$record?->currency_id],
-                'materials' => array_column($lines, 'material_id'), 'units' => array_column($lines, 'unit_id'),
+                'materials' => array_merge(array_column($lines, 'material_id'), array_column($filters['lines'] ?? [], 'material_id')),
+                'units' => array_column($lines, 'unit_id'),
             };
             $choices[$key] = $choices[$key]->union($class::query()->whereKey(array_filter($selected))->pluck('name', 'id'));
         }
@@ -99,12 +110,17 @@ final class TradeDocumentService
         $materialUnits = \App\Models\Operational\MaterialUnit::query()
             ->join('units', 'units.id', '=', 'material_units.unit_id')
             ->whereNull('units.deleted_at')->whereIn('material_id', $choices['materials']->keys())
-            ->orderBy('units.name')->get(['material_units.material_id', 'material_units.unit_id', 'material_units.default_slot', 'units.name'])
+            ->orderBy('units.name')->get(['material_units.material_id', 'material_units.unit_id', 'material_units.default_slot', 'material_units.rate_to_default', 'units.name', 'units.code'])
             ->groupBy('material_id')->map(fn ($mappings) => $mappings->map(fn ($mapping) => [
-                'id' => $mapping->unit_id, 'name' => $mapping->name, 'default' => $mapping->default_slot === 1,
+                'id' => $mapping->unit_id, 'name' => $mapping->name, 'code' => $mapping->code, 'rate' => $mapping->rate_to_default, 'default' => $mapping->default_slot === 1,
             ])->values());
 
-        return [...$choices, 'materialUnits' => $materialUnits, 'record' => $record, 'lines' => $lines];
+        $availability = \App\Models\Operational\StockBalance::query()->where('inventory_id', $inventoryId)
+            ->whereIn('material_id', \App\Models\Operational\Material::query()->where('is_active', true)->select('id'))
+            ->whereIn('material_id', $choices['materials']->keys())->pluck('quantity', 'material_id');
+
+        return [...$choices, 'materialUnits' => $materialUnits, 'availability' => $availability, 'kind' => $kind,
+            'inventoryId' => $inventoryId, 'record' => $record, 'lines' => $lines];
     }
 
     public function show(User $actor, string $id): array
@@ -114,6 +130,15 @@ final class TradeDocumentService
         $lines = \App\Models\Operational\TradeLine::query()->where('trade_document_id', $id)
             ->join('materials', 'materials.id', '=', 'trade_lines.material_id')->join('units', 'units.id', '=', 'trade_lines.unit_id')->select('trade_lines.*', 'materials.name', 'units.code as unit_code')->get();
         $bill = \App\Models\Operational\TradeBill::query()->where('trade_document_id', $id)->first();
+        $returnedQuantities = [];
+        foreach (\App\Models\Operational\TradeReturnLine::query()->whereIn('trade_line_id', $lines->pluck('id'))
+            ->orderBy('id')->cursor(['trade_line_id', 'quantity']) as $returnedLine) {
+            $returnedQuantities[$returnedLine->trade_line_id] = \Brick\Math\BigDecimal::of($returnedQuantities[$returnedLine->trade_line_id] ?? '0')->plus($returnedLine->quantity);
+        }
+        foreach ($lines as $line) {
+            $line->returned_quantity = (string) ($returnedQuantities[$line->id] ?? \Brick\Math\BigDecimal::zero());
+            $line->remaining_quantity = (string) \Brick\Math\BigDecimal::of($line->quantity)->minus($line->returned_quantity);
+        }
         $returns = TradeReturn::query()->where('trade_document_id', $id)->orderByDesc('id')->paginate(25, ['*'], 'returns_page');
         $settlements = TradeSettlement::query()->where('trade_bill_id', $bill?->id)->orderByDesc('id')->paginate(25, ['*'], 'payments_page');
         $billCurrency = \App\Models\Operational\Currency::query()->find($document->currency_id);

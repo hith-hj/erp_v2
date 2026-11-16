@@ -19,6 +19,7 @@ final class ArchiveReferenceRecord
         $class = $resource->model();
         $class::transactional(function () use ($class, $id, $version): void {
             $record = $class::query()->lockForUpdate()->findOrFail($id);
+            app(\App\Services\Accounting\AccountingReferenceGuard::class)->archive($record);
             app(\App\Services\Finance\TradeReferenceGuard::class)->archive($record);
             app(\App\Services\Manufacturing\ManufacturingReferenceGuard::class)->archive($record);
             if ($record instanceof \App\Models\Operational\Unit && $record->materialUnits()->withTrashed()->exists()) {

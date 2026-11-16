@@ -190,6 +190,8 @@ final class TenancyServiceProvider extends ServiceProvider
             }
         }
         foreach ([
+            'accounting.view', 'accounting.allocate', 'accounting.pay', 'accounting.receive', 'accounting.contribute', 'accounting.withdraw', 'accounting.reverse', 'accounting.update-capital', 'accounting.export',
+            'ledgers.view', 'ledgers.export', 'budgets.view', 'budgets.create', 'budgets.delete', 'budgets.export',
             'documents.view', 'documents.create', 'documents.update', 'documents.delete', 'documents.save', 'documents.pay', 'documents.check', 'documents.audit', 'documents.return', 'documents.refund', 'documents.apply-credit', 'documents.correct', 'documents.export',
             'manufacturing.view', 'manufacturing.create-recipe', 'manufacturing.delete-recipe', 'manufacturing.create', 'manufacturing.post', 'manufacturing.reverse', 'manufacturing.delete', 'manufacturing.export',
             'accounts.view',

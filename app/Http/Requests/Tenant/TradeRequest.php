@@ -19,7 +19,8 @@ final class TradeRequest extends FormRequest
         }
 
         if ($this->route('tradeAbility') === 'return' && is_array($this->input('lines'))) {
-            $this->merge(['lines' => array_values(array_filter($this->input('lines'), fn ($line) => is_array($line) && ($line['quantity'] ?? '') !== '' && ($line['quantity'] ?? null) !== null))]);
+            // Keep submitted indexes so quantity errors stay attached to the right material row.
+            $this->merge(['lines' => array_filter($this->input('lines'), fn ($line) => ! is_array($line) || (($line['quantity'] ?? '') !== '' && ($line['quantity'] ?? null) !== null))]);
         }
     }
 

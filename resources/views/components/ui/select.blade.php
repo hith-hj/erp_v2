@@ -31,7 +31,7 @@
 
 <div class="w-full">
     @if ($label || ($hint && request()->routeIs('tenant.*')))
-        <div class="mb-1 flex items-center gap-1">
+        <div class="mb-1 flex min-h-6 items-center gap-1">
             @if ($label)<label for="{{ $id }}" class="block text-xs font-medium text-slate-600 dark:text-slate-400">{{ $label }}</label>@endif
             @if ($hint && request()->routeIs('tenant.*'))<x-ui.help :text="$hint" :label="$label" />@endif
         </div>

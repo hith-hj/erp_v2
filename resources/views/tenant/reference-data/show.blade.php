@@ -30,7 +30,7 @@
         <x-ui.card :title="__('Record details')">
             <dl class="grid gap-x-8 gap-y-5 sm:grid-cols-2">
                 <div><dt class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('Name') }}</dt><dd class="mt-1 break-words text-sm font-semibold">{{ $record->name }}</dd></div>
-                @if ($resource !== \App\Enums\ReferenceResource::ACCOUNT_TYPES)
+                @if ($resource->hasCode())
                     <div><dt class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('Code') }}</dt><dd class="mt-1 break-words text-sm font-semibold">{{ $record->code }}</dd></div>
                 @endif
                 @if ($resource === \App\Enums\ReferenceResource::PARTNERS)

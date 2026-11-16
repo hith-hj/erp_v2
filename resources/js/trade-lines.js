@@ -26,9 +26,84 @@ export function gridDestination(key, row, column, count, rtl = false, columns = 
     return row >= 0 && row < count && column >= 0 && column < columns ? [row, column] : null;
 }
 
-export default function tradeLines(initial, materialUnits) {
+function stockDecimal(value) {
+    if (!/^\d+(?:\.\d{1,16})?$/.test(String(value))) return null;
+    const [whole, fraction = ''] = String(value).split('.');
+    return BigInt(whole) * 10000000000000000n + BigInt(fraction.padEnd(16, '0'));
+}
+
+export function availableQuantity(quantity, rate) {
+    const stock = stockDecimal(quantity), conversion = decimal(rate);
+    if (stock === null || conversion === null || conversion <= 0n) return '—';
+    return format((stock + conversion / 2n) / conversion);
+}
+
+export default function tradeLines(initial, materialUnits, stock = null) {
     return {
         rows: initial.length ? initial : [blank()], materialUnits, addCount: 5, gridColumns: 4,
+        kind: stock?.kind ?? 'purchase', inventoryId: stock?.inventoryId ?? '',
+        materials: stock?.materials ?? {}, availability: stock?.availability ?? {}, loading: false, availabilityError: false, requestSequence: 0,
+        materialNames: stock?.materials ?? {}, materialSearch: '',
+        init() {
+            if (!stock) return;
+            this.$watch('kind', () => this.refreshMaterials(''));
+            this.$watch('inventoryId', () => this.refreshMaterials(''));
+        },
+        choices() {
+            return Object.entries(this.materials).filter(([id]) => this.kind !== 'sale' || (stockDecimal(this.availability[id]) ?? 0n) > 0n)
+                .map(([id, name]) => ({ id, name }));
+        },
+        materialLabel(material) {
+            if (this.kind !== 'sale') return material.name;
+            const units = this.materialUnits[material.id] ?? [];
+            const unit = units.find(unit => unit.default) ?? units[0];
+            return `${material.name} · ${availableQuantity(this.availability[material.id] ?? '0', unit?.rate ?? '1')} ${unit?.code ?? ''}`.trim();
+        },
+        unavailable(row) { return row.material_id && !this.choices().some(material => material.id === row.material_id); },
+        available(row) {
+            if (this.loading || this.availabilityError) return '—';
+            const unit = this.units(row).find(unit => unit.id === row.unit_id);
+            return availableQuantity(this.availability[row.material_id] ?? '0', unit?.rate ?? '1');
+        },
+        exceedsStock(row) {
+            if (this.kind !== 'sale' || this.loading || this.availabilityError || !row.material_id) return false;
+            const available = stockDecimal(this.availability[row.material_id] ?? '0') ?? 0n;
+            let requested = 0n;
+            for (const entry of this.rows.filter(entry => entry.material_id === row.material_id)) {
+                const unit = this.units(entry).find(unit => unit.id === entry.unit_id);
+                const quantity = decimal(entry.quantity), rate = decimal(unit?.rate ?? '');
+                if (quantity !== null && rate !== null) requested += quantity * rate;
+            }
+            return requested > available;
+        },
+        async refreshMaterials(search = this.materialSearch) {
+            this.materialSearch = search;
+            const sequence = ++this.requestSequence;
+            this.loading = true;
+            this.availabilityError = false;
+            this.availability = {};
+            try {
+                const url = new URL(stock.url, window.location.origin);
+                url.searchParams.set('kind', this.kind);
+                url.searchParams.set('inventory_id', this.inventoryId);
+                if (this.materialSearch) url.searchParams.set('search', this.materialSearch);
+                [...new Set(this.rows.map(row => row.material_id).filter(Boolean))].forEach((id, index) => {
+                    url.searchParams.set(`lines[${index}][material_id]`, id);
+                });
+                const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' });
+                if (!response.ok) throw new Error('Availability request failed');
+                const data = await response.json();
+                if (sequence !== this.requestSequence) return;
+                this.materialUnits = { ...this.materialUnits, ...data.materialUnits };
+                this.materials = data.materials;
+                this.materialNames = { ...this.materialNames, ...data.materials };
+                this.availability = data.availability;
+            } catch {
+                if (sequence === this.requestSequence) this.availabilityError = true;
+            } finally {
+                if (sequence === this.requestSequence) this.loading = false;
+            }
+        },
         units(row) { return this.materialUnits[row.material_id] ?? []; },
         changeMaterial(row) {
             const units = this.units(row);

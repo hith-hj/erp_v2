@@ -48,7 +48,7 @@
         </a>
     </div>
 
-    <nav class="flex-1 overflow-y-auto p-1" aria-label="Primary">
+    <nav class="flex-1 overflow-y-auto p-1 pb-6" aria-label="Primary">
         @foreach ($navGroups as $group)
             @if (isset($group['url']) || isset($group['route']))
                 <ul class="mb-2 space-y-1">

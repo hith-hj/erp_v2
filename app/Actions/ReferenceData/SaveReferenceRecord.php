@@ -91,7 +91,7 @@ final class SaveReferenceRecord
                 return $record->refresh();
             });
         } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['code' => __('The code is already reserved or another user changed the reference data. Reload and try again.')]);
+            throw ValidationException::withMessages([$resource->hasCode() ? 'code' : 'name' => __('The name or code is already reserved or another user changed the reference data. Reload and try again.')]);
         }
     }
 }

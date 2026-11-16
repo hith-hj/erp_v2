@@ -6,6 +6,7 @@ namespace App\Enums;
 
 use App\Models\Operational\AccountType;
 use App\Models\Operational\Currency;
+use App\Models\Operational\Expense;
 use App\Models\Operational\Partner;
 use App\Models\Operational\PartnerType;
 use App\Models\Operational\Unit;
@@ -17,6 +18,12 @@ enum ReferenceResource: string
     case PARTNERS = 'partners';
     case PARTNER_TYPES = 'partner-types';
     case ACCOUNT_TYPES = 'account-types';
+    case EXPENSES = 'expenses';
+
+    public function hasCode(): bool
+    {
+        return ! in_array($this, [self::ACCOUNT_TYPES, self::EXPENSES], true);
+    }
 
     public function model(): string
     {
@@ -26,6 +33,7 @@ enum ReferenceResource: string
             self::PARTNERS => Partner::class,
             self::PARTNER_TYPES => PartnerType::class,
             self::ACCOUNT_TYPES => AccountType::class,
+            self::EXPENSES => Expense::class,
         };
     }
 
@@ -37,6 +45,7 @@ enum ReferenceResource: string
             self::PARTNERS => __('Partners'),
             self::PARTNER_TYPES => __('Partner types'),
             self::ACCOUNT_TYPES => __('Account types'),
+            self::EXPENSES => __('Expenses'),
         };
     }
 
@@ -48,6 +57,7 @@ enum ReferenceResource: string
             self::PARTNERS => 'people',
             self::PARTNER_TYPES => 'tags',
             self::ACCOUNT_TYPES => 'journal-text',
+            self::EXPENSES => 'receipt',
         };
     }
 
@@ -59,6 +69,7 @@ enum ReferenceResource: string
             self::PARTNERS => __('Keep partner identities, roles, and contact details together.'),
             self::PARTNER_TYPES => __('Organize partners with reusable roles such as customer and vendor.'),
             self::ACCOUNT_TYPES => __('Maintain the classifications used to organize your accounts.'),
+            self::EXPENSES => __('Manage expense categories for accounting and cost allocations.'),
         };
     }
 }

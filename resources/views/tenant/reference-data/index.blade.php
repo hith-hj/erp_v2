@@ -29,7 +29,7 @@
             <x-slot:head>
                 <tr>
                     <x-ui.table.heading sort="name">{{ __('Name') }}</x-ui.table.heading>
-                    @if ($resource !== \App\Enums\ReferenceResource::ACCOUNT_TYPES)
+                    @if ($resource->hasCode())
                         <x-ui.table.heading sort="code">{{ __('Code') }}</x-ui.table.heading>
                     @endif
                     @if ($resource === \App\Enums\ReferenceResource::PARTNERS)
@@ -49,7 +49,7 @@
             @forelse ($records as $record)
                 <x-ui.table.row>
                     <x-ui.table.cell><a href="{{ route('tenant.'.$resource->value.'.show', $record->id) }}" class="font-semibold text-slate-900 hover:text-accent dark:text-slate-100">{{ $record->name }}</a></x-ui.table.cell>
-                    @if ($resource !== \App\Enums\ReferenceResource::ACCOUNT_TYPES)
+                    @if ($resource->hasCode())
                         <x-ui.table.cell><span class="rounded-md bg-slate-100 px-2 py-1 font-mono text-xs dark:bg-slate-800" dir="ltr">{{ $record->code }}</span></x-ui.table.cell>
                     @endif
                     @if ($resource === \App\Enums\ReferenceResource::PARTNERS)
@@ -70,7 +70,7 @@
                     </x-ui.table.actions>
                 </x-ui.table.row>
             @empty
-                <x-ui.table.row><x-ui.table.cell :colspan="$resource === \App\Enums\ReferenceResource::ACCOUNT_TYPES ? 2 : (in_array($resource, [\App\Enums\ReferenceResource::CURRENCIES, \App\Enums\ReferenceResource::PARTNERS], true) ? 5 : 3)"><x-ui.empty-state :icon="$resource->icon()" :title="__('No records found.')">{{ __('Create a record or adjust your filters to get started.') }}</x-ui.empty-state></x-ui.table.cell></x-ui.table.row>
+                <x-ui.table.row><x-ui.table.cell :colspan="! $resource->hasCode() ? 2 : (in_array($resource, [\App\Enums\ReferenceResource::CURRENCIES, \App\Enums\ReferenceResource::PARTNERS], true) ? 5 : 3)"><x-ui.empty-state :icon="$resource->icon()" :title="__('No records found.')">{{ __('Create a record or adjust your filters to get started.') }}</x-ui.empty-state></x-ui.table.cell></x-ui.table.row>
             @endforelse
         </x-ui.table>
         <x-ui.table.pagination :paginator="$records" />
