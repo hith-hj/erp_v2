@@ -335,13 +335,27 @@ it('lets an update-only user edit but not create or delete', function () {
 
     $editor = materials_user('editor', ['materials.update'], $this->germany);
 
-    // update implies view, so the screen is reachable and the save form shown.
+    // Update implies view; editing is available through its own tab.
     $this->actingAs($editor, 'tenant')
         ->withSession($this->session)
         ->get('http://acme.localhost/materials/'.$material->id)
         ->assertOk()
-        ->assertSee('Save')
-        ->assertDontSee('Delete material');
+        ->assertSee('Edit material')
+        ->assertDontSee('Save changes')
+        ->assertDontSee('Record maintenance');
+
+    $this->actingAs($editor, 'tenant')
+        ->withSession($this->session)
+        ->get('http://acme.localhost/materials/'.$material->id.'?tab=edit')
+        ->assertOk()
+        ->assertSee('Save changes')
+        ->assertDontSee('Archive material');
+
+    $this->actingAs($editor, 'tenant')
+        ->withSession($this->session)
+        ->get('http://acme.localhost/materials/'.$material->id.'?tab=maintenance')
+        ->assertOk()
+        ->assertDontSee('Archive material');
 
     $this->actingAs($editor, 'tenant')
         ->withSession($this->session)

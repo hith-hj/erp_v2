@@ -91,7 +91,7 @@ it('shows a tenant with its domains, databases and plan usage', function () {
         ->assertSee('acme.localhost')
         ->assertSee($plan->name)
         ->assertSee('250 MB')
-        ->assertSee('2.00 MB');
+        ->assertSee('2.000 MB');
 });
 
 it('provisions a tenant from the central UI', function () {
