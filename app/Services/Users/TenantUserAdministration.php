@@ -49,6 +49,10 @@ final class TenantUserAdministration
                 $target->remember_token = Str::random(60);
             }
             $target->save();
+            $profile = array_intersect_key($data, array_flip(['phone_number', 'phone_number_secondary', 'address']));
+            if ($profile !== []) {
+                $target->profile()->updateOrCreate([], $profile);
+            }
             $target->roles()->sync($roles);
             $target->permissions()->sync($data['permissions'] ?? []);
             $target->unsetRelations();
@@ -171,6 +175,7 @@ final class TenantUserAdministration
     {
         return [
             'name' => $user->name, 'email' => $user->email, 'is_active' => $user->is_active,
+            'profile' => $user->profile()->first()?->only(['phone_number', 'phone_number_secondary', 'address']),
             'roles' => $user->roles()->orderBy('roles.id')->pluck('roles.id')->all(),
             'permissions' => $user->permissions()->orderBy('permissions.id')->pluck('permissions.id')->all(),
             'databases' => $user->databases()->orderBy('tenant_database_id')->distinct()->pluck('tenant_database_id')->all(),

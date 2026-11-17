@@ -1149,5 +1149,20 @@
     "Retry": "Retry",
     "Search and select material": "Search and select material",
     "Select a material from the list.": "Select a material from the list.",
-    "No matching materials.": "No matching materials."
+    "No matching materials.": "No matching materials.",
+    "Material statistics": "Material statistics",
+    "Posted purchases and sales with dated returns. Amounts use original currencies and recorded rates; totals exclude document-level discounts and are not profit or stock balances.": "Posted purchases and sales with dated returns. Amounts use original currencies and recorded rates; totals exclude document-level discounts and are not profit or stock balances.",
+    "Select a material to view its posted trade history.": "Select a material to view its posted trade history.",
+    "Recorded rate": "Recorded rate",
+    "No matching records.": "No matching records.",
+    "Change password": "Change password",
+    "Current password": "Current password",
+    "Confirm new password": "Confirm new password",
+    "The current password is incorrect.": "The current password is incorrect.",
+    "Password changed. Sign in with your new password.": "Password changed. Sign in with your new password.",
+    "Changing your password signs you out on all devices. Sign in again with the new password.": "Changing your password signs you out on all devices. Sign in again with the new password.",
+    "Print current page": "Print current page",
+    "Export stock balances": "Export stock balances",
+    "Secondary phone": "Secondary phone",
+    "CSV exports catalogue metadata. Use stock balances and financial reports for quantities and balances. Printing includes the current page.": "CSV exports catalogue metadata. Use stock balances and financial reports for quantities and balances. Printing includes the current page."
 }

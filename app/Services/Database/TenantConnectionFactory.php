@@ -95,7 +95,7 @@ final class TenantConnectionFactory
             'port' => (string) $database->port,
             'database' => $database->database,
             'username' => $database->username,
-            'password' => $database->getRawPassword(),
+            'password' => $database->password,
             'charset' => 'utf8mb4',
             'collation' => 'utf8mb4_unicode_ci',
             'prefix' => '',

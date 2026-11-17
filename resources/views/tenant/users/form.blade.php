@@ -9,6 +9,9 @@
             <div class="grid gap-4 sm:grid-cols-2">
                 <x-ui.input name="name" :label="__('Name')" :value="old('name', $managedUser->name)" required maxlength="255" />
                 <x-ui.input name="email" type="email" :label="__('Email')" :value="old('email', $managedUser->email)" required maxlength="255" />
+                <x-ui.input name="phone_number" type="tel" :label="__('Phone')" :value="old('phone_number', $managedUser->profile?->phone_number)" maxlength="50" />
+                <x-ui.input name="phone_number_secondary" type="tel" :label="__('Secondary phone')" :value="old('phone_number_secondary', $managedUser->profile?->phone_number_secondary)" maxlength="50" />
+                <x-ui.input name="address" :label="__('Address')" :value="old('address', $managedUser->profile?->address)" maxlength="1000" />
                 <x-ui.input name="password" type="password" :label="$managedUser->exists ? __('New password (leave blank to keep current)') : __('Password')" autocomplete="new-password" minlength="8" :required="! $managedUser->exists" />
                 <x-ui.input name="password_confirmation" type="password" :label="__('Confirm password')" autocomplete="new-password" minlength="8" />
             </div>

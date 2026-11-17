@@ -1,6 +1,7 @@
 @extends('layouts.tenant')
 @section('heading', __('Inventories'))
 @section('actions')
+    <x-ui.catalogue-export resource="inventories" />
     @if (tenant_can('inventories.create'))<x-ui.button :href="route('tenant.inventories.create')" icon="plus-lg">{{ __('New inventory') }}</x-ui.button>@endif
 @endsection
 @section('content')

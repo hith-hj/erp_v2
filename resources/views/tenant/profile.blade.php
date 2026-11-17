@@ -52,7 +52,22 @@
                     <dt class="text-slate-500 dark:text-slate-400">{{ __('Roles') }}</dt>
                     <dd class="font-medium">{{ $roles->implode(', ') ?: __('none') }}</dd>
                 </div>
+                @foreach(['phone_number' => 'Phone', 'phone_number_secondary' => 'Secondary phone', 'address' => 'Address'] as $field => $label)
+                    <div><dt class="text-slate-500 dark:text-slate-400">{{ __($label) }}</dt><dd class="break-words font-medium">{{ $user?->profile?->{$field} ?: __('None') }}</dd></div>
+                @endforeach
             </dl>
+        </x-ui.card>
+
+        <x-ui.card :title="__('Change password')">
+            <form method="POST" action="{{ route('tenant.profile.password') }}" class="space-y-3">
+                @csrf
+                @method('PUT')
+                <x-ui.help :text="__('Changing your password signs you out on all devices. Sign in again with the new password.')" />
+                <x-ui.input name="current_password" type="password" :label="__('Current password')" autocomplete="current-password" required />
+                <x-ui.input name="password" type="password" :label="__('New password')" autocomplete="new-password" required />
+                <x-ui.input name="password_confirmation" type="password" :label="__('Confirm new password')" autocomplete="new-password" required />
+                <x-ui.button type="submit">{{ __('Change password') }}</x-ui.button>
+            </form>
         </x-ui.card>
 
         {{--

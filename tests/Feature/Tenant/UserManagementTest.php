@@ -245,7 +245,7 @@ it('protects the administrator role against renaming permission replacement and 
 });
 
 it('rejects custom roles with all permissions including equivalent wildcard grants', function () {
-    foreach ([Permission::pluck('id')->all(), Permission::where(fn ($query) => $query->where('name', 'like', '%.*')->orWhere('name', 'settings.update'))->pluck('id')->all(), Permission::where('name', 'not like', '%.*')->pluck('id')->all()] as $ids) {
+    foreach ([Permission::pluck('id')->all(), Permission::where(fn ($query) => $query->where('name', 'like', '%.*')->orWhereIn('name', ['settings.update', 'users.export']))->pluck('id')->all(), Permission::where('name', 'not like', '%.*')->pluck('id')->all()] as $ids) {
         $this->post($this->base.'/roles', ['name' => 'duplicate-admin', 'permissions' => $ids])->assertSessionHasErrors('permissions');
         $role = Role::where('name', 'manager')->firstOrFail();
         $before = $role->permissions()->pluck('permissions.id')->all();
@@ -417,4 +417,24 @@ it('defaults to one user when no plan or subscription declares a user limit', fu
         'password' => 'password123', 'password_confirmation' => 'password123',
     ])->assertSessionHasErrors('user');
     expect(User::count())->toBe(1);
+});
+
+it('preserves typed employee contacts on create update export and own profile', function () {
+    $this->post($this->base.'/users', [
+        'name' => 'Contact employee', 'email' => 'contact@example.test', 'password' => 'password123', 'password_confirmation' => 'password123',
+        'phone_number' => '+963 111', 'phone_number_secondary' => '+963 222', 'address' => 'Office address',
+        'roles' => [], 'permissions' => [],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+    $employee = User::where('email', 'contact@example.test')->sole();
+    expect($employee->profile->phone_number)->toBe('+963 111')->and($employee->profile->address)->toBe('Office address');
+    $this->get($this->base.'/users/'.$employee->id)->assertOk()->assertSee('Office address');
+    $this->put($this->base.'/users/'.$employee->id, tenantUserPayload($employee, ['phone_number' => null, 'address' => 'New address']))
+        ->assertRedirect()->assertSessionHasNoErrors();
+    expect($employee->fresh()->profile->phone_number)->toBeNull()
+        ->and($employee->fresh()->profile->phone_number_secondary)->toBe('+963 222')
+        ->and($employee->fresh()->profile->address)->toBe('New address');
+    expect($this->get($this->base.'/users/export?search=contact@example.test')->assertOk()->streamedContent())
+        ->toContain('+963 222', 'New address');
+    $this->actingAs($employee->fresh(), 'tenant')->get($this->base.'/profile')->assertOk()->assertSee('New address');
+    $this->put($this->base.'/users/'.$employee->id, tenantUserPayload($employee, ['address' => 'Forged address']))->assertForbidden();
 });

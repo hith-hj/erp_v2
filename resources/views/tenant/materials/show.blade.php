@@ -3,6 +3,9 @@
 @section('subtitle', __('Material profile'))
 @section('crumbs')<li><a href="{{ route('tenant.materials.index') }}">{{ __('Materials') }}</a></li>@endsection
 @section('actions')
+    @can('material-reports.view')
+        <x-ui.button :href="route('tenant.material-statistics.index', ['material_id' => $material->id])" variant="secondary">{{ __('Material statistics') }}</x-ui.button>
+    @endcan
     <x-ui.button :href="route('tenant.materials.index')" variant="secondary" icon="arrow-return-left">{{ __('Materials') }}</x-ui.button>
 @endsection
 @section('content')

@@ -64,6 +64,16 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                 'require-operational-database', 'open-operational-database',
                 'scoped-cache', 'scoped-queue', 'scoped-storage',
             ])->group(function (): void {
+                foreach (App\Services\Reporting\CatalogueExport::RESOURCES as $exportResource) {
+                    Route::get('/'.$exportResource.'/export', App\Http\Controllers\Tenant\CatalogueExportController::class)
+                        ->defaults('exportResource', $exportResource)->name($exportResource.'.export')->can($exportResource.'.export');
+                }
+                Route::get('/material-statistics/export', [App\Http\Controllers\Tenant\MaterialStatisticsController::class, 'export'])
+                    ->name('material-statistics.export')->can('material-reports.export');
+                Route::get('/material-statistics', App\Http\Controllers\Tenant\MaterialStatisticsController::class)
+                    ->name('material-statistics.index')->can('material-reports.view');
+                Route::get('/inventories/{inventory}/export', [App\Http\Controllers\Tenant\CatalogueExportController::class, 'balances'])
+                    ->defaults('exportResource', 'inventories')->name('inventories.export-balances')->can('inventories.export')->can('inventories.view');
                 Route::get('/materials/{material}/units', [App\Http\Controllers\Tenant\MaterialUnitController::class, 'show'])
                     ->name('materials.units')->can('units.view')->can('materials.view');
                 Route::controller(App\Http\Controllers\Tenant\InventoryController::class)->name('inventories.')->group(function (): void {
@@ -192,9 +202,12 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
             });
 
             Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+            Route::put('/profile/password', App\Http\Controllers\Tenant\PasswordController::class)
+                ->middleware('throttle:5,1')->name('profile.password');
 
             Route::middleware('can:manage-users')->group(function (): void {
                 Route::controller(App\Http\Controllers\Tenant\UserManagementController::class)->name('users.')->group(function (): void {
+                    Route::get('/users/export', 'export')->name('export')->can('users.export');
                     Route::get('/users', 'index')->name('index');
                     Route::get('/users/create', 'create')->name('create');
                     Route::post('/users', 'store')->name('store');

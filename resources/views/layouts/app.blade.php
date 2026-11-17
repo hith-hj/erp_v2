@@ -128,7 +128,7 @@
                  `--sidebar-offset` / `--drawer-off` (partials.styles); the
                  `not(.is-open)` variant keeps the drawer hidden until
                  `appShell.drawerOpen` turns it on below `lg`. --}}
-            <div class="ms-[var(--sidebar-offset)] flex min-h-screen min-w-0 flex-col ">
+            <div class="app-content-column ms-[var(--sidebar-offset)] flex min-h-screen min-w-0 flex-col ">
                 @include('partials.topnav')
 
                 <main class="{{ $context === 'tenant' ? 'tenant-workspace' : '' }} flex-1 min-w-0 px-4 pt-6 pb-8 sm:px-6 lg:px-8">
@@ -157,7 +157,7 @@
                         </div>
 
                         @hasSection('actions')
-                            <div class="flex flex-wrap items-center gap-2 text-sm">@yield('actions')</div>
+                            <div data-page-actions class="flex flex-wrap items-center gap-2 text-sm">@yield('actions')</div>
                         @endif
                     </header>
 

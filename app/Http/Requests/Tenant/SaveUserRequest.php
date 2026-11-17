@@ -34,6 +34,9 @@ final class SaveUserRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('primary.users', 'email')->ignore($this->route('user'))],
+            'phone_number' => ['nullable', 'string', 'max:50'],
+            'phone_number_secondary' => ['nullable', 'string', 'max:50'],
+            'address' => ['nullable', 'string', 'max:1000'],
             'password' => [$this->isMethod('POST') ? 'required' : 'nullable', 'string', 'max:255', 'confirmed', Password::min(8)],
             'roles' => ['present', 'array', 'max:100'],
             'roles.*' => ['required', 'string', 'distinct', Rule::exists('primary.roles', 'id')],

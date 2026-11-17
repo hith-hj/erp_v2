@@ -21,6 +21,9 @@
             <dl class="space-y-2">
                 <div><dt class="font-medium">{{ __('Status') }}</dt><dd>{{ $managedUser->trashed() ? __('Deleted') : ($managedUser->is_active ? __('Active') : __('Suspended')) }}</dd></div>
                 <div><dt class="font-medium">{{ __('Roles') }}</dt><dd>{{ $managedUser->roles->pluck('name')->join(', ') ?: __('None') }}</dd></div>
+                @foreach(['phone_number' => 'Phone', 'phone_number_secondary' => 'Secondary phone', 'address' => 'Address'] as $field => $label)
+                    <div><dt class="font-medium">{{ __($label) }}</dt><dd>{{ $managedUser->profile?->{$field} ?: __('None') }}</dd></div>
+                @endforeach
 
                 <div><dt class="font-medium">{{ __('Database grants') }}</dt><dd>{{ $managedUser->databases_count }} · {{ __('Only active databases are accessible.') }}</dd></div>
             </dl>

@@ -48,6 +48,11 @@ final class User extends Authenticatable
         return $this->hasMany(UserDatabaseAccess::class, 'user_id', 'id');
     }
 
+    public function profile(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(UserProfile::class);
+    }
+
     /**
      * Whether this user has a grant for a currently active operational database.
      * Read the registry so an older model cannot bypass a status change.

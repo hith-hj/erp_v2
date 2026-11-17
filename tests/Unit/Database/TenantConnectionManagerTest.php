@@ -16,7 +16,6 @@ use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
 use App\Services\Database\TenantConnectionManager;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
@@ -90,7 +89,7 @@ it('binds the primary connection for an active primary database', function () {
     expect($config['driver'])->toBe('mysql')
         ->and($config['host'])->toBe('10.0.0.5')
         ->and($config['database'])->toBe('acme_primary')
-        ->and(Crypt::decryptString($config['password']))->toBe('s3cret');
+        ->and($config['password'])->toBe('s3cret');
 });
 
 it('applies sqlite pragmas and yields a fully usable connection', function () {

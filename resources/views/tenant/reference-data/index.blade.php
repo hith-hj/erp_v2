@@ -3,6 +3,7 @@
 @section('heading', $resource->label())
 
 @section('actions')
+    <x-ui.catalogue-export :resource="$resource->value" />
     @if (tenant_can($resource->value.'.create'))
         <x-ui.button :href="route('tenant.'.$resource->value.'.create')" icon="plus-lg">{{ __('Create') }}</x-ui.button>
         @if ($resource !== \App\Enums\ReferenceResource::CURRENCIES)

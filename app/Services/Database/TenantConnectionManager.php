@@ -175,15 +175,19 @@ final class TenantConnectionManager
 
     private function mysqlSizeBytes(TenantDatabase $database): int
     {
-        $result = DB::connection((string) config('tenancy.provisioning_connection'))
-            ->selectOne('
-                SELECT ROUND(
-                    SUM(data_length + index_length) / 1024 / 1024, 2
-                ) AS size_mb
+        // Size belongs to the registry server, which may differ from the provisioning server.
+        // An isolated connection also avoids replacing the user's selected operational connection.
+        $connection = DB::build($this->factory->make($database));
+        try {
+            $result = $connection->selectOne('
+                SELECT COALESCE(SUM(data_length + index_length), 0) AS size_bytes
                 FROM information_schema.tables
                 WHERE table_schema = :database
             ', ['database' => $database->database]);
 
-        return (int) (($result?->size_mb ?? 0) * 1_048_576);
+            return (int) ($result?->size_bytes ?? 0);
+        } finally {
+            $connection->disconnect();
+        }
     }
 }

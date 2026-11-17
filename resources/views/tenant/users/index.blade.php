@@ -3,6 +3,10 @@
 @section('heading', __('Users'))
 @section('subtitle', __('Manage employee accounts, permissions, and operational database access.'))
 @section('actions')
+    @can('users.export')
+        <x-ui.button variant="secondary" :href="route('tenant.users.export', request()->only('search', 'status'))">{{ __('Export CSV') }}</x-ui.button>
+        <x-ui.button variant="secondary" onclick="window.print()">{{ __('Print current page') }}</x-ui.button>
+    @endcan
     <x-ui.button :href="route('tenant.users.create')" icon="plus-lg">{{ __('New user') }}</x-ui.button>
     <x-ui.button :href="route('tenant.roles.index')" variant="secondary">{{ __('Roles and permissions') }}</x-ui.button>
 @endsection

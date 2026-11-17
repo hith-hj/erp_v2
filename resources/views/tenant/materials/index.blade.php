@@ -9,6 +9,7 @@
 @endsection
 
 @section('actions')
+    <x-ui.catalogue-export resource="materials" />
     {{-- Matches `can:materials.create` on the create/store routes, so the button
          is never offered to a user who would be denied the screen. --}}
     @if (tenant_can('materials.create'))

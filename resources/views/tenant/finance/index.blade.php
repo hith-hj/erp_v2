@@ -2,6 +2,7 @@
 @php($title = $resource === 'accounts' ? __('Material cost accounts') : __('Cashiers'))
 @section('heading', $title)
 @section('actions')
+    <x-ui.catalogue-export :resource="$resource" />
     @if (tenant_can($resource.'.create'))<x-ui.button :href="route('tenant.'.$resource.'.create')" icon="plus-lg">{{ __('New record') }}</x-ui.button>@endif
 @endsection
 @section('content')

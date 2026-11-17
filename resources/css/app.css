@@ -70,6 +70,13 @@ dialog::backdrop { background: rgb(15 23 42 / .6); }
 @media print {
     [data-record-panel] { display: block !important; margin-block: 1rem; }
     .ui-help { display: none !important; }
+    body:has(.tenant-workspace) { --sidebar-offset: 0px; background: white !important; color: black !important; }
+    body:has(.tenant-workspace) :is(#app-sidebar, #app-topnav, #app-overlay, footer, [data-page-actions]) { display: none !important; }
+    .tenant-workspace :is(form, button, [role="tablist"], nav[role="navigation"]) { display: none !important; }
+    .tenant-workspace .ui-table { overflow: visible !important; box-shadow: none !important; }
+    .tenant-workspace :is(.ui-table, .ui-card) { background: white !important; color: black !important; }
+    .tenant-workspace .ui-table thead { display: table-header-group; }
+    .tenant-workspace .ui-table tr { break-inside: avoid; }
 }
 .tenant-workspace .ui-table { border-radius: .5rem; scrollbar-width: thin; }
 .tenant-workspace .ui-table::-webkit-scrollbar { display: block; height: 6px; }

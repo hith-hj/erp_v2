@@ -92,12 +92,18 @@ return [
             ],
             [
                 'label' => 'Materials',
-                'url' => route('tenant.materials.index'),
                 'icon' => 'bi-box-seam',
-                // Landing route — the screen this link opens. Its `can:materials.view`
-                // is what shows or hides the entry, so no ability is written here.
-                'route' => 'tenant.materials.index',
-                'routes' => ['tenant.materials.*', 'tenant.accounts.*'],
+                'routes' => ['tenant.accounts.*', 'tenant.materials.*', 'tenant.material-statistics.*'],
+                'items' => [
+                    [
+                        'label' => 'Materials',
+                        'url' => route('tenant.materials.index'),
+                        'icon' => 'bi-box-seam',
+                        'route' => 'tenant.materials.index',
+                        'routes' => ['tenant.materials.*', 'tenant.accounts.*'],
+                    ],
+                    ['label' => 'Material statistics', 'url' => route('tenant.material-statistics.index'), 'icon' => 'bi-graph-up', 'route' => 'tenant.material-statistics.index', 'routes' => ['tenant.material-statistics.*']],
+                ],
             ],
             [
                 'label' => 'Manufacturing',

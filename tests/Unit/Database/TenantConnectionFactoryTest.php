@@ -63,9 +63,10 @@ it('builds a mysql configuration entirely from the registry row', function () {
         ->and($config['database'])->toBe('acme_primary')
         ->and($config['username'])->toBe('acme');
 
-    // The password is passed through in its encrypted-at-rest form; the
-    // connection driver is what decrypts it.
-    expect(Crypt::decryptString($config['password']))->toBe('s3cret');
+    // PDO expects plaintext credentials; encryption is the registry model's responsibility.
+    expect($config['password'])->toBe('s3cret')
+        ->and($database->getRawPassword())->not->toBe('s3cret')
+        ->and(Crypt::decryptString($database->getRawPassword()))->toBe('s3cret');
 });
 
 it('builds a sqlite configuration from the generated file path', function () {

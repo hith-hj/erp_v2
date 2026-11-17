@@ -3,6 +3,10 @@
 @section('subtitle', __('Inventory workspace'))
 @section('crumbs')<li><a href="{{ route('tenant.inventories.index') }}">{{ __('Inventories') }}</a></li>@endsection
 @section('actions')
+    @if(tenant_can('inventories.export') && tenant_can('inventories.view'))
+        <x-ui.button variant="secondary" :href="route('tenant.inventories.export-balances', ['inventory' => $inventory->id, ...request()->only('search')])">{{ __('Export stock balances') }}</x-ui.button>
+        <x-ui.button variant="secondary" onclick="window.print()">{{ __('Print current page') }}</x-ui.button>
+    @endif
     <x-ui.button :href="route('tenant.inventories.index')" variant="secondary" icon="arrow-return-left">{{ __('Inventories') }}</x-ui.button>
     @if (tenant_can('inventories.update'))<x-ui.button :href="route('tenant.inventories.edit', $inventory->id)" variant="secondary" icon="pencil">{{ __('Edit inventory') }}</x-ui.button>@endif
 @endsection
@@ -26,6 +30,10 @@
                     $recordSections[$key] = [$label, $icon];
                     if ($tab !== $key) $recordSections[$key][] = route('tenant.inventories.show', ['inventory' => $inventory->id, 'tab' => $key, 'section' => $key]);
                 }
+            }
+            if (tenant_can('inventories.assign')) {
+                $recordSections['assign'] = ['Assign material', 'plus-lg'];
+                if ($tab !== 'balances') $recordSections['assign'][] = route('tenant.inventories.show', ['inventory' => $inventory->id, 'tab' => 'balances', 'section' => 'assign']);
             }
             if (tenant_can('inventories.set-default') || tenant_can('inventories.delete')) $recordSections['maintenance'] = ['Record maintenance', 'gear'];
         @endphp
@@ -61,13 +69,15 @@
                 @endforelse
             </x-ui.table>
             <x-ui.table.pagination :paginator="$balances" />
-            @if (tenant_can('inventories.assign'))
+        @endif
+</x-ui.record-panel>
+@if ($tab === 'balances' && tenant_can('inventories.assign'))
+            <x-ui.record-panel name="assign">
                 <x-ui.card :title="__('Assign material')" :subtitle="__('Add a material at zero quantity. Record quantities through Receive stock.')">
                     <form method="POST" action="{{ route('tenant.inventories.assign', $inventory->id) }}" class="flex flex-wrap items-end gap-3">@csrf<div class="min-w-48 flex-1"><x-ui.select name="material_id" :label="__('Material')" :options="$materials->pluck('name', 'id')" :placeholder="__('Select a material')" required /></div><x-ui.button type="submit" variant="secondary" icon="plus-lg">{{ __('Assign material') }}</x-ui.button></form>
                 </x-ui.card>
-            @endif
-        @endif
-</x-ui.record-panel>
+            </x-ui.record-panel>
+@endif
 @if (isset($recordSections['maintenance']))
 <x-ui.record-panel name="maintenance">
         @if (tenant_can('inventories.set-default') || tenant_can('inventories.delete'))

@@ -14,6 +14,10 @@ final class Permission extends Model
 
     /** @var list<string> Permissions supported by tenant operations. */
     public const NAMES = [
+        'material-reports.*', 'material-reports.view', 'material-reports.export',
+        'users.export',
+        'materials.export', 'inventories.export', 'cashiers.export', 'accounts.export',
+        'currencies.export', 'units.export', 'partners.export', 'partner-types.export', 'account-types.export', 'expenses.export',
         'accounting.*', 'accounting.view', 'accounting.allocate', 'accounting.pay', 'accounting.receive',
         'accounting.contribute', 'accounting.withdraw', 'accounting.reverse', 'accounting.update-capital', 'accounting.export',
         'ledgers.*', 'ledgers.view', 'ledgers.export',

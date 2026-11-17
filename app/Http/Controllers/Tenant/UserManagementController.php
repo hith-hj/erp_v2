@@ -18,6 +18,11 @@ use Illuminate\View\View;
 
 final class UserManagementController extends Controller
 {
+    public function export(\App\Http\Requests\Tenant\UserExportRequest $request, \App\Services\Reporting\UserCatalogueExport $service): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        return $service->download($request->user('tenant'), $request->validated());
+    }
+
     public function index(Request $request): View
     {
         $filters = $request->validate(['search' => ['nullable', 'string', 'max:255'], 'status' => ['nullable', 'in:active,suspended,deleted']]);

@@ -183,7 +183,7 @@ final class TenancyServiceProvider extends ServiceProvider
     private function registerAuthorization(): void
     {
         foreach (\App\Enums\ReferenceResource::cases() as $resource) {
-            foreach (['view', 'create', 'update', 'delete'] as $verb) {
+            foreach (['view', 'create', 'update', 'delete', 'export'] as $verb) {
                 $ability = $resource->value.'.'.$verb;
                 Gate::define($ability, fn ($user): bool => $user instanceof PrimaryUser
                     && $user->is_active && ! $user->trashed() && $user->hasPermission($ability));
@@ -191,7 +191,9 @@ final class TenancyServiceProvider extends ServiceProvider
         }
         foreach ([
             'accounting.view', 'accounting.allocate', 'accounting.pay', 'accounting.receive', 'accounting.contribute', 'accounting.withdraw', 'accounting.reverse', 'accounting.update-capital', 'accounting.export',
-            'ledgers.view', 'ledgers.export', 'budgets.view', 'budgets.create', 'budgets.delete', 'budgets.export',
+            'ledgers.view', 'ledgers.export', 'budgets.view', 'budgets.create', 'budgets.delete', 'budgets.export', 'material-reports.view', 'material-reports.export',
+            'materials.export', 'inventories.export', 'cashiers.export', 'accounts.export',
+            'users.export',
             'documents.view', 'documents.create', 'documents.update', 'documents.delete', 'documents.save', 'documents.pay', 'documents.check', 'documents.audit', 'documents.return', 'documents.refund', 'documents.apply-credit', 'documents.correct', 'documents.export',
             'manufacturing.view', 'manufacturing.create-recipe', 'manufacturing.delete-recipe', 'manufacturing.create', 'manufacturing.post', 'manufacturing.reverse', 'manufacturing.delete', 'manufacturing.export',
             'accounts.view',

@@ -1149,5 +1149,20 @@
     "Retry": "إعادة المحاولة",
     "Search and select material": "ابحث واختر المادة",
     "Select a material from the list.": "اختر مادة من القائمة.",
-    "No matching materials.": "لا توجد مواد مطابقة."
+    "No matching materials.": "لا توجد مواد مطابقة.",
+    "Material statistics": "إحصاءات المواد",
+    "Posted purchases and sales with dated returns. Amounts use original currencies and recorded rates; totals exclude document-level discounts and are not profit or stock balances.": "المشتريات والمبيعات المرحلة مع المرتجعات المؤرخة. تستخدم المبالغ العملات الأصلية والأسعار المسجلة؛ لا تشمل الإجماليات خصومات المستند ولا تمثل الربح أو رصيد المخزون.",
+    "Select a material to view its posted trade history.": "اختر مادة لعرض سجل مشترياتها ومبيعاتها المرحلة.",
+    "Recorded rate": "سعر الصرف المسجل",
+    "No matching records.": "لا توجد سجلات مطابقة.",
+    "Change password": "تغيير كلمة المرور",
+    "Current password": "كلمة المرور الحالية",
+    "Confirm new password": "تأكيد كلمة المرور الجديدة",
+    "The current password is incorrect.": "كلمة المرور الحالية غير صحيحة.",
+    "Password changed. Sign in with your new password.": "تم تغيير كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.",
+    "Changing your password signs you out on all devices. Sign in again with the new password.": "يؤدي تغيير كلمة المرور إلى تسجيل خروجك من جميع الأجهزة. سجّل الدخول مجددًا بكلمة المرور الجديدة.",
+    "Print current page": "طباعة الصفحة الحالية",
+    "Export stock balances": "تصدير أرصدة المخزون",
+    "Secondary phone": "الهاتف الإضافي",
+    "CSV exports catalogue metadata. Use stock balances and financial reports for quantities and balances. Printing includes the current page.": "يصدّر CSV بيانات الدليل. استخدم أرصدة المخزون والتقارير المالية للكميات والأرصدة. تشمل الطباعة الصفحة الحالية."
 }
