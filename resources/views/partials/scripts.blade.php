@@ -31,6 +31,7 @@
             dark: document.documentElement.classList.contains('dark'),
             rtl: document.documentElement.getAttribute('dir') === 'rtl',
             iconsOnly: document.documentElement.getAttribute('data-sidebar') === 'icons',
+            sidebarPreview: false,
 
             drawerOpen: false,
             menuOpen: false,
@@ -49,6 +50,8 @@
                 this._onResize = () => {
                     if (window.innerWidth >= 1024) {
                         this.closeDrawer();
+                    } else {
+                        this.endSidebarPreview();
                     }
                 };
 
@@ -57,6 +60,7 @@
 
             destroy() {
                 window.removeEventListener('resize', this._onResize);
+                this.endSidebarPreview();
                 document.body.style.overflow = '';
             },
 
@@ -104,8 +108,23 @@
 
             toggleSidebarStyle() {
                 this.iconsOnly = ! this.iconsOnly;
+                this.endSidebarPreview();
                 document.documentElement.setAttribute('data-sidebar', this.iconsOnly ? 'icons' : 'labels');
                 this.pref('erp.sidebar', this.iconsOnly ? 'icons' : 'labels');
+            },
+
+            previewSidebar(event) {
+                if (!this.iconsOnly || window.innerWidth < 1024 || event.pointerType !== 'mouse') return;
+                this.sidebarPreview = true;
+                document.documentElement.setAttribute('data-sidebar-preview', 'true');
+                document.documentElement.setAttribute('data-sidebar', 'labels');
+            },
+
+            endSidebarPreview() {
+                if (!this.sidebarPreview) return;
+                this.sidebarPreview = false;
+                document.documentElement.removeAttribute('data-sidebar-preview');
+                document.documentElement.setAttribute('data-sidebar', this.iconsOnly ? 'icons' : 'labels');
             },
 
             /* ------------------------------------------ off-canvas side-nav */

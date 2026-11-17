@@ -40,6 +40,12 @@
        keeping the full label-mode width. */
     html[data-sidebar="icons"] { --sidebar-offset: 3rem; --drawer-w: 3rem; }
 
+    /* Hover expands over the page while retaining the collapsed rail's gutter. */
+    @media (min-width: 1024px) {
+        html[data-sidebar-preview="true"] { --sidebar-offset: 3rem; }
+        html[data-sidebar-preview="true"] #app-sidebar { width: 16rem; }
+    }
+
     /* Logical direction: mirror the values consumed above. */
     [dir="rtl"] {
         --drawer-off: 100%;

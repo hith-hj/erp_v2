@@ -34,6 +34,7 @@
 @endphp
 
 <aside id="app-sidebar" x-bind:class="drawerOpen ? 'is-open' : ''"
+       x-on:pointerenter="previewSidebar($event)" x-on:pointerleave="endSidebarPreview()"
        class="fixed inset-y-0 start-0 z-40 flex w-[var(--sidebar-offset)] flex-col overflow-hidden border-e border-slate-200 bg-white transition-transform duration-200 ease-out max-lg:w-[var(--drawer-w)] max-lg:[&:not(.is-open)]:translate-x-[var(--drawer-off)] dark:border-slate-800 dark:bg-slate-900"
        aria-label="Side navigation">
     {{-- Brand mark: the icon is the only element that survives in the rail. --}}
