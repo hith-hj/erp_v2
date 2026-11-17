@@ -118,7 +118,7 @@ final class AccountingService
         }
         $ledger = app(CashLedger::class);
         $query = $ledger->query($cashierId)->whereBetween('cash_postings.created_at', [$from, $to]);
-        $entries = $query->with(['cashier', 'destination'])->orderByDesc('cash_postings.id')->paginate(25)->withQueryString();
+        $entries = $query->with(['cashier', 'destination', 'partnerEntry.partner'])->orderByDesc('cash_postings.id')->paginate(25)->withQueryString();
         $entries->getCollection()->each(fn ($entry) => $entry->setAttribute('ledger_delta', (string) $ledger->delta($entry, $cashierId)));
         $opening = $ledger->balances($to, $cashierId, $from);
         $closing = $ledger->balances($to, $cashierId);

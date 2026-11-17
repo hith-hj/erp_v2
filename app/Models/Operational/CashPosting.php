@@ -35,4 +35,9 @@ final class CashPosting extends OperationalModel
     {
         return $this->hasOne(self::class, 'reverses_id');
     }
+
+    public function partnerEntry(): HasOne
+    {
+        return $this->hasOne(PartnerCashEntry::class);
+    }
 }

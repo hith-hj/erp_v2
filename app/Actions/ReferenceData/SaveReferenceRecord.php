@@ -39,7 +39,8 @@ final class SaveReferenceRecord
                     $record->default_slot = 1;
                 }
                 if ($record instanceof PartnerType && $record->exists && ($attributes['code'] ?? $record->code) !== $record->code
-                    && \App\Models\Operational\TradeDocument::withTrashed()->whereIn('partner_id', $record->partners()->select('partners.id'))->exists()) {
+                    && (\App\Models\Operational\TradeDocument::withTrashed()->whereIn('partner_id', $record->partners()->select('partners.id'))->exists()
+                        || \App\Models\Operational\PartnerCashEntry::withTrashed()->whereIn('partner_id', $record->partners()->select('partners.id'))->exists())) {
                     throw ValidationException::withMessages(['code' => __('A classification code referenced by trade history cannot be changed.')]);
                 }
                 $record->fill($attributes);
@@ -55,7 +56,8 @@ final class SaveReferenceRecord
                         throw ValidationException::withMessages(['type_ids' => __('Select available partner types.')]);
                     }
                     foreach (['purchase' => 'vendor', 'sale' => 'customer'] as $kind => $code) {
-                        if (\App\Models\Operational\TradeDocument::withTrashed()->where('partner_id', $record->id)->where('kind', $kind)->exists()
+                        if ((\App\Models\Operational\TradeDocument::withTrashed()->where('partner_id', $record->id)->where('kind', $kind)->exists()
+                            || \App\Models\Operational\PartnerCashEntry::withTrashed()->where('partner_id', $record->id)->where('role', $code)->exists())
                             && ! $types->contains(fn ($type) => mb_strtolower($type->code) === $code)) {
                             throw ValidationException::withMessages(['type_ids' => __('Partner classifications referenced by trade history must be retained.')]);
                         }

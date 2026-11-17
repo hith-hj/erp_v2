@@ -59,11 +59,15 @@ final class FinancialPosition
             }
             $add('capital', $row->currency_id, (string) $amount);
         }
+        foreach (app(\App\Services\Partners\PartnerBalances::class)->unallocated(null, $end) as $row) {
+            $net = BigDecimal::of($row['net']);
+            $add($net->isNegative() ? 'partner_advances_paid' : 'partner_advances_received', $row['currency_id'], (string) $net->abs());
+        }
         $valuation = app(InventoryValuation::class)->build($data);
         $add('inventory', $data['currency_id'], $valuation['total']);
         $sections = [];
         $breakdown = [];
-        foreach (['cash', 'receivables', 'vendor_credits', 'inventory', 'payables', 'customer_credits', 'capital'] as $section) {
+        foreach (['cash', 'receivables', 'vendor_credits', 'partner_advances_paid', 'inventory', 'payables', 'customer_credits', 'partner_advances_received', 'capital'] as $section) {
             $sum = BigDecimal::zero();
             foreach ($totals[$section] ?? [] as $id => $amount) {
                 $converted = BigDecimal::of($amount)->multipliedBy($data['rates'][$id])->toScale(8, RoundingMode::HalfUp);
@@ -73,8 +77,8 @@ final class FinancialPosition
             }
             $sections[$section] = (string) $sum->toScale(8);
         }
-        $assets = BigDecimal::of($sections['cash'])->plus($sections['receivables'])->plus($sections['vendor_credits'])->plus($sections['inventory']);
-        $liabilities = BigDecimal::of($sections['payables'])->plus($sections['customer_credits']);
+        $assets = BigDecimal::of($sections['cash'])->plus($sections['receivables'])->plus($sections['vendor_credits'])->plus($sections['inventory'])->plus($sections['partner_advances_paid']);
+        $liabilities = BigDecimal::of($sections['payables'])->plus($sections['customer_credits'])->plus($sections['partner_advances_received']);
 
         return ['cutoff' => $data['cutoff'], 'currency' => $currencyCodes[$data['currency_id']], 'sections' => $sections, 'breakdown' => $breakdown, 'inventory_valuation' => $valuation,
             'profit_loss' => app(ProfitLoss::class)->build($data, $valuation['total'], $currencyCodes),

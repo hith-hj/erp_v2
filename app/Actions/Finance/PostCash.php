@@ -26,6 +26,9 @@ final class PostCash
         try {
             return CashPosting::transactional(function () use ($actor, $data, $reverseId, $fingerprint): CashPosting {
                 $original = $reverseId === null ? null : CashPosting::query()->findOrFail($reverseId);
+                if ($original !== null && \App\Models\Operational\PartnerCashEntry::query()->where('cash_posting_id', $original->id)->exists()) {
+                    throw ValidationException::withMessages(['record' => __('Partner cash entries must be reversed through the partner workflow.')]);
+                }
                 if ($original !== null && \App\Models\Operational\TradeSettlement::query()->where('cash_posting_id', $original->id)->exists()) {
                     throw ValidationException::withMessages(['record' => __('Document settlements must be corrected through the document workflow.')]);
                 }

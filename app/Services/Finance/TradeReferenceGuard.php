@@ -22,8 +22,12 @@ final class TradeReferenceGuard
             $record instanceof Inventory => 'inventory_id', default => null,
         };
         $used = $column !== null && TradeDocument::withTrashed()->where($column, $record->id)->exists();
+        if ($record instanceof Partner) {
+            $used = $used || \App\Models\Operational\PartnerCashEntry::withTrashed()->where('partner_id', $record->id)->exists();
+        }
         if ($record instanceof Currency) {
             $used = $used || TradeDocument::withTrashed()->where('rate_base_id', $record->id)->exists();
+            $used = $used || \App\Models\Operational\PartnerCashEntry::withTrashed()->where(fn ($q) => $q->where('currency_id', $record->id)->orWhere('base_currency_id', $record->id))->exists();
         }
         if ($record instanceof Material) {
             $used = TradeLine::withTrashed()->where('material_id', $record->id)->exists();

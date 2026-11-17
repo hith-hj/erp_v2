@@ -44,6 +44,7 @@
                         <x-ui.table.heading>{{ __('Status') }}</x-ui.table.heading>
                     @endif
 
+                    @if ($partnerSummaries !== null)<x-ui.table.heading>{{ __('Financial position') }}</x-ui.table.heading>@endif
                     <x-ui.table.heading>{{ __('Actions') }}</x-ui.table.heading>
                 </tr>
             </x-slot:head>
@@ -63,6 +64,9 @@
                     @if ($resource === \App\Enums\ReferenceResource::PARTNERS)
                         <x-ui.table.cell><x-ui.badge :tone="$record->is_active ? 'success' : 'neutral'">{{ $record->is_active ? __('Active') : __('Inactive') }}</x-ui.badge></x-ui.table.cell>
                     @endif
+                    @if ($partnerSummaries !== null)
+                        <x-ui.table.cell>@include('tenant.partners.summary', ['summary' => $partnerSummaries[$record->id] ?? [], 'compact' => true])</x-ui.table.cell>
+                    @endif
                     <x-ui.table.actions>
                         <x-ui.table.action :href="route('tenant.'.$resource->value.'.show', $record->id)" icon="eye">{{ __('View') }}</x-ui.table.action>
                         @if (tenant_can($resource->value.'.update'))
@@ -71,7 +75,7 @@
                     </x-ui.table.actions>
                 </x-ui.table.row>
             @empty
-                <x-ui.table.row><x-ui.table.cell :colspan="! $resource->hasCode() ? 2 : (in_array($resource, [\App\Enums\ReferenceResource::CURRENCIES, \App\Enums\ReferenceResource::PARTNERS], true) ? 5 : 3)"><x-ui.empty-state :icon="$resource->icon()" :title="__('No records found.')">{{ __('Create a record or adjust your filters to get started.') }}</x-ui.empty-state></x-ui.table.cell></x-ui.table.row>
+                <x-ui.table.row><x-ui.table.cell :colspan="2 + (int) $resource->hasCode() + ($resource === \App\Enums\ReferenceResource::CURRENCIES ? 2 : 0) + ($resource === \App\Enums\ReferenceResource::PARTNERS ? 2 : 0) + (int) ($partnerSummaries !== null)"><x-ui.empty-state :icon="$resource->icon()" :title="__('No records found.')">{{ __('Create a record or adjust your filters to get started.') }}</x-ui.empty-state></x-ui.table.cell></x-ui.table.row>
             @endforelse
         </x-ui.table>
         <x-ui.table.pagination :paginator="$records" />

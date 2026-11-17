@@ -17,4 +17,14 @@ final class TradeCreditApplication extends OperationalModel
         self::deleting(fn () => throw new LogicException('Trade history is immutable.'));
         self::restoring(fn () => throw new LogicException('Trade history is immutable.'));
     }
+
+    public function bill(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(TradeBill::class, 'trade_bill_id');
+    }
+
+    public function sourceReturn(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(TradeReturn::class, 'trade_return_id');
+    }
 }

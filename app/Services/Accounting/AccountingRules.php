@@ -20,7 +20,8 @@ final class AccountingRules
         'capital-contribution' => 'Capital contribution', 'capital-withdrawal' => 'Capital withdrawal', 'reversal' => 'Reversal', 'net-expense' => 'Net cash expenses'];
 
     public const SECTIONS = ['cash' => 'Cash', 'receivables' => 'Receivables', 'vendor_credits' => 'Vendor credits', 'inventory' => 'Inventory valuation',
-        'payables' => 'Payables', 'customer_credits' => 'Customer credits', 'capital' => 'Capital'];
+        'payables' => 'Payables', 'customer_credits' => 'Customer credits', 'capital' => 'Capital',
+        'partner_advances_paid' => 'Unallocated partner payments', 'partner_advances_received' => 'Unallocated partner receipts'];
 
     public const KINDS = ['allocation' => 'allocate', 'expense-payment' => 'pay', 'expense-receipt' => 'receive',
         'capital-contribution' => 'contribute', 'capital-withdrawal' => 'withdraw'];

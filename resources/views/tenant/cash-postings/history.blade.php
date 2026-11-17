@@ -19,7 +19,10 @@
                     <x-ui.table.cell><span dir="ltr" class="font-mono text-base font-semibold tabular-nums">{{ display_decimal($posting->amount) }} {{ $posting->currency_code }}</span></x-ui.table.cell>
                     <x-ui.table.cell><span class="block max-w-xs whitespace-pre-wrap break-words">{{ $posting->reason }}</span><details class="mt-1 text-xs text-slate-400"><summary class="cursor-pointer">{{ __('Reference') }}</summary><span class="font-mono" dir="ltr">{{ $posting->id }}</span></details></x-ui.table.cell>
                     <x-ui.table.cell>
-                        @if (tenant_can('cash-postings.reverse') && $posting->kind !== 'reversal' && ! $posting->reversal)
+                        @if ($posting->partnerEntry && tenant_can('partners.view') && tenant_can('partner-finance.view'))
+                            <a class="text-accent hover:underline" href="{{ route('tenant.partners.show', ['record' => $posting->partnerEntry->partner_id, 'section' => 'partner-ledger']) }}">{{ $posting->partnerEntry->partner->name }} · {{ __('Partner cash ledger') }}</a>
+                        @endif
+                        @if (! $posting->partnerEntry && tenant_can('cash-postings.reverse') && $posting->kind !== 'reversal' && ! $posting->reversal)
                             <details class="min-w-48"><summary class="cursor-pointer text-sm font-medium text-accent">{{ __('Reverse posting') }}</summary>
                                 <form method="POST" action="{{ route('tenant.cash-postings.reverse', $posting->id) }}" class="mt-3 space-y-3" data-confirm="{{ __('Reverse this cash posting?') }}">
                                     @csrf<input type="hidden" name="request_key" value="{{ (string) \Illuminate\Support\Str::ulid() }}">

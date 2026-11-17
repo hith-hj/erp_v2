@@ -15,7 +15,7 @@ final class CashService
     public function index(User $actor, array $filters): array
     {
         app(OperationalAccess::class)->authorize($actor, 'cash-postings.view');
-        $query = CashPosting::query()->with(['cashier', 'destination', 'reversal']);
+        $query = CashPosting::query()->with(['cashier', 'destination', 'reversal', 'partnerEntry.partner']);
         if (! empty($filters['cashier_id'])) {
             $query->where(fn ($query) => $query->where('cashier_id', $filters['cashier_id'])->orWhere('destination_id', $filters['cashier_id']));
         }

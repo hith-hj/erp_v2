@@ -12,22 +12,32 @@
 
 @section('content')
     <div class="mx-auto max-w-5xl space-y-5">
-        @include('tenant.reference-data.intro', ['title' => $record->name])
+        @if ($resource !== \App\Enums\ReferenceResource::PARTNERS)
+            @include('tenant.reference-data.intro', ['title' => $record->name])
+        @endif
         @php
             $recordSections = ['details' => ['Record details', 'info-circle']];
             if ($unitMaterials !== null) $recordSections['materials'] = ['Default unit by material', 'boxes'];
-            if ($resource === \App\Enums\ReferenceResource::PARTNERS) $recordSections['contacts'] = ['Contact details', 'person-vcard'];
             if ($resource === \App\Enums\ReferenceResource::CURRENCIES && ! $record->is_default && (tenant_can('currencies.change-rate') || tenant_can('currencies.set-default'))) $recordSections['rates'] = ['Currency rates', 'currency-exchange'];
+            if ($partnerFinance !== null) {
+                $recordSections['financial'] = ['Financial position', 'currency-exchange'];
+                $recordSections['partner-ledger'] = ['Partner cash ledger', 'cash-stack'];
+                if ($partnerFinance['documents'] !== null) {
+                    $recordSections['documents'] = ['Trade documents', 'files'];
+                    $recordSections['payments'] = ['Payments and returns', 'receipt'];
+                }
+            }
             if (tenant_can($resource->value.'.delete')) $recordSections['maintenance'] = ['Record maintenance', 'gear'];
         @endphp
         <x-ui.record-tabs :sections="$recordSections">
+            @if ($partnerFinance !== null) @include('tenant.partners.finance') @endif
             @if ($unitMaterials !== null)
                 <x-ui.record-panel name="materials">
                     @include('tenant.reference-data.unit-materials')
                 </x-ui.record-panel>
             @endif
 <x-ui.record-panel name="details">
-        <x-ui.card :title="__('Record details')">
+        <x-ui.card :title="__('Record details')" :subtitle="$resource === \App\Enums\ReferenceResource::PARTNERS ? $resource->description() : null">
             <dl class="grid gap-x-8 gap-y-5 sm:grid-cols-2">
                 <div><dt class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('Name') }}</dt><dd class="mt-1 break-words text-sm font-semibold">{{ $record->name }}</dd></div>
                 @if ($resource->hasCode())
@@ -43,19 +53,18 @@
                     <div><dt class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('Default') }}</dt><dd class="mt-1 break-words text-sm font-semibold">@if ($record->is_default)<x-ui.badge tone="success" icon="star-fill">{{ __('Default') }}</x-ui.badge>@else{{ __('No') }}@endif</dd></div>
                 @endif
             </dl>
+            @if ($resource === \App\Enums\ReferenceResource::PARTNERS)
+                <div class="mt-5 border-t border-slate-200 pt-5 dark:border-slate-800">
+                    <h3 class="mb-4 text-sm font-semibold">{{ __('Contact details') }}</h3>
+                    <dl class="grid gap-4 text-sm sm:grid-cols-2">
+                        @foreach (['first_name' => 'First name', 'last_name' => 'Last name', 'email' => 'Email', 'phone' => 'Phone', 'address' => 'Address', 'tax_number' => 'Tax number', 'notes' => 'Notes'] as $field => $label)
+                        <div><dt class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __($label) }}</dt><dd class="mt-1 break-words text-sm font-semibold">{{ $record->details?->{$field} ?: '—' }}</dd></div>
+                        @endforeach
+                    </dl>
+                </div>
+            @endif
         </x-ui.card>
 </x-ui.record-panel>
-@if (isset($recordSections['contacts']))
-    <x-ui.record-panel name="contacts">
-        <x-ui.card :title="__('Contact details')">
-            <dl class="grid gap-4 text-sm sm:grid-cols-2">
-                    @foreach (['first_name' => 'First name', 'last_name' => 'Last name', 'email' => 'Email', 'phone' => 'Phone', 'address' => 'Address', 'tax_number' => 'Tax number', 'notes' => 'Notes'] as $field => $label)
-                        <div><dt class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __($label) }}</dt><dd class="mt-1 break-words text-sm font-semibold">{{ $record->details?->{$field} ?: '—' }}</dd></div>
-                    @endforeach
-            </dl>
-        </x-ui.card>
-    </x-ui.record-panel>
-@endif
 @if (isset($recordSections['rates']))
 <x-ui.record-panel name="rates">
 

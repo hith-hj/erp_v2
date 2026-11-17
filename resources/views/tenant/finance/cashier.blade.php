@@ -13,6 +13,7 @@
             @if ($cashier->is_default)<x-ui.badge tone="info" icon="star-fill">{{ __('Default cashier') }}</x-ui.badge>@endif
             <x-slot:actions>
                 @if ($cashier->is_active)
+                    @include('tenant.partners.cash-actions', ['cashierId' => $cashier->id])
                     @foreach (['deposit' => ['Cash deposit', 'plus-circle'], 'withdrawal' => ['Cash withdrawal', 'dash-circle'], 'transfer' => ['Cash transfer', 'arrow-left-right']] as $kind => [$label, $icon])
                         @if (tenant_can('cash-postings.'.$kind))<x-ui.button :href="route('tenant.cash-postings.create', ['kind' => $kind, 'cashier_id' => $cashier->id])" :variant="$kind === 'deposit' ? 'primary' : 'secondary'" :icon="$icon">{{ __($label) }}</x-ui.button>@endif
                     @endforeach

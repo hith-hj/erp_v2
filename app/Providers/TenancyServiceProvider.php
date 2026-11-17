@@ -191,6 +191,7 @@ final class TenancyServiceProvider extends ServiceProvider
         }
         foreach ([
             'accounting.view', 'accounting.allocate', 'accounting.pay', 'accounting.receive', 'accounting.contribute', 'accounting.withdraw', 'accounting.reverse', 'accounting.update-capital', 'accounting.export',
+            'partner-finance.view', 'partner-finance.receive', 'partner-finance.pay', 'partner-finance.reverse',
             'ledgers.view', 'ledgers.export', 'budgets.view', 'budgets.create', 'budgets.delete', 'budgets.export', 'material-reports.view', 'material-reports.export',
             'materials.export', 'inventories.export', 'cashiers.export', 'accounts.export',
             'users.export',

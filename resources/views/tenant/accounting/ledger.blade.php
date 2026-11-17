@@ -1,6 +1,7 @@
 @extends('layouts.tenant')
 @section('heading', __('Cash ledger'))
 @section('actions')
+    @include('tenant.partners.cash-actions')
     @if(tenant_can('ledgers.export'))<x-ui.button variant="secondary" :href="route('tenant.ledgers.export', request()->only('from','to','cashier_id'))">{{ __('Export CSV') }}</x-ui.button><x-ui.button variant="secondary" onclick="window.print()">{{ __('Print') }}</x-ui.button>@endif
 @endsection
 @section('content')
@@ -19,7 +20,11 @@
     </x-ui.table>
     <x-ui.table><x-slot:head><tr><x-ui.table.heading>{{ __('Date / type') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Cashier') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Amount') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Cash change') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Reason') }}</x-ui.table.heading></tr></x-slot:head>
         @forelse($entries as $entry)
-            <x-ui.table.row><x-ui.table.cell>{{ $entry->created_at }}<div class="text-xs">{{ __(ucfirst($entry->kind)) }} · {{ $entry->id }}</div></x-ui.table.cell><x-ui.table.cell>{{ $entry->cashier->name }}@if($entry->destination) → {{ $entry->destination->name }}@endif</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($entry->amount) }} {{ $entry->currency_code }}</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($entry->ledger_delta) }}</x-ui.table.cell><x-ui.table.cell>{{ $entry->reason }}@if($entry->reverses_id)<div class="text-xs">{{ __('Reverses') }} {{ $entry->reverses_id }}</div>@endif</x-ui.table.cell></x-ui.table.row>
+            <x-ui.table.row><x-ui.table.cell>{{ $entry->created_at }}<div class="text-xs">{{ __(ucfirst($entry->kind)) }} · {{ $entry->id }}</div></x-ui.table.cell><x-ui.table.cell>{{ $entry->cashier->name }}@if($entry->destination) → {{ $entry->destination->name }}@endif</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($entry->amount) }} {{ $entry->currency_code }}</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($entry->ledger_delta) }}</x-ui.table.cell><x-ui.table.cell>{{ $entry->reason }}
+                @if(tenant_can('partners.view') && tenant_can('partner-finance.view') && $entry->partnerEntry)
+                    <div><a class="text-primary hover:underline" href="{{ route('tenant.partners.show', ['record' => $entry->partnerEntry->partner_id, 'section' => 'partner-ledger']) }}">{{ $entry->partnerEntry->partner->name }}</a> · {{ __(ucfirst($entry->partnerEntry->role)) }} · {{ display_decimal($entry->partnerEntry->amount) }} {{ $entry->partnerEntry->currency_code }}</div>
+                @endif
+                @if($entry->reverses_id)<div class="text-xs">{{ __('Reverses') }} {{ $entry->reverses_id }}</div>@endif</x-ui.table.cell></x-ui.table.row>
         @empty<x-ui.table.row><x-ui.table.cell colspan="5">{{ __('No cash postings found.') }}</x-ui.table.cell></x-ui.table.row>@endforelse
     </x-ui.table>
     <x-ui.table.pagination :paginator="$entries" />

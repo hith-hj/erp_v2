@@ -190,6 +190,9 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                 Route::patch('/cashiers/{record}/set-default', [App\Http\Controllers\Tenant\FinanceController::class, 'change'])
                     ->defaults('financeResource', 'cashiers')->defaults('financeAbility', 'set-default')
                     ->name('cashiers.set-default')->can('cashiers.set-default');
+                Route::get('/partner-cash/create', [App\Http\Controllers\Tenant\PartnerCashController::class, 'create'])->name('partner-cash.create');
+                Route::post('/partner-cash', [App\Http\Controllers\Tenant\PartnerCashController::class, 'store'])->name('partner-cash.store');
+                Route::post('/partner-cash/{entry}/reverse', [App\Http\Controllers\Tenant\PartnerCashController::class, 'store'])->name('partner-cash.reverse');
                 Route::get('/cash-postings', [App\Http\Controllers\Tenant\CashPostingController::class, 'index'])->name('cash-postings.index')->can('cash-postings.view');
                 Route::get('/cash-postings/create', [App\Http\Controllers\Tenant\CashPostingController::class, 'create'])->name('cash-postings.create')->can('cash-postings.view');
                 Route::post('/cash-postings', [App\Http\Controllers\Tenant\CashPostingController::class, 'store'])->name('cash-postings.store')->can('cash-postings.view');

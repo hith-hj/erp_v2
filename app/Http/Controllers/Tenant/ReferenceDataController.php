@@ -22,9 +22,13 @@ final class ReferenceDataController extends Controller
     {
         $resource = $this->resource($request);
 
+        $records = $this->service->paginate($request->user('tenant'), $resource, $request->validated());
+        $partnerSummaries = $resource === ReferenceResource::PARTNERS && tenant_can('partner-finance.view')
+            ? app(\App\Services\Partners\PartnerFinanceService::class)->summaries($request->user('tenant'), $records->pluck('id')->all()) : null;
+
         return view('tenant.reference-data.index', [
             'resource' => $resource,
-            'records' => $this->service->paginate($request->user('tenant'), $resource, $request->validated()),
+            'records' => $records, 'partnerSummaries' => $partnerSummaries,
             ...$this->service->formData($request->user('tenant'), $resource, 'view'),
         ]);
     }
@@ -39,11 +43,13 @@ final class ReferenceDataController extends Controller
         ]);
     }
 
-    public function show(Request $request, string $record): View
+    public function show(\App\Http\Requests\Tenant\ReferenceShowRequest $request, string $record): View
     {
         $resource = $this->resource($request);
 
         return view('tenant.reference-data.show', [
+            'partnerFinance' => $resource === ReferenceResource::PARTNERS && tenant_can('partner-finance.view')
+                ? app(\App\Services\Partners\PartnerFinanceService::class)->show($request->user('tenant'), $record, $request->validated()) : null,
             'resource' => $resource,
             'record' => $this->service->find($request->user('tenant'), $resource, $record),
             'currencies' => $resource === ReferenceResource::CURRENCIES ? $this->service->currencies($request->user('tenant')) : collect(),
