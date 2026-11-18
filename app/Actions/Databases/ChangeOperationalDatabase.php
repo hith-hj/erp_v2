@@ -36,6 +36,9 @@ final class ChangeOperationalDatabase
                 $database->is_default = false;
             } elseif ($operation === 'archive') {
                 abort_unless($database->status === DatabaseStatus::ACTIVE, 409);
+                if ($database->is_default) {
+                    throw ValidationException::withMessages(['database' => __('database-details.archive_default_blocked')]);
+                }
                 $database->status = DatabaseStatus::ARCHIVED;
                 $database->is_default = false;
             } else {

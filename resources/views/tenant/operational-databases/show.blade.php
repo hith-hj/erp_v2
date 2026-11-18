@@ -3,7 +3,9 @@
 @section('heading', $database->name)
 @section('subtitle', __('database-details.intro'))
 @section('actions')
-    <x-ui.button :href="route('tenant.operational-databases.index')" variant="secondary">{{ __('Operational databases') }}</x-ui.button>
+    <x-ui.button :href="route('tenant.operational-databases.index')" variant="secondary">
+    {{ __('Operational databases') }}
+    </x-ui.button>
 @endsection
 @section('content')
     <div class="space-y-5">
@@ -19,7 +21,9 @@
                     <div><dt class="text-sm text-slate-500 dark:text-slate-400">{{ __('database-details.rows') }}</dt><dd class="mt-1 font-semibold">{{ number_format(array_sum($tables)) }}</dd></div>
                 @endif
             </dl>
+
             <p class="mt-4 text-sm text-slate-600 dark:text-slate-400">{{ __('database-details.default_help') }}</p>
+
             @if ($database->status === \App\Enums\DatabaseStatus::ARCHIVED)
                 <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">{{ __('database-details.archive_help') }}</p>
             @endif
@@ -44,7 +48,7 @@
                     @can('databases.archive')
                         <form method="POST" action="{{ route('tenant.operational-databases.archive', $database) }}" data-confirm="{{ __('database-details.archive_confirm') }}">
                             @csrf
-                            <x-ui.button type="submit" variant="danger">{{ __('database-details.archive') }}</x-ui.button>
+                            <x-ui.button type="submit" variant="danger" :disabled="$database->is_default">{{ __('database-details.archive') }}</x-ui.button>
                         </form>
                     @endcan
                 @else
@@ -64,6 +68,11 @@
                     <x-ui.button :href="route('tenant.database-management.index')" variant="secondary">{{ __('Database access control') }}</x-ui.button>
                 @endcan
             </div>
+            @can('databases.archive')
+                @if ($database->is_default)
+                    <p class="mt-4 text-sm text-slate-600 dark:text-slate-400">{{ __('database-details.archive_default_blocked') }}</p>
+                @endif
+            @endcan
             @can('databases.download')
                 <p class="mt-4 text-sm text-slate-600 dark:text-slate-400">{{ __($database->driver === \App\Enums\DatabaseDriver::SQLITE ? 'database-details.download_help' : 'database-details.sqlite_only') }}</p>
             @endcan

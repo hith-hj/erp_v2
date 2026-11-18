@@ -40,6 +40,7 @@ it('deactivates the tenant default across sessions and can activate it again', f
 });
 
 it('archives without deleting records or freeing its plan slot and restores without selecting', function () {
+    $this->post($this->uri.'/deactivate')->assertRedirect($this->uri);
     $this->post($this->uri.'/archive')->assertRedirect($this->uri);
     expect($this->database->fresh()->status)->toBe(DatabaseStatus::ARCHIVED)
         ->and($this->database->fresh()->is_default)->toBeFalse();
@@ -51,6 +52,14 @@ it('archives without deleting records or freeing its plan slot and restores with
     expect($this->database->fresh()->status)->toBe(DatabaseStatus::ACTIVE)
         ->and($this->database->fresh()->is_default)->toBeFalse();
     expect(DB::connection('primary')->table('activity_log')->where('action_type', 'database_archive')->count())->toBe(1);
+});
+
+it('rejects archiving the active default without modifying its state or recording an archive', function () {
+    $this->get($this->uri)->assertOk()->assertSee('Deactivate this database or activate another database before archiving it.');
+    $this->from($this->uri)->post($this->uri.'/archive')->assertRedirect($this->uri)->assertSessionHasErrors('database');
+    expect($this->database->fresh()->status)->toBe(DatabaseStatus::ACTIVE)
+        ->and($this->database->fresh()->is_default)->toBeTrue();
+    expect(DB::connection('primary')->table('activity_log')->where('action_type', 'database_archive')->count())->toBe(0);
 });
 
 it('requires an explicit grant even for administrators', function () {
