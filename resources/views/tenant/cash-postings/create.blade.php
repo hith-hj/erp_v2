@@ -2,7 +2,7 @@
 @section('heading', __('New cash posting'))
 @section('crumbs')<li><a href="{{ $contextCashier ? route('tenant.cashiers.show', $contextCashier->id) : route('tenant.cashiers.index') }}">{{ $contextCashier?->name ?? __('Cashiers') }}</a></li>@endsection
 @section('content')
-    <div class="mx-auto max-w-3xl space-y-5">
+    <div class="mx-auto max-w-7xl space-y-5">
         <x-ui.resource-header :title="__($kind === 'deposit' ? 'Cash deposit' : ($kind === 'withdrawal' ? 'Cash withdrawal' : 'Cash transfer'))" :description="__('Record an amount and a clear reason. Your cash history stays traceable.')" icon="wallet2" :eyebrow="$contextCashier?->name ?? __('Cashiers')" />
         @if (! $contextCashier || $kind === 'transfer')
         <form method="GET" class="flex flex-wrap items-end gap-3 rounded-xl bg-white p-4 ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">

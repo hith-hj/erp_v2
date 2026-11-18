@@ -182,6 +182,10 @@ final class TenancyServiceProvider extends ServiceProvider
      */
     private function registerAuthorization(): void
     {
+        // This boundary cannot be delegated through direct or wildcard grants.
+        Gate::define('access-archived-data', fn ($user): bool => $user instanceof PrimaryUser
+            && $user->is_active && ! $user->trashed() && $user->hasRole('admin'));
+
         foreach (\App\Enums\ReferenceResource::cases() as $resource) {
             foreach (['view', 'create', 'update', 'delete', 'export'] as $verb) {
                 $ability = $resource->value.'.'.$verb;

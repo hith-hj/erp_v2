@@ -33,6 +33,9 @@ final class SaveBudgetReport
                 return $existing;
             }
             $currencies = Currency::withTrashed()->orderBy('id')->get()->keyBy('id');
+            foreach ($currencies as $currency) {
+                app(\App\Services\Tenancy\ArchivedDataAccess::class)->authorize($actor, $currency);
+            }
             if (! isset($currencies[$data['currency_id']]) || $currencies[$data['currency_id']]->trashed()
                 || array_diff(array_keys($data['rates']), $currencies->keys()->all()) !== []
                 || array_diff($currencies->keys()->all(), array_keys($data['rates'])) !== []

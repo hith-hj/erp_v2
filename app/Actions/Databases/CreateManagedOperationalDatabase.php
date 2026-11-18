@@ -60,7 +60,7 @@ final class CreateManagedOperationalDatabase
                             if ($source !== null) {
                                 $this->copy->validateSource($actor, $source->id, $tables);
                             }
-                            $counts = $source && $tables !== [] ? $this->copy->copy($source, $target, $tables) : [];
+                            $counts = $source && $tables !== [] ? $this->copy->copy($source, $target, $tables, $actor) : [];
                             $recipients = $this->access->recipients('selected', array_values(array_unique([...$ids, $actor->id])));
                             foreach ($recipients as $id) {
                                 UserDatabaseAccess::firstOrCreate(['user_id' => $id, 'tenant_database_id' => $target->id]);

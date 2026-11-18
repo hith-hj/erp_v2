@@ -33,7 +33,7 @@ final class OperationalDatabaseCopy
         return $source;
     }
 
-    public function copy(TenantDatabase $source, TenantDatabase $destination, array $tables): array
+    public function copy(TenantDatabase $source, TenantDatabase $destination, array $tables, ?User $actor = null): array
     {
         // Apply dependency closure even for callers bypassing the HTTP action.
         $tables = $this->catalog->resolve('include', $tables);
@@ -80,7 +80,14 @@ final class OperationalDatabaseCopy
 
             // A read transaction supplies a consistent snapshot; query-builder inserts
             // preserve versions and soft deletes without firing per-record audit events.
-            return $reader->transaction(function () use ($reader, $writer, $tables): array {
+            return $reader->transaction(function () use ($reader, $writer, $tables, $actor): array {
+                foreach ($tables as $table) {
+                    if ($reader->getSchemaBuilder()->hasColumn($table, 'deleted_at')
+                        && $reader->table($table)->whereNotNull('deleted_at')->exists()) {
+                        Gate::forUser(($actor ?? auth('tenant')->user())?->fresh())->authorize('access-archived-data');
+                    }
+                }
+
                 return $writer->transaction(function () use ($reader, $writer, $tables): array {
                     $counts = [];
                     foreach ($tables as $table) {

@@ -156,6 +156,8 @@ final class TradeDocumentService
 
         $partner = \App\Models\Operational\Partner::withTrashed()->findOrFail($document->partner_id);
         $inventory = \App\Models\Operational\Inventory::withTrashed()->findOrFail($document->inventory_id);
+        app(\App\Services\Tenancy\ArchivedDataAccess::class)->authorize($actor, $partner);
+        app(\App\Services\Tenancy\ArchivedDataAccess::class)->authorize($actor, $inventory);
 
         $applications = \App\Models\Operational\TradeCreditApplication::query()
             ->join('trade_bills', 'trade_bills.id', '=', 'trade_credit_applications.trade_bill_id')

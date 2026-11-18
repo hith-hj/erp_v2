@@ -2,7 +2,7 @@
 @section('heading', __('Build position report'))
 @section('actions')<x-ui.button variant="secondary" :href="route('tenant.budgets.index')">{{ __('Financial position') }}</x-ui.button>@endsection
 @section('content')
-<div class="max-w-4xl mx-auto space-y-4">
+<div class="max-w-7xl mx-auto space-y-4">
     <p>{{ __('Financial position at cutoff and profit or loss for the selected period.') }}</p>
     <x-ui.card :title="__('Report inputs')">
     <form method="POST" action="{{ route('tenant.budgets.store') }}" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start" x-data="{ valuationMethod: @js(old('valuation_method', 'last')), openingMethod: @js(old('opening_valuation_method', old('valuation_method', 'last') === 'manual' ? 'manual' : 'same')) }" x-effect="if (valuationMethod === 'manual' && openingMethod !== 'manual') openingMethod = 'manual'">

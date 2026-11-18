@@ -139,6 +139,9 @@ final class AccountingService
     public function budgetForm(User $actor): array
     {
         app(OperationalAccess::class)->authorize($actor, 'budgets.create');
+        if (Currency::onlyTrashed()->exists()) {
+            \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->authorize('access-archived-data');
+        }
         abort_if(Currency::withTrashed()->count() > 1000, 422, __('Too many currencies for a position report.'));
 
         return ['currencies' => Currency::withTrashed()->orderBy('name')->get()];

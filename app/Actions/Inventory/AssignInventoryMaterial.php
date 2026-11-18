@@ -36,6 +36,7 @@ final class AssignInventoryMaterial
                 $balance->created_by_user_id = $actor->id;
                 $balance->save();
             } elseif ($balance->trashed()) {
+                app(\App\Services\Tenancy\ArchivedDataAccess::class)->authorize($actor, $balance);
                 $balance->restore();
             }
         });

@@ -35,7 +35,7 @@ final class PartnerFinanceService
         Partner::query()->findOrFail($id);
         $filters = Validator::make($input, PartnerFinanceRules::filters())->validate();
         if (! empty($filters['currency_id'])) {
-            Currency::withTrashed()->findOrFail($filters['currency_id']);
+            app(\App\Services\Tenancy\ArchivedDataAccess::class)->query($actor, Currency::class)->findOrFail($filters['currency_id']);
         }
         $documents = $payments = $returns = $credits = null;
         if (Gate::forUser($actor->fresh())->allows('documents.view')) {
@@ -64,7 +64,7 @@ final class PartnerFinanceService
             ->paginate(25, ['*'], 'cash_page', $filters['cash_page'] ?? 1)->withQueryString();
 
         return ['summary' => $this->summaries($actor, [$id])[$id] ?? [], 'documents' => $documents, 'payments' => $payments,
-            'returns' => $returns, 'credits' => $credits, 'cash' => $cash, 'currencies' => Currency::withTrashed()->orderBy('name')->limit(100)->pluck('code', 'id')];
+            'returns' => $returns, 'credits' => $credits, 'cash' => $cash, 'currencies' => app(\App\Services\Tenancy\ArchivedDataAccess::class)->query($actor, Currency::class)->orderBy('name')->limit(100)->pluck('code', 'id')];
     }
 
     public function form(User $actor, array $input): array

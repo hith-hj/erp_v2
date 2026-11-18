@@ -9,11 +9,11 @@
             <div class="grid gap-4 sm:grid-cols-2">
                 <x-ui.input name="name" :label="__('Name')" :value="old('name', $managedUser->name)" required maxlength="255" />
                 <x-ui.input name="email" type="email" :label="__('Email')" :value="old('email', $managedUser->email)" required maxlength="255" />
+                <x-ui.input name="password" type="password" :label="$managedUser->exists ? __('New password (leave blank to keep current)') : __('Password')" autocomplete="new-password" minlength="8" :required="! $managedUser->exists" />
+                <x-ui.input name="password_confirmation" type="password" :label="__('Confirm password')" autocomplete="new-password" minlength="8" />
                 <x-ui.input name="phone_number" type="tel" :label="__('Phone')" :value="old('phone_number', $managedUser->profile?->phone_number)" maxlength="50" />
                 <x-ui.input name="phone_number_secondary" type="tel" :label="__('Secondary phone')" :value="old('phone_number_secondary', $managedUser->profile?->phone_number_secondary)" maxlength="50" />
                 <x-ui.input name="address" :label="__('Address')" :value="old('address', $managedUser->profile?->address)" maxlength="1000" />
-                <x-ui.input name="password" type="password" :label="$managedUser->exists ? __('New password (leave blank to keep current)') : __('Password')" autocomplete="new-password" minlength="8" :required="! $managedUser->exists" />
-                <x-ui.input name="password_confirmation" type="password" :label="__('Confirm password')" autocomplete="new-password" minlength="8" />
             </div>
         </x-ui.card>
         <x-ui.card :title="__('Roles')">
@@ -26,14 +26,14 @@
                 @endforeach
             </div>
         </x-ui.card>
-        <x-ui.card :title="__('Additional permissions')">
+        <x-ui.document-section :title="__('Additional permissions')">
             <x-ui.help :text="__('These permissions are added to those inherited from roles. Unchecking one does not remove a permission granted by a role.')" />
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach ($permissions as $permission)
                     <x-ui.checkbox name="permissions[]" :id="'permission-'.$permission->id" :value="$permission->id" :label="$permission->name" :checked="in_array($permission->id, old('permissions', $managedUser->exists ? $managedUser->permissions->modelKeys() : []), true)" />
                 @endforeach
             </div>
-        </x-ui.card>
+        </x-ui.document-section>
         <x-ui.help :text="__('Only administrators manage users and roles. Database managers manage database grants. Employees use the active default database and need an explicit grant.')" />
         <div class="flex gap-3">
             <x-ui.button type="submit">{{ __('Save user') }}</x-ui.button>

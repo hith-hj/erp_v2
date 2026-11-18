@@ -30,7 +30,7 @@ final class CatalogueExport
         app(OperationalAccess::class)->authorize($actor, 'inventories.export');
         app(OperationalAccess::class)->authorize($actor, 'inventories.view');
         $filters = Validator::make($input, self::rules())->validate();
-        $inventory = Inventory::withTrashed()->findOrFail($inventoryId);
+        $inventory = app(\App\Services\Tenancy\ArchivedDataAccess::class)->query($actor, Inventory::class)->findOrFail($inventoryId);
         $query = \App\Models\Operational\StockBalance::query()->where('inventory_id', $inventoryId)->with('material.defaultUnitMapping.defaultUnit')
             ->when($filters['search'] ?? null, fn ($q, $search) => $q->whereHas('material', fn ($m) => $m->where('name', 'like', '%'.$search.'%')));
         $rows = (function () use ($query, $inventory): Generator {

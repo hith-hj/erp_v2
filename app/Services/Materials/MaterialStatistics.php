@@ -36,11 +36,11 @@ final class MaterialStatistics
     {
         app(OperationalAccess::class)->authorize($actor, 'material-reports.export');
         $filters = Validator::make($input, array_replace(self::rules(), ['material_id' => ['required', 'ulid']]))->validate();
-        $material = Material::withTrashed()->findOrFail($filters['material_id']);
+        $material = app(\App\Services\Tenancy\ArchivedDataAccess::class)->query($actor, Material::class)->findOrFail($filters['material_id']);
         if (! empty($filters['inventory_id'])) {
-            Inventory::withTrashed()->findOrFail($filters['inventory_id']);
+            app(\App\Services\Tenancy\ArchivedDataAccess::class)->query($actor, Inventory::class)->findOrFail($filters['inventory_id']);
         }
-        $query = $this->events($filters)->orderBy('occurred_at')->orderBy('event_id');
+        $query = $this->events($filters, $actor)->orderBy('occurred_at')->orderBy('event_id');
         $rows = (function () use ($query, $material): Generator {
             foreach ($query->lazy(500) as $row) {
                 yield [$row->event_id, $material->name, $row->occurred_at, $row->kind, $row->is_return,
@@ -57,12 +57,12 @@ final class MaterialStatistics
     {
         app(OperationalAccess::class)->authorize($actor, 'material-reports.view');
         $filters = Validator::make($input, self::rules())->validate();
-        $material = empty($filters['material_id']) ? null : Material::withTrashed()->findOrFail($filters['material_id']);
-        $inventory = empty($filters['inventory_id']) ? null : Inventory::withTrashed()->findOrFail($filters['inventory_id']);
+        $material = empty($filters['material_id']) ? null : app(\App\Services\Tenancy\ArchivedDataAccess::class)->query($actor, Material::class)->findOrFail($filters['material_id']);
+        $inventory = empty($filters['inventory_id']) ? null : app(\App\Services\Tenancy\ArchivedDataAccess::class)->query($actor, Inventory::class)->findOrFail($filters['inventory_id']);
         $summary = [];
         $entries = null;
         if ($material !== null) {
-            $query = $this->events($filters);
+            $query = $this->events($filters, $actor);
             $entries = (clone $query)->orderByDesc('occurred_at')->orderByDesc('event_id')
                 ->paginate(25, ['*'], 'page', (int) ($filters['page'] ?? 1))->withQueryString();
             // Amounts are stored as decimal strings. SQL SUM on SQLite would lose precision.
@@ -73,12 +73,12 @@ final class MaterialStatistics
                 $summary[$key][$kind] = (string) BigDecimal::of($summary[$key][$kind] ?? '0')->plus($event->amount)->toScale(8);
             }
         }
-        $materials = Material::withTrashed()->when($filters['search'] ?? null, fn ($q, $search) => $q->where('name', 'like', '%'.$search.'%'))
+        $materials = app(\App\Services\Tenancy\ArchivedDataAccess::class)->query($actor, Material::class)->when($filters['search'] ?? null, fn ($q, $search) => $q->where('name', 'like', '%'.$search.'%'))
             ->orderBy('name')->limit(100)->pluck('name', 'id');
         if ($material !== null) {
             $materials->put($material->id, $material->name);
         }
-        $inventories = Inventory::withTrashed()->orderBy('name')->limit(100)->pluck('name', 'id');
+        $inventories = app(\App\Services\Tenancy\ArchivedDataAccess::class)->query($actor, Inventory::class)->orderBy('name')->limit(100)->pluck('name', 'id');
         if ($inventory !== null) {
             $inventories->put($inventory->id, $inventory->name);
         }
@@ -86,7 +86,7 @@ final class MaterialStatistics
         return compact('material', 'materials', 'inventories', 'entries', 'summary');
     }
 
-    private function events(array $filters): Builder
+    private function events(array $filters, User $actor): Builder
     {
         $originals = DB::connection('operational')->table('trade_lines as l')
             ->join('trade_documents as d', 'd.id', '=', 'l.trade_document_id')
@@ -105,6 +105,8 @@ final class MaterialStatistics
             ->join('inventories as i', 'i.id', '=', 'events.inventory_id')
             ->join('units as u', 'u.id', '=', 'events.unit_id')
             ->join('units as b', 'b.id', '=', 'events.default_unit_id')
+            ->when(! \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('access-archived-data'),
+                fn ($query) => $query->whereNull('i.deleted_at')->whereNull('u.deleted_at')->whereNull('b.deleted_at'))
             ->select('events.*', 'i.name as inventory_name', 'u.code as unit_code', 'b.code as base_unit_code')
             ->where('events.material_id', $filters['material_id'])
             ->when($filters['inventory_id'] ?? null, fn ($q, $id) => $q->where('events.inventory_id', $id))

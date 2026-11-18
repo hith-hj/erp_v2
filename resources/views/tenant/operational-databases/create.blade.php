@@ -43,7 +43,7 @@
                         @endforeach
                         <x-ui.help :text="__('Required related tables are included automatically. Exclusions that remove required data must also exclude the dependent tables.')" />
                         <x-ui.help x-show="copyMode === 'exclude'" :text="__('Excluded tables remain empty. No tables are deleted from either database.')" />
-                        <x-ui.help :text="__('Copies all selected records, including archived records. Sample data is skipped.')" />
+                        <x-ui.help :text="__('archived-data.copy_help')" />
                         @error('copy_tables') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
                     </div>
                 </fieldset>

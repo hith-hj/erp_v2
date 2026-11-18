@@ -118,6 +118,7 @@ final class PostStockMovement
     {
         $balance = StockBalance::withTrashed()->where('inventory_id', $inventoryId)->where('material_id', $materialId)->lockForUpdate()->first()
             ?? new StockBalance(['inventory_id' => $inventoryId, 'material_id' => $materialId, 'quantity' => '0']);
+        app(\App\Services\Tenancy\ArchivedDataAccess::class)->authorize($actor, $balance);
         $quantity = BigDecimal::of($balance->quantity)->plus($delta)->strippedOfTrailingZeros();
         if ($quantity->isNegative()) {
             throw ValidationException::withMessages(['quantity' => __('Insufficient stock. Negative stock is not allowed.')]);
