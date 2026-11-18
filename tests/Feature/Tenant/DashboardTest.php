@@ -49,7 +49,7 @@ it('works without an operational connection or a database grant', function () {
 it('shows operational shortcuts only with a valid selection and the matching permission', function () {
     $database = create_operational_database($this->tenant);
     grant_operational_database_access($this->user, $database);
-    $this->user->roles()->attach(Role::where('name', 'manager')->firstOrFail());
+    $this->user->roles()->attach(Role::where('name', 'data-entry')->firstOrFail());
     $this->user->permissions()->attach(App\Models\Primary\Permission::where('name', 'databases.view')->firstOrFail());
     $this->get($this->url)->assertOk()->assertSee('Browse and maintain records in your selected database.');
     $this->withSession([RequireOperationalDatabase::SESSION_KEY => $database->id])->get($this->url)

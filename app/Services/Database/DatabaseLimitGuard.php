@@ -87,20 +87,20 @@ final class DatabaseLimitGuard
     /**
      * How many operational databases currently count against the plan.
      *
-     * Only `active` databases count: a database abandoned mid-provisioning
+     * Active and archived databases count: a database abandoned mid-provisioning
      * must not permanently consume the tenant's allowance.
      */
     public function activeOperationalCount(Tenant $tenant): int
     {
-        return $tenant->activeOperationalDatabases()->count();
+        return $tenant->operationalDatabases()->whereIn('status', [\App\Enums\DatabaseStatus::ACTIVE, \App\Enums\DatabaseStatus::ARCHIVED])->count();
     }
 
     /**
-     * Combined recorded size (MB) of the tenant's active operational databases.
+     * Combined recorded size (MB) of active and archived operational databases.
      */
     public function totalOperationalSizeMb(Tenant $tenant): float
     {
-        return $tenant->activeOperationalDatabases()->sum('size_bytes') / 1_048_576;
+        return $tenant->operationalDatabases()->whereIn('status', [\App\Enums\DatabaseStatus::ACTIVE, \App\Enums\DatabaseStatus::ARCHIVED])->sum('size_bytes') / 1_048_576;
     }
 
     private function assertStorageWithinLimits(Tenant $tenant, EffectivePlan $plan, float $projectedSizeMb = 0.0): void
@@ -115,7 +115,7 @@ final class DatabaseLimitGuard
         }
 
         $totalMb = $projectedSizeMb;
-        foreach ($tenant->activeOperationalDatabases()->get() as $database) {
+        foreach ($tenant->operationalDatabases()->whereIn('status', [\App\Enums\DatabaseStatus::ACTIVE, \App\Enums\DatabaseStatus::ARCHIVED])->get() as $database) {
             $this->connections->refreshSize($database);
             $sizeMb = $database->size_bytes / 1_048_576;
             $totalMb += $sizeMb;

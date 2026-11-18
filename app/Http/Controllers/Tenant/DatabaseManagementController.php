@@ -22,7 +22,9 @@ final class DatabaseManagementController extends Controller
 {
     public function index(\Illuminate\Http\Request $request): View
     {
-        $databases = tenant()->operationalDatabases()->orderBy('name')->orderBy('id')->paginate(5, ['*'], 'databases_page')->withQueryString();
+        $databases = tenant()->operationalDatabases()
+            ->when(! tenant_can('access-archived-data'), fn ($query) => $query->where('status', '!=', \App\Enums\DatabaseStatus::ARCHIVED))
+            ->orderBy('name')->orderBy('id')->paginate(5, ['*'], 'databases_page')->withQueryString();
 
         $users = User::query()->select(['id', 'name', 'email'])->orderBy('name')->orderBy('id')
             ->when($request->validate(['user_search' => ['nullable', 'string', 'max:255']])['user_search'] ?? null,
@@ -48,10 +50,10 @@ final class DatabaseManagementController extends Controller
         try {
             $create->handle($request->user('tenant'), $request->validated());
         } catch (PlanLimitExceededException $exception) {
-            throw ValidationException::withMessages(['driver' => $exception->getMessage()]);
+            throw ValidationException::withMessages(['database' => $exception->getMessage()]);
         } catch (TenantException|\App\Exceptions\IncompleteDatabaseException $exception) {
             report($exception);
-            throw ValidationException::withMessages(['driver' => __('The database could not be provisioned.')]);
+            throw ValidationException::withMessages(['database' => __('The database could not be provisioned.')]);
         }
 
         return redirect()->route('tenant.database-management.create')->with('status', __('Operational database provisioned.'));
@@ -60,6 +62,9 @@ final class DatabaseManagementController extends Controller
     public function updateAccess(UpdateDatabaseAccessRequest $request, string $database, UpdateDatabaseAccess $update): RedirectResponse
     {
         $model = tenant()->databases()->where('type', DatabaseType::OPERATIONAL)->whereKey($database)->firstOrFail();
+        if ($model->status === \App\Enums\DatabaseStatus::ARCHIVED) {
+            \Illuminate\Support\Facades\Gate::forUser($request->user('tenant'))->authorize('access-archived-data');
+        }
         if ($request->filled('grant_mode')) {
             $bulk = app(\App\Services\Database\BulkDatabaseAccess::class);
             $ids = $bulk->recipients($request->validated('grant_mode'), $request->validated('grant_users', []), $request->validated('grant_source'));

@@ -8,6 +8,7 @@ enum DatabaseStatus: string
 {
     case PROVISIONING = 'provisioning';
     case ACTIVE = 'active';
+    case ARCHIVED = 'archived';
     case SUSPENDED = 'suspended';
     case FAILED = 'failed';
     case DELETING = 'deleting';

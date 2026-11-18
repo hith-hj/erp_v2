@@ -12,6 +12,17 @@ use Illuminate\Contracts\Auth\Authenticatable;
 
 final class TenantDatabasePolicy
 {
+    public function view(Authenticatable $user, TenantDatabase $database): bool
+    {
+        return $this->allows($user, 'databases.view')
+            && $user instanceof User
+            && tenant()?->id === $database->tenant_id
+            && $database->type === DatabaseType::OPERATIONAL
+            && $user->databases()->where('tenant_database_id', $database->id)->exists()
+            && ($database->status === DatabaseStatus::ACTIVE
+                || ($database->status === DatabaseStatus::ARCHIVED && $user->hasRole('admin')));
+    }
+
     public function updateAccess(Authenticatable $user, TenantDatabase $database): bool
     {
         return $this->allows($user, 'databases.manage-access')

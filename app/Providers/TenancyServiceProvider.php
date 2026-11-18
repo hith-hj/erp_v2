@@ -186,6 +186,10 @@ final class TenancyServiceProvider extends ServiceProvider
         Gate::define('access-archived-data', fn ($user): bool => $user instanceof PrimaryUser
             && $user->is_active && ! $user->trashed() && $user->hasRole('admin'));
 
+        foreach (['databases.archive', 'databases.restore', 'databases.download'] as $ability) {
+            Gate::define($ability, fn ($user): bool => Gate::forUser($user)->allows('access-archived-data'));
+        }
+
         foreach (\App\Enums\ReferenceResource::cases() as $resource) {
             foreach (['view', 'create', 'update', 'delete', 'export'] as $verb) {
                 $ability = $resource->value.'.'.$verb;
@@ -257,7 +261,7 @@ final class TenancyServiceProvider extends ServiceProvider
 
         // Database deletion is not a tenant operation.
         Gate::before(function (mixed $user, string $ability): ?bool {
-            if (in_array($ability, ['databases.delete', 'databases.archive'], true)) {
+            if ($ability === 'databases.delete') {
                 return false;
             }
 

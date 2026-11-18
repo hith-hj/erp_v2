@@ -30,12 +30,13 @@ it('shows admins the management screen without requiring a database grant', func
 it('excludes database deletion from permission forms and exposes no tenant deletion endpoint', function () {
     $this->get('http://acme.localhost/roles/create')->assertOk()->assertDontSee('databases.delete');
     $this->get('http://acme.localhost/users/create')->assertOk()->assertDontSee('databases.delete');
-    $this->delete('http://acme.localhost/databases/'.$this->database->id)->assertNotFound();
+    $this->delete('http://acme.localhost/databases/'.$this->database->id)->assertStatus(405);
     expect($this->database->fresh())->not->toBeNull();
 });
 
 it('separates provisioning forms from existing database access controls', function () {
     $this->get('http://acme.localhost/databases/create')->assertOk()
+        ->assertDontSee('name="driver"', false)
         ->assertSee('name="copy_mode"', false)->assertDontSee('name="user_search"', false)
         ->assertDontSee('Save access');
     $this->get('http://acme.localhost/databases/manage')->assertOk()
@@ -46,7 +47,7 @@ it('separates provisioning forms from existing database access controls', functi
 
 it('denies managers with unrelated and policy-named permissions', function () {
     $manager = create_tenant_user('manager@acme.test');
-    $role = Role::where('name', 'manager')->firstOrFail();
+    $role = Role::firstOrCreate(['name' => 'manager']);
     foreach (['unrelated.operation', 'manage', 'updateAccess', 'select'] as $name) {
         $role->permissions()->attach(Permission::firstOrCreate(['name' => $name]));
     }
@@ -69,6 +70,14 @@ it('lets admins provision a database and grants its creator access', function ()
         ->and($this->database->fresh()->is_default)->toBeFalse()
         ->and($this->admin->canAccessDatabase($database))->toBeTrue();
 });
+
+it('uses the centrally configured tenant driver regardless of submitted driver values', function (array $input) {
+    $this->post('http://acme.localhost/databases', $input + ['name' => 'Automatic', 'copy_mode' => 'empty'])
+        ->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($this->tenant->operationalDatabases()->where('name', 'Automatic')->firstOrFail()->driver)
+        ->toBe($this->tenant->primaryDatabase()->driver);
+})->with(['omitted' => [[]], 'different' => [['driver' => 'mysql']], 'invalid' => [['driver' => 'invalid']]]);
 
 it('lets admins replace and revoke grants and enforces revocation on subsequent requests', function () {
     $role = Role::firstOrCreate(['name' => 'reader']);
@@ -126,7 +135,7 @@ it('rejects duplicate names and preserves plan limits during tenant provisioning
 
     $this->tenant->currentPlan()->update(['limits_json' => ['max_operational_databases' => 1]]);
     $this->post('http://acme.localhost/databases', ['driver' => 'sqlite', 'name' => 'Over limit'])
-        ->assertSessionHasErrors('driver');
+        ->assertSessionHasErrors('database');
 
     expect($this->tenant->operationalDatabases()->count())->toBe(1);
 });

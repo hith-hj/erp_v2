@@ -238,6 +238,13 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
             Route::controller(OperationalDatabaseController::class)->name('operational-databases.')->group(function () {
                 Route::get('/databases', 'index')->name('index')->can('databases.view');
                 Route::post('/databases/select', 'select')->name('select')->can('databases.select');
+                Route::get('/databases/{database}', 'show')->whereUlid('database')->name('show')->can('databases.view');
+                Route::get('/databases/{database}/download', 'download')->whereUlid('database')->name('download')->can('databases.download')->middleware('throttle:3,1');
+                foreach (['deactivate', 'archive', 'restore'] as $operation) {
+                    Route::post('/databases/{database}/'.$operation, 'change')->whereUlid('database')
+                        ->defaults('databaseOperation', $operation)->name($operation)
+                        ->can($operation === 'deactivate' ? 'databases.select' : 'databases.'.$operation);
+                }
             });
 
             Route::controller(DatabaseManagementController::class)

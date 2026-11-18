@@ -2,7 +2,7 @@
 
 @section('heading', __('Operational databases'))
 
-@section('subtitle', __('Only active databases granted to you are listed. Activating one changes the database for the entire workspace until changed again.'))
+@section('subtitle', __('database-details.list_help'))
 
 @section('content')
     <div class="space-y-3">
@@ -27,7 +27,7 @@
             @forelse ($operationalDatabases as $operationalDatabase)
                 <x-ui.table.row>
                     <x-ui.table.cell class="font-medium">
-                        {{ $operationalDatabase->name }}
+                        <a href="{{ route('tenant.operational-databases.show', $operationalDatabase) }}" class="text-primary underline underline-offset-4">{{ $operationalDatabase->name }}</a>
 
                         @if ($operationalDatabase->is_default)
                             <x-ui.badge tone="info" class="ms-1">{{ __('default') }}</x-ui.badge>
@@ -46,18 +46,23 @@
 
                     <x-ui.table.cell>
                         <x-ui.badge :tone="$operationalDatabase->status->value === 'active' ? 'success' : 'warning'">
-                            {{ __($operationalDatabase->status->value) }}
+                            {{ $operationalDatabase->status === \App\Enums\DatabaseStatus::ARCHIVED ? __('database-details.archived') : ($operationalDatabase->is_default ? __('database-details.active') : __('database-details.available')) }}
                         </x-ui.badge>
                     </x-ui.table.cell>
 
                     <x-ui.table.cell class="text-end">
+                        <div class="flex flex-wrap justify-end gap-2">
+                        <x-ui.button :href="route('tenant.operational-databases.show', $operationalDatabase)" variant="secondary" size="sm">{{ __('database-details.details') }}</x-ui.button>
                         @can('databases.select')
+                        @if (! $operationalDatabase->is_default && $operationalDatabase->status === \App\Enums\DatabaseStatus::ACTIVE)
                         <form method="POST" action="{{ route('tenant.operational-databases.select') }}" data-confirm="{{ __('Activate this database for the entire workspace? All users with access will use it on their next request.') }}">
                             @csrf
                             <input type="hidden" name="database" value="{{ $operationalDatabase->id }}">
-                            <x-ui.button type="submit" size="sm">{{ __('Activate database') }}</x-ui.button>
+                            <x-ui.button type="submit" size="sm">{{ __('database-details.activate') }}</x-ui.button>
                         </form>
+                        @endif
                         @endcan
+                        </div>
                     </x-ui.table.cell>
                 </x-ui.table.row>
             @empty
