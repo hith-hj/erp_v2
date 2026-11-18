@@ -1,6 +1,7 @@
 @extends('layouts.tenant')
 @section('heading', __('Material statistics'))
 @section('actions')
+    <x-ui.help :text="__('Posted purchases and sales with dated returns. Amounts use original currencies and recorded rates; totals exclude document-level discounts and are not profit or stock balances.')" />
     @if($material && tenant_can('material-reports.export'))
         <x-ui.button variant="secondary" :href="route('tenant.material-statistics.export', request()->only('material_id', 'inventory_id', 'from', 'to', 'kind'))">{{ __('Export CSV') }}</x-ui.button>
         <x-ui.button variant="secondary" onclick="window.print()">{{ __('Print current page') }}</x-ui.button>
@@ -8,7 +9,6 @@
 @endsection
 @section('content')
 <div class="space-y-4">
-    <x-ui.help :text="__('Posted purchases and sales with dated returns. Amounts use original currencies and recorded rates; totals exclude document-level discounts and are not profit or stock balances.')" />
     <form method="GET" class="grid items-end gap-3 sm:grid-cols-3">
         <x-ui.input name="search" :label="__('Search materials')" :value="request('search')" />
         <x-ui.select name="material_id" :label="__('Material')" :options="$materials" :value="request('material_id')" :placeholder="__('Select a material')" />

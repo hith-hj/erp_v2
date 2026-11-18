@@ -1,6 +1,7 @@
 @extends('layouts.tenant')
 @section('heading', __('Manufacturing'))
 @section('actions')
+        <x-ui.help :text="__('Define a recipe, prepare a draft, then post production.')" />
         <div class="flex flex-wrap gap-2">
             @if(tenant_can('manufacturing.export'))<x-ui.button variant="secondary" :href="route('tenant.manufacturing.export', request()->only('search'))">{{ __('Export CSV') }}</x-ui.button><x-ui.button variant="secondary" onclick="window.print()">{{ __('Print') }}</x-ui.button>@endif
             @if(tenant_can('manufacturing.create-recipe'))<x-ui.button variant="secondary" :href="route('tenant.manufacturing.recipes.create')">{{ __('New recipe') }}</x-ui.button>@endif
@@ -9,10 +10,6 @@
 @endsection
 @section('content')
 <div class="mx-auto max-w-7xl space-y-6 pb-8">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <x-ui.help :text="__('Define a recipe, prepare a draft, then post production.')" />
-
-    </div>
     <form method="GET" class="flex items-end gap-3"><x-ui.input name="search" :label="__('Reference')" :value="request('search')"/><x-ui.button type="submit" variant="secondary">{{ __('Search') }}</x-ui.button></form>
     <h2 class="font-semibold">{{ __('Production runs') }}</h2>
     <x-ui.table>

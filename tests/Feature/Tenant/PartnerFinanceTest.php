@@ -53,6 +53,17 @@ beforeEach(function () {
     $this->base = 'http://partner-finance.localhost';
 });
 
+it('provides partner role choices and visibly explains that direct cash does not settle invoices', function () {
+    $single = Partner::create(['name' => 'Single vendor', 'code' => 'SINGLE', 'is_active' => true]);
+    $single->types()->attach(PartnerType::where('code', 'VENDOR')->sole(), ['id' => (string) Str::ulid()]);
+    foreach (['en', 'ar'] as $locale) {
+        $this->withSession(['locale' => $locale])->get($this->base.'/partner-cash/create?kind=receipt&partner_id='.$single->id)
+            ->assertOk()->assertSee(__('partner-cash.unallocated', [], $locale))
+            ->assertViewHas('partnerRoles', fn ($roles) => $roles[$single->id] === ['vendor']
+                && count($roles[$this->partner->id]) === 2);
+    }
+});
+
 it('posts exact cross-currency amounts once and preserves immutable snapshots', function () {
     $eur = Currency::create(['name' => 'Euro', 'code' => 'EUR', 'rate_to_default' => '2']);
     $input = ($this->entry)(['currency_id' => $eur->id, 'amount' => '9999999999999999.12345678', 'rate' => '0.33333333']);

@@ -14,7 +14,9 @@ final class PartnerCashController extends Controller
 {
     public function create(PartnerCashRequest $request, PartnerFinanceService $service): View
     {
-        return view('tenant.partners.cash-form', $service->form($request->user('tenant'), $request->validated()));
+        $input = array_replace($request->validated(), array_intersect_key($request->old(), array_flip(['partner_id', 'cashier_id'])));
+
+        return view('tenant.partners.cash-form', $service->form($request->user('tenant'), $input));
     }
 
     public function store(PartnerCashRequest $request, PartnerFinanceService $service): RedirectResponse
