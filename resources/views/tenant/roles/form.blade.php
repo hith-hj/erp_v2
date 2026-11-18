@@ -9,10 +9,32 @@
             @csrf
             @if ($role->exists) @method('PUT') @endif
             <x-ui.input name="name" :label="__('Role name')" :value="old('name', $role->name)" :hint="__('Use lowercase letters, numbers, underscores, or hyphens; start with a letter.')" required maxlength="100" />
-            <x-ui.card :title="__('Permissions')">
-                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    @foreach ($permissions as $permission)
-                        <x-ui.checkbox name="permissions[]" :id="'permission-'.$permission->id" :value="$permission->id" :label="$permission->name" :checked="in_array($permission->id, old('permissions', $role->exists ? $role->permissions->modelKeys() : []), true)" />
+            <x-ui.card :title="__('Permissions')" :subtitle="__('permissions.help')">
+                @foreach ($errors->get('permissions') as $message)
+                    <p role="alert" class="mb-3 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
+                @endforeach
+                @foreach ($errors->get('permissions.*') as $messages)
+                    @foreach ($messages as $message)
+                        <p role="alert" class="mb-3 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
+                    @endforeach
+                @endforeach
+                @php($selectedPermissions = session()->hasOldInput() ? old('permissions', []) : ($role->exists ? $role->permissions->modelKeys() : []))
+                <div class="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    @foreach ($permissionGroups as $resource => $permissions)
+                        <fieldset class="min-w-0 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                            <legend class="px-1 text-sm font-semibold">{{ __('permissions.resources.'.$resource) }}</legend>
+                            <div class="space-y-2">
+                                @foreach ($permissions as $permission)
+                                    @php($operation = explode('.', $permission->name, 2)[1])
+                                    <div class="flex items-center gap-1">
+                                        <x-ui.checkbox name="permissions[]" :id="'permission-'.$permission->id" :value="$permission->id" :label="__('permissions.actions.'.$operation)" :checked="in_array($permission->id, $selectedPermissions, true)" />
+                                        @if ($operation === '*')
+                                            <x-ui.help :text="__('permissions.wildcard_help')" :label="__('permissions.actions.*')" />
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        </fieldset>
                     @endforeach
                 </div>
             </x-ui.card>

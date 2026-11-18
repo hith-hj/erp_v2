@@ -333,9 +333,63 @@ it('seeds starter partner types idempotently without restoring archived types', 
     $this->seed(Database\Seeders\Operational\ReferenceDataSeeder::class);
     $this->seed(Database\Seeders\Operational\ReferenceDataSeeder::class);
     expect(PartnerType::count())->toBe(2);
+    $customer = PartnerType::where('code', 'CUSTOMER')->firstOrFail();
+    $customer->update(['name' => 'Local customer label']);
+    $this->seed(Database\Seeders\Operational\ReferenceDataSeeder::class);
+    expect($customer->fresh()->name)->toBe('Local customer label')
+        ->and(PartnerType::where('code', 'CUSTOMER')->count())->toBe(1);
     PartnerType::where('code', 'VENDOR')->firstOrFail()->delete();
     $this->seed(Database\Seeders\Operational\ReferenceDataSeeder::class);
     expect(PartnerType::count())->toBe(1)->and(PartnerType::withTrashed()->count())->toBe(2);
+});
+
+it('seeds basic units without replacing customized or archived units and material conversions', function () {
+    ($this->openReferenceContext)();
+    $piece = Unit::create(['code' => 'PC', 'name' => 'Local piece']);
+    $box = Unit::create(['code' => 'BOX', 'name' => 'Box']);
+    $box->delete();
+    $kilogram = Unit::create(['code' => 'KILO', 'name' => 'Kilogram']);
+
+    $this->seed(Database\Seeders\Operational\ReferenceDataSeeder::class);
+    $this->seed(Database\Seeders\Operational\ReferenceDataSeeder::class);
+
+    expect(Unit::withTrashed()->count())->toBe(8)
+        ->and(Unit::count())->toBe(7)
+        ->and($piece->fresh()->name)->toBe('Local piece')
+        ->and($box->fresh()->trashed())->toBeTrue()
+        ->and($kilogram->fresh()->code)->toBe('KILO')
+        ->and(Unit::where('code', 'KG')->exists())->toBeFalse()
+        ->and(Unit::where('code', 'ML')->sole()->name)->toBe('Millilitre')
+        ->and(App\Models\Operational\MaterialUnit::count())->toBe(0);
+});
+
+it('seeds USD based starter currencies and preserves tenant rates and archives on subsequent runs', function () {
+    ($this->openReferenceContext)();
+    $this->seed(Database\Seeders\Operational\ReferenceDataSeeder::class);
+    expect(Currency::pluck('code')->all())->toEqualCanonicalizing(['USD', 'EUR', 'SYP', 'TRY'])
+        ->and(Currency::where('default_slot', 1)->sole()->code)->toBe('USD')
+        ->and(Currency::where('code', 'USD')->sole()->rate_to_default)->toBe('1.00000000')
+        ->and(Currency::where('code', 'EUR')->sole()->rate_to_default)->toBe('1.09890000');
+    $euro = Currency::where('code', 'EUR')->sole();
+    $euro->update(['name' => 'Local euro', 'rate_to_default' => '1.23456789']);
+    $lira = Currency::where('code', 'TRY')->sole();
+    $lira->delete();
+    $this->seed(Database\Seeders\Operational\ReferenceDataSeeder::class);
+    expect(Currency::withTrashed()->count())->toBe(4)
+        ->and($euro->fresh()->name)->toBe('Local euro')
+        ->and($euro->fresh()->rate_to_default)->toBe('1.23456789')
+        ->and($lira->fresh()->trashed())->toBeTrue();
+});
+
+it('leaves an existing non USD currency setup untouched by starter seeding', function () {
+    ($this->openReferenceContext)();
+    $base = new Currency(['name' => 'Tenant base', 'code' => 'EUR', 'rate_to_default' => '1']);
+    $base->default_slot = 1;
+    $base->save();
+    $this->seed(Database\Seeders\Operational\ReferenceDataSeeder::class);
+    expect(Currency::count())->toBe(1)
+        ->and($base->fresh()->is_default)->toBeTrue()
+        ->and($base->fresh()->rate_to_default)->toBe('1.00000000');
 });
 
 it('rejects unsafe list options before constructing reference queries', function () {

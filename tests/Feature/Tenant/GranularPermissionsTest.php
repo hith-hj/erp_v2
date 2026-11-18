@@ -124,3 +124,48 @@ it('rejects a role granting all granular capabilities without wildcards', functi
     $this->post($this->base.'/roles', ['name' => 'all-granular', 'permissions' => $ids])->assertSessionHasErrors('permissions');
     expect(Role::where('name', 'all-granular')->exists())->toBeFalse();
 });
+
+it('groups every assignable role permission with translated resource and action labels', function () {
+    $this->user->roles()->attach(Role::where('name', 'admin')->firstOrFail());
+    Permission::firstOrCreate(['name' => 'unsupported.permission']);
+
+    foreach (['en', 'ar'] as $locale) {
+        $this->withSession(['locale' => $locale])->get($this->base.'/roles/create')
+            ->assertOk()
+            ->assertSee(__('permissions.resources.materials', [], $locale))
+            ->assertSee(__('permissions.actions.*', [], $locale))
+            ->assertDontSee('unsupported.permission')
+            ->assertViewHas('permissionGroups', function ($groups) use ($locale) {
+                expect($groups->flatten()->pluck('name')->sort()->values()->all())
+                    ->toBe(collect(Permission::NAMES)->sort()->values()->all());
+                foreach ($groups as $resource => $permissions) {
+                    expect(trans()->has('permissions.resources.'.$resource, $locale))->toBeTrue();
+                    foreach ($permissions as $permission) {
+                        expect(trans()->has('permissions.actions.'.explode('.', $permission->name, 2)[1], $locale))->toBeTrue();
+                    }
+                }
+
+                return true;
+            });
+    }
+});
+
+it('preserves an explicitly empty permission selection and shows role permission errors', function () {
+    $this->user->roles()->attach(Role::where('name', 'admin')->firstOrFail());
+    $role = Role::create(['name' => 'limited']);
+    $permission = Permission::where('name', 'materials.view')->firstOrFail();
+    $role->permissions()->attach($permission);
+
+    $this->get($this->base.'/roles/'.$role->id.'/edit')->assertOk()
+        ->assertSee('id="permission-'.$permission->id.'"', false);
+    $this->from($this->base.'/roles/'.$role->id.'/edit')
+        ->put($this->base.'/roles/'.$role->id, ['name' => 'invalid name'])
+        ->assertSessionHasErrors('name')->assertSessionHasInput('name', 'invalid name');
+    $response = $this->get($this->base.'/roles/'.$role->id.'/edit')->assertOk();
+    expect($response->getContent())->not->toMatch('/id="permission-'.preg_quote($permission->id, '/').'"[^>]*checked/s');
+
+    $this->from($this->base.'/roles/create')->post($this->base.'/roles', [
+        'name' => 'all', 'permissions' => Permission::pluck('id')->all(),
+    ])->assertSessionHasErrors('permissions');
+    $this->get($this->base.'/roles/create')->assertOk()->assertSee('role="alert"', false);
+});

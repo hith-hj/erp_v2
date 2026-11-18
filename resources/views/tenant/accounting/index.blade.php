@@ -7,10 +7,10 @@
             <x-ui.button variant="secondary" :href="route('tenant.accounting.create', ['kind' => $kind])">{{ __(\App\Services\Accounting\AccountingRules::LABELS[$kind]) }}</x-ui.button>
         @endif
     @endforeach
+    <x-ui.help :text="__('Allocations are cost classifications only. Payments and capital movements affect cash. Correct entries with linked reversals.')" />
 @endsection
 @section('content')
 <div class="space-y-4">
-    <x-ui.help :text="__('Allocations are cost classifications only. Payments and capital movements affect cash. Correct entries with linked reversals.')" />
     <form method="GET" class="grid gap-3 sm:grid-cols-5 items-end">
         <x-ui.input name="from" type="date" :label="__('From')" :value="request('from')" />
         <x-ui.input name="to" type="date" :label="__('To')" :value="request('to')" />
@@ -56,11 +56,14 @@
     </x-ui.record-panel>
     <x-ui.record-panel name="capital">
         <x-ui.card :title="__('Capital')">
-            <p>{{ $capital?->name ?? __('Configure capital before recording contributions or withdrawals.') }}</p>
+            <p>
+            {{ $capital?->name ?? __('Configure capital before recording contributions or withdrawals.') }}
+            <x-ui.help :text="__('Capital totals come from contributions, withdrawals and reversals. The name does not change cash or balances.')" />
+            </p>
             <dl class="grid sm:grid-cols-2 gap-3 my-3">
                 @foreach($capitalBalances as $code => $amount)<div><dt>{{ __('Net contributed capital') }} · {{ $code }}</dt><dd class="font-semibold">{{ display_decimal($amount) }}</dd></div>@endforeach
             </dl>
-            <x-ui.help :text="__('Capital totals come from contributions, withdrawals and reversals. The name does not change cash or balances.')" />
+            
             @if(tenant_can('accounting.update-capital'))
             <form method="POST" action="{{ route('tenant.accounting.capital') }}" class="space-y-3 mt-3">
                 @csrf @method('PUT')<input type="hidden" name="version" value="{{ $capital?->version ?? 0 }}">

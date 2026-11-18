@@ -95,7 +95,11 @@ final class RoleManagementController extends Controller
 
     private function form(Role $role): View
     {
-        return view('tenant.roles.form', ['role' => $role, 'permissions' => Permission::whereIn('name', Permission::NAMES)->orderBy('name')->get()]);
+        return view('tenant.roles.form', [
+            'role' => $role,
+            'permissionGroups' => Permission::whereIn('name', Permission::NAMES)->orderBy('name')->get()
+                ->groupBy(fn (Permission $permission): string => explode('.', $permission->name, 2)[0]),
+        ]);
     }
 
     /** @return array<string, mixed> */

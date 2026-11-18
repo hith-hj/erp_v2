@@ -123,7 +123,7 @@ it('ProvisionTenant runs the full pipeline and leaves the tenant active', functi
 
     // The primary schema was migrated and seeded.
     expect(Role::query()->orderBy('name')->pluck('name')->all())
-        ->toBe(['admin', 'manager', 'user']);
+        ->toEqualCanonicalizing(Database\Seeders\Primary\RbacSeeder::ROLES);
 
     expect(TenantSetting::where('key', 'locale')->value('value'))->toBe('en');
 
@@ -134,6 +134,12 @@ it('ProvisionTenant runs the full pipeline and leaves the tenant active', functi
         ->and($default->size_bytes)->toBeGreaterThan(0);
 
     expect(Material::query()->count())->toBe(3);
+    expect(App\Models\Operational\Unit::query()->pluck('code')->all())
+        ->toEqualCanonicalizing(['PC', 'BOX', 'KG', 'G', 'L', 'ML', 'M', 'CM']);
+    expect(App\Models\Operational\Currency::where('default_slot', 1)->sole()->code)->toBe('USD')
+        ->and(App\Models\Operational\Currency::pluck('code')->all())->toEqualCanonicalizing(['USD', 'EUR', 'SYP', 'TRY']);
+    expect(App\Models\Operational\PartnerType::query()->pluck('name', 'code')->all())
+        ->toBe(['CUSTOMER' => 'Customer', 'VENDOR' => 'Vendor']);
 
     // The admin exists, holds the admin role, and can reach the default source.
     $admin = PrimaryUser::where('email', 'admin@acme.test')->firstOrFail();

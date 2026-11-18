@@ -18,7 +18,10 @@ final class RbacSeeder extends Seeder
      *
      * @var array<int, string>
      */
-    public const ROLES = ['admin', 'manager', 'user'];
+    public const ROLES = [
+        'admin', 'data-entry', 'cash-manager',
+        'sales', 'purchases', 'warehouse-manager', 'accountant',
+    ];
 
     /**
      * Permissions seeded into every tenant primary database.
@@ -34,14 +37,10 @@ final class RbacSeeder extends Seeder
     public const PERMISSIONS = Permission::NAMES;
 
     /**
-     * Permission grants per role. `admin` receives every supported capability; `manager`
-     * may administer the full material
-     * catalogue; `user` has no grants and only acts through explicit
-     * `user_database_access` rows.
-     *
-     * Narrower roles are ordinary data: create a role and grant it only
-     * `materials.view`, and its users get the read-only side-nav entry with the
-     * write actions hidden and denied.
+     * Job roles use explicit capabilities so new operations require a deliberate
+     * grant. Sales and purchases share document access because the current
+     * document permissions do not distinguish document kinds. All roles still
+     * require explicit operational database access.
      *
      * @var array<string, array<int, string>>
      */
@@ -67,10 +66,46 @@ final class RbacSeeder extends Seeder
             'settings.*',
             'materials.*',
         ],
-        'manager' => [
-            'materials.*',
+        'data-entry' => [
+            'materials.view', 'materials.create', 'materials.update',
+            'units.view', 'units.create', 'units.update',
+            'partners.view', 'partners.create', 'partners.update', 'partner-types.view',
+            'currencies.view', 'inventories.view',
+            'accounts.view', 'account-types.view',
+            'documents.view', 'documents.create', 'documents.update',
         ],
-        'user' => [],
+        'cash-manager' => [
+            'cashiers.view', 'cash-postings.view', 'cash-postings.deposit',
+            'cash-postings.withdrawal', 'cash-postings.transfer',
+            'currencies.view', 'partners.view',
+            'partner-finance.view', 'partner-finance.receive', 'partner-finance.pay',
+            'documents.view', 'documents.pay', 'ledgers.view', 'ledgers.export',
+        ],
+        'sales' => [
+            'documents.view', 'documents.create', 'documents.update', 'documents.save',
+            'materials.view', 'units.view', 'partners.view', 'partners.create',
+            'partner-types.view', 'currencies.view', 'inventories.view',
+            'stock.view', 'stock.receipt', 'stock.withdrawal',
+        ],
+        'purchases' => [
+            'documents.view', 'documents.create', 'documents.update', 'documents.save',
+            'materials.view', 'units.view', 'partners.view', 'partners.create',
+            'partner-types.view', 'currencies.view', 'inventories.view',
+            'stock.view', 'stock.receipt', 'stock.withdrawal',
+        ],
+        'warehouse-manager' => [
+            'inventories.view', 'inventories.create', 'inventories.update', 'inventories.assign',
+            'stock.view', 'stock.receipt', 'stock.withdrawal', 'stock.transfer',
+            'materials.view', 'units.view', 'documents.view',
+        ],
+        'accountant' => [
+            'accounting.view', 'accounting.allocate', 'accounting.export',
+            'accounts.view', 'expenses.view', 'expenses.create', 'expenses.update',
+            'account-types.view', 'currencies.view', 'cashiers.view', 'cash-postings.view',
+            'partners.view', 'partner-finance.view', 'documents.view', 'documents.check', 'documents.audit',
+            'ledgers.view', 'ledgers.export', 'budgets.view', 'budgets.create', 'budgets.export',
+            'inventories.view', 'materials.view', 'material-reports.view', 'material-reports.export',
+        ],
     ];
 
     /**

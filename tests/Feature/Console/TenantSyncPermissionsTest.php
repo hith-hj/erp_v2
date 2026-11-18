@@ -56,3 +56,15 @@ it('rejects an unknown tenant without changing the permission catalogue', functi
     $this->artisan('tenant:sync-permissions', ['--tenant' => 'unknown'])->assertFailed();
     expect(Permission::count())->toBe(count(Permission::NAMES));
 });
+
+it('adds missing job roles to existing tenants only when synchronization is applied', function () {
+    Role::whereIn('name', ['data-entry', 'cash-manager', 'sales', 'purchases', 'warehouse-manager', 'accountant'])->delete();
+    $this->artisan('tenant:sync-permissions', ['--tenant' => $this->tenant->id, '--dry-run' => true])->assertSuccessful();
+    app(TenantConnectionManager::class)->initializeTenant($this->tenant);
+    expect(Role::where('name', 'cash-manager')->exists())->toBeFalse();
+
+    $this->artisan('tenant:sync-permissions', ['--tenant' => $this->tenant->id])->assertSuccessful();
+    app(TenantConnectionManager::class)->initializeTenant($this->tenant);
+    expect(Role::pluck('name')->all())->toEqualCanonicalizing(RbacSeeder::ROLES)
+        ->and(Role::where('name', 'cash-manager')->sole()->permissions()->where('name', 'partner-finance.pay')->exists())->toBeTrue();
+});

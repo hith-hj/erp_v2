@@ -95,6 +95,48 @@ it('seeds roles and permissions idempotently', function () {
         ->and(Permission::count())->toBe(count(RbacSeeder::PERMISSIONS));
 });
 
+it('gives job roles their intended capabilities without administrative or unrelated powers', function (string $roleName, array $allowed, array $denied) {
+    $user = create_tenant_user();
+    $role = Role::where('name', $roleName)->firstOrFail();
+    $user->roles()->attach($role);
+
+    foreach ($allowed as $ability) {
+        expect(Gate::forUser($user)->allows($ability))->toBeTrue($roleName.': '.$ability);
+    }
+    foreach (array_merge($denied, [
+        'manage-users', 'users.export', 'databases.create', 'databases.select',
+        'databases.manage-access', 'databases.delete', 'settings.update',
+        'documents.correct', 'cash-postings.reverse', 'accounting.contribute',
+    ]) as $ability) {
+        expect(Gate::forUser($user)->allows($ability))->toBeFalse($roleName.': '.$ability);
+    }
+    expect($role->permissions->pluck('name')->diff(Permission::NAMES))->toHaveCount(0)
+        ->and($role->permissions->contains(fn (Permission $permission): bool => str_ends_with($permission->name, '.*')))->toBeFalse();
+})->with([
+    'data entry' => ['data-entry', ['materials.create', 'partners.update', 'units.update', 'documents.create'], ['materials.delete', 'documents.save', 'documents.pay', 'stock.receipt']],
+    'cash management' => ['cash-manager', ['cash-postings.deposit', 'cash-postings.withdrawal', 'cash-postings.transfer', 'partner-finance.receive', 'partner-finance.pay', 'documents.pay'], ['cashiers.create', 'documents.save', 'accounting.allocate']],
+    'sales' => ['sales', ['documents.create', 'documents.update', 'documents.save', 'partners.create', 'stock.withdrawal'], ['documents.pay', 'documents.audit', 'documents.refund', 'stock.transfer']],
+    'purchasing' => ['purchases', ['documents.create', 'documents.update', 'documents.save', 'materials.view', 'stock.receipt'], ['documents.pay', 'documents.check', 'documents.return', 'stock.transfer']],
+    'warehouse' => ['warehouse-manager', ['inventories.create', 'inventories.assign', 'stock.receipt', 'stock.withdrawal', 'stock.transfer'], ['inventories.delete', 'documents.save', 'cash-postings.deposit']],
+    'accounting' => ['accountant', ['accounting.allocate', 'accounts.view', 'documents.check', 'documents.audit', 'budgets.create', 'ledgers.export'], ['accounting.pay', 'cash-postings.withdrawal', 'documents.save', 'budgets.delete']],
+]);
+
+it('keeps job role assignments and customized grants when seeding again', function () {
+    $role = Role::where('name', 'sales')->firstOrFail();
+    $user = create_tenant_user();
+    $user->roles()->attach($role);
+    $extra = Permission::where('name', 'materials.export')->firstOrFail();
+    $role->permissions()->attach($extra);
+    $before = $role->permissions()->pluck('permissions.id')->sort()->values()->all();
+
+    $this->seed(RbacSeeder::class);
+    $this->seed(RbacSeeder::class);
+
+    expect($role->permissions()->pluck('permissions.id')->sort()->values()->all())->toBe($before)
+        ->and($user->roles()->where('roles.id', $role->id)->count())->toBe(1)
+        ->and(Role::count())->toBe(count(RbacSeeder::ROLES));
+});
+
 it('expands wildcard permissions when answering hasPermission', function () {
     $admin = create_tenant_user('admin@acme.test');
     $admin->roles()->attach(Role::where('name', 'admin')->firstOrFail()->id);

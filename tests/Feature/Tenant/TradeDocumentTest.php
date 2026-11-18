@@ -67,6 +67,27 @@ it('keeps drafts stock neutral and posts stock and bill atomically on save', fun
     expect(App\Models\Operational\TradeBill::sole()->outstanding)->toBe('0.20000000');
 });
 
+it('lets seeded trade roles post documents with the required stock capabilities', function (string $roleName, string $kind) {
+    $currency = App\Models\Operational\Currency::create(['name' => 'Dollar', 'code' => 'USD', 'rate_to_default' => '1']);
+    $partner = App\Models\Operational\Partner::create(['name' => 'Partner', 'code' => 'P1', 'is_active' => true]);
+    $type = App\Models\Operational\PartnerType::create(['name' => 'Trade partner', 'code' => $kind === 'sale' ? 'CUSTOMER' : 'VENDOR']);
+    $partner->types()->attach($type, ['id' => (string) Str::ulid()]);
+    app(App\Actions\Inventory\PostStockMovement::class)->handle($this->user, ($this->movement)(['unit_id' => $this->piece->id, 'quantity' => '10']));
+    $actor = create_tenant_user('trade-operator@example.test');
+    $actor->roles()->attach(Role::where('name', $roleName)->sole());
+    grant_operational_database_access($actor, $this->database);
+    $service = app(App\Services\Finance\TradeDocumentService::class);
+    $document = $service->create($actor, [
+        'kind' => $kind, 'partner_id' => $partner->id, 'inventory_id' => $this->source->id,
+        'currency_id' => $currency->id, 'request_key' => (string) Str::ulid(),
+        'lines' => [['material_id' => $this->material->id, 'unit_id' => $this->piece->id, 'quantity' => '1', 'unit_price' => '2']],
+    ]);
+    $service->save($actor, $document->id, 1);
+    expect($document->fresh()->status)->toBe('saved')
+        ->and(App\Models\Operational\TradeBill::where('trade_document_id', $document->id)->sole()->outstanding)->toBe('2.00000000')
+        ->and(StockBalance::sole()->quantity)->toBe($kind === 'sale' ? '9' : '11');
+})->with(['sales', 'purchases'])->with(['sale', 'purchase']);
+
 it('rolls stock and bill back when the draft version is stale', function () {
     $currency = App\Models\Operational\Currency::create(['name' => 'Dollar', 'code' => 'USD', 'rate_to_default' => '1']);
     $partner = App\Models\Operational\Partner::create(['name' => 'Vendor', 'code' => 'V1', 'is_active' => true]);
