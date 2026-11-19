@@ -62,6 +62,8 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
         Route::middleware('auth:tenant')->group(function (): void {
             // Static help remains reachable before choosing an operational database.
             Route::get('/user-manual', App\Http\Controllers\Tenant\UserManualController::class)->name('user-manual');
+            Route::get('/feedback', [App\Http\Controllers\Tenant\FeedbackController::class, 'index'])->name('feedback.index')->can('feedback.view');
+            Route::post('/feedback', [App\Http\Controllers\Tenant\FeedbackController::class, 'store'])->name('feedback.store')->can('feedback.create')->middleware('throttle:5,1');
             Route::middleware([
                 'require-operational-database', 'open-operational-database',
                 'scoped-cache', 'scoped-queue', 'scoped-storage',

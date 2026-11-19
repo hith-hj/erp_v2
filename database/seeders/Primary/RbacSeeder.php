@@ -45,6 +45,7 @@ final class RbacSeeder extends Seeder
      */
     public const GRANTS = [
         'admin' => [
+            'feedback.*',
             'partner-finance.*',
             'users.export',
             'accounting.*', 'ledgers.*', 'budgets.*', 'material-reports.*',
@@ -66,6 +67,7 @@ final class RbacSeeder extends Seeder
             'materials.*',
         ],
         'data-entry' => [
+            'feedback.create',
             'materials.view', 'materials.create', 'materials.update',
             'units.view', 'units.create', 'units.update',
             'partners.view', 'partners.create', 'partners.update', 'partner-types.view',
@@ -74,6 +76,7 @@ final class RbacSeeder extends Seeder
             'documents.view', 'documents.create', 'documents.update',
         ],
         'cash-manager' => [
+            'feedback.create',
             'cashiers.view', 'cash-postings.view', 'cash-postings.deposit',
             'cash-postings.withdrawal', 'cash-postings.transfer',
             'currencies.view', 'partners.view',
@@ -81,23 +84,27 @@ final class RbacSeeder extends Seeder
             'documents.view', 'documents.pay', 'ledgers.view', 'ledgers.export',
         ],
         'sales' => [
+            'feedback.create',
             'documents.sale.view', 'documents.sale.create', 'documents.sale.update', 'documents.sale.save',
             'materials.view', 'units.view', 'partners.view', 'partners.create',
             'partner-types.view', 'currencies.view', 'inventories.view',
             'stock.view', 'stock.receipt', 'stock.withdrawal',
         ],
         'purchases' => [
+            'feedback.create',
             'documents.purchase.view', 'documents.purchase.create', 'documents.purchase.update', 'documents.purchase.save',
             'materials.view', 'units.view', 'partners.view', 'partners.create',
             'partner-types.view', 'currencies.view', 'inventories.view',
             'stock.view', 'stock.receipt', 'stock.withdrawal',
         ],
         'warehouse-manager' => [
+            'feedback.create',
             'inventories.view', 'inventories.create', 'inventories.update', 'inventories.assign',
             'stock.view', 'stock.receipt', 'stock.withdrawal', 'stock.transfer',
             'materials.view', 'units.view', 'documents.view',
         ],
         'accountant' => [
+            'feedback.create',
             'accounting.view', 'accounting.allocate', 'accounting.export',
             'accounts.view', 'expenses.view', 'expenses.create', 'expenses.update',
             'account-types.view', 'currencies.view', 'cashiers.view', 'cash-postings.view',

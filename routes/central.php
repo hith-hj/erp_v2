@@ -49,6 +49,8 @@ Route::middleware(CentralRouteServiceProvider::MIDDLEWARE)
         });
 
         Route::middleware('auth:central')->group(function (): void {
+            Route::get('/feedback', [App\Http\Controllers\Central\FeedbackController::class, 'index'])->name('feedback.index');
+            Route::patch('/feedback/{feedback}', [App\Http\Controllers\Central\FeedbackController::class, 'update'])->name('feedback.update');
             Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
             Route::controller(DashboardController::class)->group(function () {

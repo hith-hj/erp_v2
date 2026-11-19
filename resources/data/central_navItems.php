@@ -7,6 +7,12 @@ return [
         'label' => 'Administration',
         'items' => [
             [
+                'label' => __('feedback.inbox'),
+                'url' => route('central.feedback.index'),
+                'icon' => 'bi-chat-left-text',
+                'routes' => ['central.feedback.*'],
+            ],
+            [
                 'label' => 'Dashboard',
                 'url' => route('central.dashboard'),
                 'icon' => 'bi-speedometer2',

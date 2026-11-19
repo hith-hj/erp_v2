@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'help_center' => 'Help center',
     'title' => 'User manual',
     'description' => 'Learn the daily workflows in your workspace. Available menus and actions depend on your permissions and database access. This guide is available even before a database is selected.',
     'search' => 'Search the guide',

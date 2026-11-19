@@ -7,6 +7,7 @@ return [
     'help' => 'Choose the actions this role can perform for each resource. Leave actions unchecked to withhold access. Only the administrator may have all permissions. User exports also require administrator access.',
     'wildcard_help' => 'Grants every action for this resource, including actions added in the future. Individual selections are unnecessary while this is checked. Uncheck it to grant only specific actions.',
     'resources' => [
+        'feedback' => 'Bug reports and suggestions',
         'account-types' => 'Account types', 'accounting' => 'Accounting and capital', 'accounts' => 'Material cost accounts',
         'budgets' => 'Position reports', 'cash-postings' => 'Cash movements', 'cashiers' => 'Cashiers',
         'currencies' => 'Currencies', 'databases' => 'Databases', 'documents' => 'Purchases and sales',

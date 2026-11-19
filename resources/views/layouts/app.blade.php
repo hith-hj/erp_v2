@@ -73,7 +73,12 @@
     $userMenuItems = array_values(array_filter([
         ['label' => __('Profile'), 'icon' => 'bi-person', 'url' => $profileUrl],
         $context === 'tenant'
-            ? ['label' => __('manual.title'), 'icon' => 'bi-book', 'url' => route('tenant.user-manual')]
+            ? ['label' => __('manual.help_center'), 'icon' => 'bi-question-circle', 'items' => array_values(array_filter([
+                ['label' => __('manual.title'), 'icon' => 'bi-book', 'url' => route('tenant.user-manual')],
+                tenant_can('feedback.view')
+                    ? ['label' => __('feedback.title'), 'icon' => 'bi-chat-left-text', 'url' => route('tenant.feedback.index')]
+                    : null,
+            ]))]
             : null,
         $context === 'central' || tenant_can('settings.view')
             ? ['label' => __('Settings'), 'icon' => 'bi-gear', 'url' => $settingsUrl]
@@ -196,13 +201,6 @@
                             x-bind:title="themeLabel"
                             class="grid h-9 w-9 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800">
                         <i class="bi" x-bind:class="themeIcon" aria-hidden="true"></i>
-                    </button>
-                    <button type="button"
-                            x-on:click="toggleDirection()"
-                            x-bind:aria-label="directionLabel"
-                            x-bind:title="directionLabel"
-                            class="grid h-9 w-9 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800">
-                        <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
                     </button>
                 </div>
             </header>

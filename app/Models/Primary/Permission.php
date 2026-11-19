@@ -14,6 +14,7 @@ final class Permission extends Model
 
     /** @var list<string> Permissions supported by tenant operations. */
     public const NAMES = [
+        'feedback.*', 'feedback.view', 'feedback.create',
         'documents.sale.*', 'documents.sale.view', 'documents.sale.create', 'documents.sale.update', 'documents.sale.delete',
         'documents.sale.save', 'documents.sale.pay', 'documents.sale.check', 'documents.sale.audit', 'documents.sale.return',
         'documents.sale.refund', 'documents.sale.apply-credit', 'documents.sale.correct', 'documents.sale.export',

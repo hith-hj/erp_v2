@@ -111,14 +111,6 @@
                 <i class="bi " x-bind:class="themeIcon" aria-hidden="true"></i>
         </button>
 
-        {{-- <button type="button"
-                data-toggle="direction"
-                aria-label="Switch to right-to-left layout"
-                class="grid h-9 w-9 shrink-0 place-items-center rounded-lg 
-                text-slate-500 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800">
-            <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
-        </button> --}}
-
         <x-ui.language-switcher />
 
         {{-- Account drop-down (reusable partial: partials.user-menu). --}}

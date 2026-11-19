@@ -93,7 +93,30 @@
 
             <div class="py-1">
                 @foreach ($items as $item)
-                    @if (! empty($item['url']))
+                    @if (! empty($item['items']))
+                        <div x-data="{ expanded: false }"
+                             x-effect="if (!menuOpen) expanded = false"
+                             x-on:keydown.escape.stop="expanded = false; $refs.submenuToggle.focus()">
+                            <button type="button" role="menuitem" aria-haspopup="menu"
+                                    x-ref="submenuToggle"
+                                    x-bind:aria-expanded="expanded ? 'true' : 'false'"
+                                    aria-controls="user-submenu-{{ $loop->index }}"
+                                    x-on:click="expanded = !expanded"
+                                    class="{{ $menuItemClass($item) }}">
+                                <i class="bi {{ $item['icon'] ?? 'bi-dot' }}" aria-hidden="true"></i>
+                                <span>{{ $item['label'] }}</span>
+                                <i class="bi bi-chevron-down ms-auto text-xs transition-transform" x-bind:class="{ 'rotate-180': expanded }" aria-hidden="true"></i>
+                            </button>
+                            <div id="user-submenu-{{ $loop->index }}" role="menu" aria-label="{{ $item['label'] }}"
+                                 x-show="expanded" x-cloak class="ms-4 border-s border-slate-200 ps-1 dark:border-slate-700">
+                                @foreach ($item['items'] as $child)
+                                    <a href="{{ $child['url'] }}" role="menuitem" class="{{ $menuItemClass($child) }}">
+                                        <i class="bi {{ $child['icon'] ?? 'bi-dot' }}" aria-hidden="true"></i> {{ $child['label'] }}
+                                    </a>
+                                @endforeach
+                            </div>
+                        </div>
+                    @elseif (! empty($item['url']))
                         <a href="{{ $item['url'] }}" role="menuitem" class="{{ $menuItemClass($item) }}">
                             <i class="bi {{ $item['icon'] ?? 'bi-dot' }}" aria-hidden="true"></i> {{ $item['label'] }}
                         </a>

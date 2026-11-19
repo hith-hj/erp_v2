@@ -202,7 +202,7 @@ final class TenancyServiceProvider extends ServiceProvider
             'partner-finance.view', 'partner-finance.receive', 'partner-finance.pay', 'partner-finance.reverse',
             'ledgers.view', 'ledgers.export', 'budgets.view', 'budgets.create', 'budgets.delete', 'budgets.export', 'material-reports.view', 'material-reports.export',
             'materials.export', 'inventories.export', 'cashiers.export', 'accounts.export',
-            'users.export',
+            'users.export', 'feedback.view', 'feedback.create',
             'documents.view', 'documents.create', 'documents.update', 'documents.delete', 'documents.save', 'documents.pay', 'documents.check', 'documents.audit', 'documents.return', 'documents.refund', 'documents.apply-credit', 'documents.correct', 'documents.export',
             'manufacturing.view', 'manufacturing.create-recipe', 'manufacturing.delete-recipe', 'manufacturing.create', 'manufacturing.post', 'manufacturing.reverse', 'manufacturing.delete', 'manufacturing.export',
             'accounts.view',
