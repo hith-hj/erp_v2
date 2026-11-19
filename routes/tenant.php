@@ -60,6 +60,8 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
             ->name('handoff');
 
         Route::middleware('auth:tenant')->group(function (): void {
+            // Static help remains reachable before choosing an operational database.
+            Route::get('/user-manual', App\Http\Controllers\Tenant\UserManualController::class)->name('user-manual');
             Route::middleware([
                 'require-operational-database', 'open-operational-database',
                 'scoped-cache', 'scoped-queue', 'scoped-storage',
