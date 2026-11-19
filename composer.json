@@ -86,10 +86,18 @@
             "./vendor/bin/pint",
             "composer run testp"
         ],
+        "migrate": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php artisan tenancy:migrate-all"
+        ],
+        "migrate:preview": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php artisan tenancy:migrate-all --dry-run"
+        ],
         "fresh":[
             "@php artisan migrate:fresh --database=central --path=Database\\migrations\\central --force",
             "@php artisan db:seed --class=Database\\Seeders\\DatabaseSeeder",
-            "@php artisan tenancy:migrate-all --force --fresh --no-snapshot",
+            "@php artisan tenancy:migrate-all --force --fresh --seed --no-snapshot",
             "@php artisan db:seed --class=Database\\Seeders\\VisualTestSeeder"
         ]
     },

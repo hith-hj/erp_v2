@@ -31,7 +31,8 @@ final class MigrateAllDatabasesCommand extends Command
         {--fresh : Drop and recreate all database schemas}
         {--force : Confirm destructive database refresh}
         {--no-snapshot : Drop central registry metadata without restoring it}
-        {--dry-run : List databases without running migrations}';
+        {--dry-run : List databases without running migrations}
+        {--seed : Seed central and tenant databases after migrating}';
 
     protected $description = 'Migrate the central database and every tenant primary and operational database';
 
@@ -132,6 +133,10 @@ final class MigrateAllDatabasesCommand extends Command
         if ($dryRun) {
             $this->line('  would run database/migrations/central with '.($fresh ? 'migrate:fresh' : 'migrate').' on connection central.');
 
+            if ($this->option('seed')) {
+                $this->line('  would seed central data.');
+            }
+
             return;
         }
 
@@ -143,11 +148,14 @@ final class MigrateAllDatabasesCommand extends Command
             ]);
             $this->info('  migrated.');
 
-            Artisan::call('db:seed', [
-                '--database' => 'central',
-                '--class' => 'Database\\Seeders\\DatabaseSeeder',
-            ]);
-            $this->info('  Seeded');
+            if ($this->option('seed')) {
+                Artisan::call('db:seed', [
+                    '--database' => 'central',
+                    '--class' => 'Database\\Seeders\\DatabaseSeeder',
+                    '--force' => true,
+                ]);
+                $this->info('  Seeded');
+            }
 
             $migrated++;
         } catch (Throwable $e) {
@@ -168,12 +176,16 @@ final class MigrateAllDatabasesCommand extends Command
 
         if ($dryRun) {
             $this->line('would '.($fresh ? 'refresh ' : 'migrate ').$label.' ('.$database->status->value.').');
+            if ($this->option('seed')) {
+                $this->line('  would seed '.$label.'.');
+            }
 
             return;
         }
 
         try {
-            $fresh ? $migrator->refresh($database) : $migrator->migrate($database);
+            $seed = (bool) $this->option('seed');
+            $fresh ? $migrator->refresh($database, seed: $seed) : $migrator->migrate($database, seed: $seed);
             $this->info('  '.($fresh ? 'refreshed ' : 'migrated ').$label.'.');
             $migrated++;
         } catch (Throwable $e) {
