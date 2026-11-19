@@ -50,3 +50,9 @@ it('rejects missing dependency declarations and cycles before copying', function
     [['a' => ['label' => 'A', 'requires' => ['b']], 'b' => ['label' => 'B', 'requires' => ['a']]]],
     [['a' => ['label' => 'A', 'requires' => ['a']]]],
 ]);
+
+it('keeps partner aggregates complete in database copies', function () {
+    $tables = app(OperationalCopyCatalog::class)->resolve('include', ['partners']);
+    expect($tables)->toContain('partners', 'partner_details', 'partner_partner_type', 'partner_types');
+    expect(array_search('partners', $tables, true))->toBeLessThan(array_search('partner_details', $tables, true));
+});

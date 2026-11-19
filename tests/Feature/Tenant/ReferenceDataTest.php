@@ -195,12 +195,6 @@ it('requires explicit database access even for administrators', function () {
     $this->get($this->base.'/units')->assertForbidden();
 });
 
-it('keeps partner aggregates complete in database copies', function () {
-    $tables = app(OperationalCopyCatalog::class)->resolve('include', ['partners']);
-    expect($tables)->toContain('partners', 'partner_details', 'partner_partner_type', 'partner_types');
-    expect(array_search('partners', $tables, true))->toBeLessThan(array_search('partner_details', $tables, true));
-});
-
 it('does not resolve record identifiers from another operational database', function () {
     ($this->openReferenceContext)();
     $foreignDatabase = create_operational_database($this->tenant, ['is_default' => false]);

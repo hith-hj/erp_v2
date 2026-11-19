@@ -13,7 +13,7 @@ use App\Models\Central\TenantDatabase;
 use App\Models\Central\User as CentralUser;
 use App\Models\Primary\User as PrimaryUser;
 use App\Models\Primary\UserDatabaseAccess;
-use App\Services\Database\DatabaseMigrator;
+use App\Services\Database\TenantConnectionManager;
 use App\Services\Plans\SubscriptionManager;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Tests\Support\DatabaseTemplates;
 use Tests\TestCase;
 
 /*
@@ -174,7 +175,8 @@ if (! function_exists('create_tenant_primary_database')) {
     {
         $db = create_tenant_sqlite_database($tenant, DatabaseType::PRIMARY, $overrides);
 
-        app(DatabaseMigrator::class)->migrate($db);
+        DatabaseTemplates::copyTo($db->type->value, $db->path);
+        app(TenantConnectionManager::class)->configure($db);
 
         return $db->refresh();
     }
@@ -195,7 +197,8 @@ if (! function_exists('create_operational_database')) {
         // A non-active operational database cannot be initialised — and must not be
         // migrated, exactly like in production.
         if ($db->status === DatabaseStatus::ACTIVE) {
-            app(DatabaseMigrator::class)->migrate($db);
+            DatabaseTemplates::copyTo($db->type->value, $db->path);
+            app(TenantConnectionManager::class)->configure($db);
         }
 
         return $db->refresh();

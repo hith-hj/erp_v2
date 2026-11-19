@@ -37,7 +37,7 @@ function sqlite_operational_database(Tenant $tenant, array $overrides = []): Ten
         'status' => DatabaseStatus::ACTIVE,
     ], $overrides));
 
-    $directory = storage_path('framework/testing/tenants/'.$tenant->id);
+    $directory = tenants_storage_path((string) $tenant->id);
     File::ensureDirectoryExists($directory);
 
     $path = $directory.'/'.$database->id.'.sqlite';

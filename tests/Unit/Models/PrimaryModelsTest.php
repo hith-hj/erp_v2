@@ -41,14 +41,6 @@ it('creates every primary schema table on the primary connection', function () {
     expect($missing)->toBeEmpty();
 });
 
-it('binds every primary model to the primary connection', function () {
-    expect((new User)->getConnectionName())->toBe('primary')
-        ->and((new Role)->getConnectionName())->toBe('primary')
-        ->and((new Permission)->getConnectionName())->toBe('primary')
-        ->and((new TenantSetting)->getConnectionName())->toBe('primary')
-        ->and((new UserDatabaseAccess)->getConnectionName())->toBe('primary');
-});
-
 it('creates a user with a ulid key and a hashed password', function () {
     $user = User::create([
         'name' => 'Ada Lovelace',

@@ -7,16 +7,16 @@ namespace Tests;
 use App\Enums\DatabaseType;
 use App\Services\Database\TenantConnectionManager;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
+use Tests\Support\DatabaseTemplates;
 use Throwable;
 
 abstract class TestCase extends BaseTestCase
 {
     /**
      * Boot the application, pin the tenancy connections to isolated
-     * in-memory SQLite databases, and migrate the central (Phase 2) and
-     * primary (Phase 5) schemas for every test. A fresh application gives
+     * in-memory SQLite databases, and restore central and primary schemas
+     * from process-local templates. A fresh application gives
      * each test a fresh :memory: database, so no state leaks between tests
      * and the development database is never touched.
      */
@@ -67,8 +67,8 @@ abstract class TestCase extends BaseTestCase
      *
      * Pest/Laravel parallel testing runs several processes against the same
      * checkout, so a single shared tenant directory would let one worker delete
-     * the files another is still using. `TEST_TOKEN` is injected per worker;
-     * falls back to a single root for a serial run.
+     * the files another is still using. The PID also separates simultaneous
+     * serial and parallel runs; TEST_TOKEN identifies parallel workers.
      */
     protected function tenantStorageRoot(): string
     {
@@ -76,7 +76,7 @@ abstract class TestCase extends BaseTestCase
 
         $root = storage_path('framework/testing/tenants');
 
-        return is_string($token) && $token !== '' ? $root.'/'.$token : $root;
+        return $root.'/'.getmypid().'-'.preg_replace('/[^a-zA-Z0-9_-]/', '_', (string) $token);
     }
 
     /**
@@ -111,23 +111,11 @@ abstract class TestCase extends BaseTestCase
     }
 
     /**
-     * Run the central and primary migrations against their dedicated
-     * connections (the migrator switches the default connection for the
-     * duration of the command, so Schema:: calls in migration files land
-     * on the right database).
+     * Migrate each schema once per process, then restore an independent copy.
      */
     private function migrateTenancySchemas(): void
     {
-        Artisan::call('migrate', [
-            '--database' => 'central',
-            '--path' => ['database/migrations/central'],
-            '--force' => true,
-        ]);
-
-        Artisan::call('migrate', [
-            '--database' => 'primary',
-            '--path' => ['database/migrations/primary'],
-            '--force' => true,
-        ]);
+        DatabaseTemplates::restore('central', 'central');
+        DatabaseTemplates::restore('primary', 'primary');
     }
 }

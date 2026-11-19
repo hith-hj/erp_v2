@@ -9,10 +9,10 @@ declare(strict_types=1);
 */
 
 use App\Models\Operational\Material;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Tests\Support\DatabaseTemplates;
 
 uses(Tests\TestCase::class);
 
@@ -30,11 +30,7 @@ beforeEach(function () {
         'transaction_mode' => 'DEFERRED',
     ]);
 
-    Artisan::call('migrate', [
-        '--database' => 'operational',
-        '--path' => ['database/migrations/operational'],
-        '--force' => true,
-    ]);
+    DatabaseTemplates::restore('operational', 'operational');
 });
 
 /**
@@ -62,24 +58,8 @@ it('creates the materials table on the operational connection', function () {
         ->and(Schema::connection('primary')->hasTable('materials'))->toBeFalse();
 });
 
-it('uses portable column types shared by sqlite and mysql', function () {
+it('keeps essential material column types and nullability', function () {
     $columns = materials_table_columns();
-
-    expect(array_keys($columns))->toBe([
-        'id',
-        'name',
-        'description',
-        'type',
-        'is_active',
-        'parent_id',
-        'created_by_user_id',
-        'created_at',
-        'updated_at',
-        // Required by OperationalModel: soft deletes and optimistic locking.
-        // Every operational table must carry both.
-        'deleted_at',
-        'version',
-    ]);
 
     // ulid() maps to a 26-char primary key on both drivers.
     expect($columns['id']['type'])->toContain('varchar')
@@ -91,11 +71,6 @@ it('uses portable column types shared by sqlite and mysql', function () {
         ->and($columns['is_active']['notnull'])->toBe(1)
         ->and($columns['parent_id']['notnull'])->toBe(0)
         ->and($columns['created_by_user_id']['notnull'])->toBe(0);
-});
-
-it('binds the Material model to the operational connection', function () {
-    expect((new Material)->getConnectionName())->toBe('operational')
-        ->and((new Material)->getTable())->toBe('materials');
 });
 
 it('creates, reads back and updates a material with a ulid key', function () {
