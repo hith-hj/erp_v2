@@ -91,6 +91,7 @@ return [
                 'Open Material statistics to review purchase and sale quantities and amounts for the chosen filters. These figures are not profit or current stock balances.',
                 'Keep currency totals separate when reviewing trade statistics. Different currency amounts should not be added together without an explicit conversion.',
                 'Where available, export CSV for spreadsheet work or use the print view and your browser’s Save as PDF option. Review filters and the selected database first.',
+                'In the print dialog, choose Save as PDF and review the preview before saving. Printing includes the current page and its loaded tabs and collapsed details; it does not fetch other pages. The printed header records the workspace, database, filters and generation time.',
             ],
         ],
         'administration' => [

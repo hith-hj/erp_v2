@@ -169,7 +169,10 @@
                         @endif
                     </header>
 
-                    @include('partials.flash')
+                    @if ($context === 'tenant')
+                        @include('partials.print-context')
+                    @endif
+                    <div class="print:hidden">@include('partials.flash')</div>
 
                     @yield('content')
                 </main>

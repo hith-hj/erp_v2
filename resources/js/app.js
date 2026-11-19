@@ -8,6 +8,7 @@ import materialPicker from './material-picker';
 import recordTabs from './record-tabs';
 import partnerCash from './partner-cash';
 import dashboardSearch from './dashboard-search';
+import { installPrinting } from './printing';
 
 window.Alpine = Alpine;
 Alpine.plugin(collapse);
@@ -19,3 +20,4 @@ Alpine.data('partnerCash', partnerCash);
 Alpine.data('dashboardSearch', dashboardSearch);
 Alpine.start();
 installConfirmations(document);
+installPrinting();

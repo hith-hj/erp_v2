@@ -67,7 +67,59 @@ dialog::backdrop { background: rgb(15 23 42 / .6); }
 .tenant-workspace .ui-section-tabs button { padding: .375rem .75rem; }
 .tenant-workspace .ui-document-section > summary { padding: .75rem; }
 .tenant-workspace .ui-document-section > div { padding: .75rem; }
+@page { size: A4; margin: 12mm; }
 @media print {
+    html:has(.tenant-workspace), body:has(.tenant-workspace) {
+        min-height: 0 !important;
+        height: auto !important;
+        background: white !important;
+        color: black !important;
+        font-size: 10pt;
+    }
+    body:has(.tenant-workspace) { --sidebar-offset: 0px !important; }
+    body:has(.tenant-workspace) > div,
+    body:has(.tenant-workspace) .app-content-column,
+    .tenant-workspace {
+        display: block !important;
+        min-height: 0 !important;
+        width: auto !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        transform: none !important;
+    }
+    .tenant-workspace * {
+        color: black !important;
+        background-color: transparent !important;
+        border-color: #aaa !important;
+        box-shadow: none !important;
+        text-shadow: none !important;
+    }
+    .tenant-workspace .print-context {
+        display: block !important;
+        margin-bottom: 5mm;
+        padding-bottom: 3mm;
+        border-bottom: 1pt solid #777;
+        font-size: 8pt;
+        overflow-wrap: anywhere;
+    }
+    .tenant-workspace :is(h1, h2, h3, summary) { break-after: avoid; }
+    .tenant-workspace h1 { font-size: 16pt; }
+    .tenant-workspace :is(.max-w-7xl, .max-w-5xl, .max-w-4xl) { max-width: none !important; }
+    .tenant-workspace :is(.ui-table, .ui-card, details, section) { border-radius: 0 !important; }
+    .tenant-workspace .ui-table { break-inside: auto; }
+    .tenant-workspace .ui-table table { width: 100% !important; min-width: 0 !important; table-layout: auto; border-collapse: collapse; font-size: 8pt; }
+    .tenant-workspace .ui-table :is(th, td) {
+        padding: 2mm !important;
+        white-space: normal !important;
+        overflow-wrap: anywhere;
+        max-width: none !important;
+        border-bottom: .5pt solid #ccc;
+    }
+    .tenant-workspace .ui-table thead { position: static !important; }
+    .tenant-workspace .ui-table th { font-weight: 700; border-bottom: 1pt solid #777; }
+    .tenant-workspace a { text-decoration: none !important; }
+    .tenant-workspace :is(.bi, [data-print-hidden], .print\:hidden) { display: none !important; }
     [data-record-panel] { display: block !important; margin-block: 1rem; }
     .ui-help { display: none !important; }
     body:has(.tenant-workspace) { --sidebar-offset: 0px; background: white !important; color: black !important; }
