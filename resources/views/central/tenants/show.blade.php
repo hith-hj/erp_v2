@@ -68,6 +68,15 @@
 @endsection
 
 @section('content')
+    <x-ui.card class="mb-6" :title="__('tenant-driver.title')">
+        <form method="POST" action="{{ route('central.tenants.operational-driver', $tenant) }}" class="space-y-4">
+            @csrf
+            @method('PATCH')
+            <x-ui.select name="operational_database_driver" :label="__('tenant-driver.label')" :selected="old('operational_database_driver', $tenant->operational_database_driver->value)" :options="['sqlite' => 'SQLite', 'mysql' => 'MySQL']" />
+            <p class="text-sm text-slate-600 dark:text-slate-400">{{ __('tenant-driver.help') }}</p>
+            <x-ui.button type="submit">{{ __('Save') }}</x-ui.button>
+        </form>
+    </x-ui.card>
     <div class="grid gap-6 lg:grid-cols-2">
         <x-ui.card body-class="space-y-4" :title="__('Plan usage')" :subtitle="__('Against the plan this tenant is subscribed to.')">
             <dl class="space-y-4 text-sm">
@@ -129,6 +138,7 @@
                         <x-ui.table.heading>{{ __('Status') }}</x-ui.table.heading>
                         <x-ui.table.heading align="end">{{ __('Size') }}</x-ui.table.heading>
                         <x-ui.table.heading>{{ __('Default') }}</x-ui.table.heading>
+                        <x-ui.table.heading>{{ __('tenant-driver.migration') }}</x-ui.table.heading>
                     </tr>
                 </x-slot:head>
 
@@ -153,10 +163,11 @@
                                 <span class="text-slate-500 dark:text-slate-400">{{ __('no') }}</span>
                             @endif
                         </x-ui.table.cell>
+                        <x-ui.table.cell>@include('central.tenants._database-migration')</x-ui.table.cell>
                     </x-ui.table.row>
                 @empty
                     <x-ui.table.row>
-                        <x-ui.table.cell colspan="6">
+                        <x-ui.table.cell colspan="7">
                             <x-ui.empty-state icon="hdd-stack" :title="__('No databases.')" compact />
                         </x-ui.table.cell>
                     </x-ui.table.row>

@@ -15,6 +15,7 @@
 @endsection
 
 @section('content')
+    <p class="mb-4 text-sm text-slate-600 dark:text-slate-400">{{ __('tenant-driver.migration_help') }}</p>
     <div class="grid gap-6 lg:grid-cols-3">
         <div class="space-y-4 lg:col-span-2">
             <x-ui.table.toolbar />
@@ -26,6 +27,7 @@
                         <x-ui.table.heading sort="driver">{{ __('Driver') }}</x-ui.table.heading>
                         <x-ui.table.heading sort="status">{{ __('Status') }}</x-ui.table.heading>
                         <x-ui.table.heading sort="size_bytes" align="end">{{ __('Size') }}</x-ui.table.heading>
+                        <x-ui.table.heading>{{ __('tenant-driver.migration') }}</x-ui.table.heading>
                     </tr>
                 </x-slot:head>
 
@@ -51,10 +53,11 @@
                         <x-ui.table.cell numeric>
                             {{ number_format($database->size_bytes / 1048576, 3) }} MB
                         </x-ui.table.cell>
+                        <x-ui.table.cell>@include('central.tenants._database-migration')</x-ui.table.cell>
                     </x-ui.table.row>
                 @empty
                     <x-ui.table.row>
-                        <x-ui.table.cell colspan="5">
+                        <x-ui.table.cell colspan="6">
                             <x-ui.empty-state icon="hdd-stack" :title="__('No databases.')" compact />
                         </x-ui.table.cell>
                     </x-ui.table.row>
@@ -69,8 +72,7 @@
 
                 <x-ui.input name="name" :label="__('Name')" icon="hdd" :value="old('name')" :placeholder="__('germany')" />
 
-                <x-ui.select name="driver" :label="__('Driver')" :selected="old('driver', 'sqlite')"
-                             :options="['sqlite' => __('sqlite'), 'mysql' => __('mysql')]" />
+                <p class="text-sm text-slate-600 dark:text-slate-400">{{ __('tenant-driver.new_database', ['driver' => $tenant->operational_database_driver->value]) }}</p>
 
                 <x-ui.checkbox name="is_default" value="1" :label="__('Make default')" />
 

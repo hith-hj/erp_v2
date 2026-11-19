@@ -92,7 +92,7 @@ final class DatabaseLimitGuard
      */
     public function activeOperationalCount(Tenant $tenant): int
     {
-        return $tenant->operationalDatabases()->whereIn('status', [\App\Enums\DatabaseStatus::ACTIVE, \App\Enums\DatabaseStatus::ARCHIVED])->count();
+        return $tenant->operationalDatabases()->whereIn('status', [\App\Enums\DatabaseStatus::ACTIVE, \App\Enums\DatabaseStatus::ARCHIVED, \App\Enums\DatabaseStatus::MIGRATING])->count();
     }
 
     /**
@@ -100,7 +100,7 @@ final class DatabaseLimitGuard
      */
     public function totalOperationalSizeMb(Tenant $tenant): float
     {
-        return $tenant->operationalDatabases()->whereIn('status', [\App\Enums\DatabaseStatus::ACTIVE, \App\Enums\DatabaseStatus::ARCHIVED])->sum('size_bytes') / 1_048_576;
+        return $tenant->operationalDatabases()->whereIn('status', [\App\Enums\DatabaseStatus::ACTIVE, \App\Enums\DatabaseStatus::ARCHIVED, \App\Enums\DatabaseStatus::MIGRATING])->sum('size_bytes') / 1_048_576;
     }
 
     private function assertStorageWithinLimits(Tenant $tenant, EffectivePlan $plan, float $projectedSizeMb = 0.0): void
@@ -115,7 +115,7 @@ final class DatabaseLimitGuard
         }
 
         $totalMb = $projectedSizeMb;
-        foreach ($tenant->operationalDatabases()->whereIn('status', [\App\Enums\DatabaseStatus::ACTIVE, \App\Enums\DatabaseStatus::ARCHIVED])->get() as $database) {
+        foreach ($tenant->operationalDatabases()->whereIn('status', [\App\Enums\DatabaseStatus::ACTIVE, \App\Enums\DatabaseStatus::ARCHIVED, \App\Enums\DatabaseStatus::MIGRATING])->get() as $database) {
             $this->connections->refreshSize($database);
             $sizeMb = $database->size_bytes / 1_048_576;
             $totalMb += $sizeMb;

@@ -28,7 +28,7 @@ use Throwable;
  *
  * The pipeline is identical for every type:
  *   1. write the registry row in `provisioning` state,
- *   2. create the SQLite file (MySQL schemas are created out of band),
+ *   2. create the SQLite file or isolated MySQL schema and account,
  *   3. migrate and seed the new schema,
  *   4. refresh the recorded size,
  *   5. flip the row to `active`.
@@ -55,7 +55,14 @@ final class ProvisionTenantDatabase
         ?string $name = null,
         bool $seed = true,
         ?Closure $initialize = null,
+        bool $publish = true,
+        ?Closure $created = null,
     ): TenantDatabase {
+        // The tenant preference applies only when creating a new workspace.
+        // Existing database registry rows retain their actual driver.
+        if ($type === DatabaseType::OPERATIONAL) {
+            $driver = $tenant->fresh()->operational_database_driver;
+        }
         // 1. Registry row. Starts `provisioning`: an interrupted run must be
         //    visibly incomplete rather than look usable.
         $database = TenantDatabase::create([
@@ -71,10 +78,16 @@ final class ProvisionTenantDatabase
         // 2–3. Create the target and bring its schema up to date. The migrator
         //      owns the connection binding, the file creation and the seeders.
         try {
+            $created?->__invoke($database);
+            if ($driver === DatabaseDriver::MYSQL) {
+                app(\App\Services\Database\MysqlDatabaseProvisioner::class)->create($database);
+            }
             $this->migrator->migrate($database->refresh(), seed: $seed);
             $initialize?->__invoke($database->refresh());
             $this->connections->refreshSize($database);
-            $database->update(['status' => DatabaseStatus::ACTIVE]);
+            if ($publish) {
+                $database->update(['status' => DatabaseStatus::ACTIVE]);
+            }
         } catch (Throwable $exception) {
             $database->update(['status' => DatabaseStatus::FAILED]);
             try {
@@ -92,6 +105,9 @@ final class ProvisionTenantDatabase
     public function discard(TenantDatabase $database): void
     {
         $this->connections->forget($database->type);
+        if ($database->driver === DatabaseDriver::MYSQL) {
+            app(\App\Services\Database\MysqlDatabaseProvisioner::class)->discard($database);
+        }
         if ($database->driver === DatabaseDriver::SQLITE && $database->path !== null) {
             $expected = mb_rtrim((string) config('tenancy.storage_path'), '/\\').DIRECTORY_SEPARATOR.$database->tenant_id.DIRECTORY_SEPARATOR.$database->id.'.sqlite';
             if ($database->path !== $expected) {

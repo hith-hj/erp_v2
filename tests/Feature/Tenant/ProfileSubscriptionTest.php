@@ -30,7 +30,7 @@ use Database\Seeders\Primary\RbacSeeder;
 function profile_role_user(string $role): PrimaryUser
 {
     $user = create_tenant_user($role.'@acme.test');
-    $user->roles()->sync([Role::where('name', $role)->firstOrFail()->id]);
+    $user->roles()->sync([Role::firstOrCreate(['name' => $role])->id]);
 
     return $user->fresh();
 }

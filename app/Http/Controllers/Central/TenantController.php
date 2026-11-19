@@ -51,6 +51,14 @@ final class TenantController extends Controller
         return view('central.tenants.show', $this->presenter->overview($tenant));
     }
 
+    public function operationalDriver(Request $request, Tenant $tenant, \App\Actions\Tenants\SetOperationalDatabaseDriver $change): RedirectResponse
+    {
+        $data = $request->validate(['operational_database_driver' => ['required', \Illuminate\Validation\Rule::enum(\App\Enums\DatabaseDriver::class)]]);
+        $change->handle($request->user('central'), $tenant, \App\Enums\DatabaseDriver::from($data['operational_database_driver']));
+
+        return redirect()->route('central.tenants.show', $tenant)->with('status', __('tenant-driver.saved'));
+    }
+
     public function domainAvailability(TenantDomainRequest $request): JsonResponse
     {
         return response()->json([

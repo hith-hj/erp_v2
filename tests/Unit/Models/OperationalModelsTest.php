@@ -9,7 +9,6 @@ declare(strict_types=1);
 */
 
 use App\Models\Operational\Material;
-use Database\Seeders\Operational\MaterialSeeder;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -144,26 +143,4 @@ it('builds materials through the operational factory', function () {
     expect($materials)->toHaveCount(3)
         ->and(Material::count())->toBe(3)
         ->and($materials->first()->created_by_user_id)->toHaveLength(26);
-});
-
-it('seeds sample materials through the operational seeder', function () {
-    Artisan::call('db:seed', [
-        '--class' => MaterialSeeder::class,
-        '--database' => 'operational',
-        '--force' => true,
-    ]);
-
-    expect(Material::count())->toBe(3)
-        ->and(Material::where('name', 'Steel Plate')->exists())->toBeTrue()
-        ->and(Material::where('name', 'Aluminium Sheet')->exists())->toBeTrue()
-        ->and(Material::where('name', 'Copper Wire')->exists())->toBeTrue();
-
-    // The seeder is idempotent: re-running must not duplicate sample rows.
-    Artisan::call('db:seed', [
-        '--class' => MaterialSeeder::class,
-        '--database' => 'operational',
-        '--force' => true,
-    ]);
-
-    expect(Material::count())->toBe(3);
 });

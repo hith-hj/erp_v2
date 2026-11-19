@@ -33,7 +33,8 @@ final class TenantCreateCommand extends Command
         {--plan= : Plan ULID to assign (defaults to the system-default plan)}
         {--term-starts= : Subscription start date, YYYY-MM-DD (default: today)}
         {--term-ends= : Subscription end date, YYYY-MM-DD (default: perpetual)}
-        {--driver=sqlite : Database driver for both tenant databases}';
+        {--driver=sqlite : Primary database driver}
+        {--operational-driver=sqlite : Driver for new operational databases}';
 
     /**
      * The console command description.
@@ -65,7 +66,7 @@ final class TenantCreateCommand extends Command
             adminPassword: (string) $this->option('admin-password'),
             planId: $planId,
             primaryDriver: $driver,
-            operationalDriver: $driver,
+            operationalDriver: (string) $this->option('operational-driver'),
             // The same term the central form accepts, so a tenant created from
             // a shell is not a second-class one.
             planStartsAt: $this->optionalDate('term-starts'),

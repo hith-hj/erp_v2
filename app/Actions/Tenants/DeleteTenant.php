@@ -36,7 +36,11 @@ final class DeleteTenant
      */
     public function handle(Tenant $tenant): Tenant
     {
-        $tenant->update(['status' => TenantStatus::DELETING]);
+        DB::connection('central')->transaction(function () use ($tenant): void {
+            $locked = Tenant::query()->lockForUpdate()->findOrFail($tenant->id);
+            abort_if($locked->databases()->where('status', DatabaseStatus::MIGRATING)->exists(), 409, 'Finish or recover database migration before deleting this tenant.');
+            $locked->update(['status' => TenantStatus::DELETING]);
+        });
         $tenantId = (string) $tenant->id;
 
         // Revoke first: once the tenant's databases are gone, an outstanding
@@ -72,8 +76,8 @@ final class DeleteTenant
 
         $database->update(['status' => DatabaseStatus::DELETING]);
 
-        if ($database->driver === DatabaseDriver::MYSQL && $database->database !== null) {
-            $this->dropMysqlSchema($database->database);
+        if ($database->driver === DatabaseDriver::MYSQL) {
+            app(\App\Services\Database\MysqlDatabaseProvisioner::class)->discard($database);
         }
     }
 
@@ -87,12 +91,6 @@ final class DeleteTenant
                 // sweep below is the final backstop.
             }
         }
-    }
-
-    private function dropMysqlSchema(string $schema): void
-    {
-        DB::connection(config('tenancy.provisioning_connection', 'mysql'))
-            ->statement('DROP DATABASE IF EXISTS `'.str_replace('`', '``', $schema).'`');
     }
 
     private function removeTenantDirectory(string $tenantId): void

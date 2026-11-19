@@ -32,7 +32,7 @@ return new class extends Migration
             $table->unsignedBigInteger('version')->default(1);
             $table->timestamps();
             $table->softDeletes();
-            $table->index(['partner_id', 'role', 'currency_id', 'created_at']);
+            $table->index(['partner_id', 'role', 'currency_id', 'created_at'], 'partner_cash_position_index');
         });
     }
 

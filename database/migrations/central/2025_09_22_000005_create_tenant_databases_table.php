@@ -29,6 +29,7 @@ return new class extends Migration
             $table->string('database')->nullable();
             $table->string('username')->nullable();
             $table->text('password')->nullable();
+            $table->text('connection_options')->nullable();
             $table->string('path')->nullable();
             // 'provisioning','active','suspended','failed','deleting',
             $table->string('status')->default('provisioning');

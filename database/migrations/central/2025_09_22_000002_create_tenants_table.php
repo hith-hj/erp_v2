@@ -18,6 +18,7 @@ return new class extends Migration
         Schema::create('tenants', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->string('name');
+            $table->string('operational_database_driver')->default('sqlite');
             $table->string('status')->default('provisioning');
             $table->timestamps();
 

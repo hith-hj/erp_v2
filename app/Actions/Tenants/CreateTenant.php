@@ -54,6 +54,7 @@ final class CreateTenant
 
         $tenant = Tenant::create([
             'name' => $dto->tenantName,
+            'operational_database_driver' => $dto->operationalDriver,
             'status' => TenantStatus::PROVISIONING,
         ]);
 

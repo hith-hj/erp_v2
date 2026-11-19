@@ -34,6 +34,7 @@ final class TenantDatabase extends Model
         'database',
         'username',
         'password',
+        'connection_options',
         'path',
         'status',
         'is_default',
@@ -50,12 +51,18 @@ final class TenantDatabase extends Model
 
     protected $casts = [
         'password' => 'encrypted',
+        'connection_options' => 'encrypted:array',
         'type' => DatabaseType::class,
         'driver' => DatabaseDriver::class,
         'status' => DatabaseStatus::class,
         'is_default' => 'boolean',
         'size_bytes' => 'integer',
     ];
+
+    public function latestMigration(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(OperationalDatabaseMigration::class, 'tenant_database_id')->latestOfMany('id');
+    }
 
     public function tenant(): BelongsTo
     {

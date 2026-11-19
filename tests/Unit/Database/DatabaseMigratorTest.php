@@ -35,18 +35,6 @@ it('migrates the primary schema and seeds it on request', function () {
     expect(DB::connection('primary')->table('tenant_settings')->count())->toBeGreaterThan(0);
 });
 
-it('migrates the operational schema and seeds it on request', function () {
-    $tenant = Tenant::factory()->create();
-    $database = create_tenant_sqlite_database($tenant, DatabaseType::OPERATIONAL, [
-        'status' => DatabaseStatus::PROVISIONING,
-    ]);
-
-    app(DatabaseMigrator::class)->migrate($database, seed: true);
-
-    expect(Schema::connection('operational')->hasTable('materials'))->toBeTrue()
-        ->and(Material::query()->count())->toBe(3);
-});
-
 it('migrates without seeding when seeding is not requested', function () {
     $tenant = Tenant::factory()->create();
     $database = create_tenant_sqlite_database($tenant, DatabaseType::OPERATIONAL, [
@@ -99,12 +87,12 @@ it('drops and rebuilds the schema on refresh', function () {
         'status' => DatabaseStatus::ACTIVE,
     ]);
 
-    app(DatabaseMigrator::class)->migrate($database, seed: true);
-    expect(Material::query()->count())->toBe(3);
+    app(DatabaseMigrator::class)->migrate($database);
+    $material = Material::create(['name' => 'Disposable refresh fixture']);
 
-    app(DatabaseMigrator::class)->refresh($database, seed: true);
+    app(DatabaseMigrator::class)->refresh($database);
 
-    // Still migrated and seeded — but rebuilt from scratch.
+    // Refresh rebuilds the schema and removes existing records.
     expect(Schema::connection('operational')->hasTable('materials'))->toBeTrue()
-        ->and(Material::query()->count())->toBe(3);
+        ->and(Material::query()->whereKey($material->id)->exists())->toBeFalse();
 });

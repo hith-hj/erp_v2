@@ -52,7 +52,7 @@ beforeEach(function () {
     // Materials is permission-gated on the route (`can:materials.*`), so seed
     // the tenant's RBAC and give the user a role that holds the permission.
     $this->seed(RbacSeeder::class);
-    $this->user->roles()->attach(Role::where('name', 'manager')->firstOrFail());
+    $this->user->roles()->attach(fixture_role('manager', ['materials.*']));
 
     grant_operational_database_access($this->user, $this->germany);
     grant_operational_database_access($this->user, $this->france);
@@ -246,7 +246,7 @@ it('fails closed on materials when the tenant has no operational database', func
     // Route authorisation runs before the operational-database check, so the
     // user needs the permission for the request to reach the fail-closed 409.
     $this->seed(RbacSeeder::class);
-    $bareUser->roles()->attach(Role::where('name', 'manager')->firstOrFail());
+    $bareUser->roles()->attach(fixture_role('manager', ['materials.*']));
 
     $this->actingAs($bareUser, 'tenant')
         ->get('http://bare.localhost/materials')

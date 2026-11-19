@@ -271,3 +271,13 @@ if (! function_exists('grant_operational_database_access')) {
         ]);
     }
 }
+
+/** Explicit behavioral fixture; independent of the system's starter roles. */
+function fixture_role(string $name, array $permissions = []): App\Models\Primary\Role
+{
+    $role = App\Models\Primary\Role::firstOrCreate(['name' => $name]);
+    $ids = array_map(fn (string $permission) => App\Models\Primary\Permission::firstOrCreate(['name' => $permission])->id, $permissions);
+    $role->permissions()->sync($ids);
+
+    return $role;
+}

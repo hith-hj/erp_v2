@@ -49,6 +49,12 @@ final class CreateTenantDTO
     {
         $errors = [];
 
+        foreach (['primaryDriver', 'operationalDriver'] as $field) {
+            if (\App\Enums\DatabaseDriver::tryFrom($this->{$field}) === null) {
+                $errors[$field] = 'Choose sqlite or mysql.';
+            }
+        }
+
         if (mb_trim($this->tenantName) === '') {
             $errors['tenantName'] = 'Tenant name is required.';
         }

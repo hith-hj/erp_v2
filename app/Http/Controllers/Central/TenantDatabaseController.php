@@ -25,13 +25,20 @@ final class TenantDatabaseController extends Controller
 {
     public function index(Tenant $tenant): View
     {
-        $query = $tenant->databases()->getQuery();
+        $query = $tenant->databases()->with('latestMigration')->getQuery();
         $perPage = \App\Support\TableQuery::apply($query, request(), ['name'], ['name', 'type', 'driver', 'status', 'size_bytes']);
 
         return view('central.tenants.databases', [
             'tenant' => $tenant,
             'databases' => $query->paginate($perPage)->withQueryString(),
         ]);
+    }
+
+    public function migrate(\Illuminate\Http\Request $request, Tenant $tenant, string $database, \App\Actions\Databases\QueueOperationalDatabaseMigration $queue): RedirectResponse
+    {
+        $queue->handle($request->user('central'), $tenant, $database);
+
+        return redirect()->back()->with('status', __('tenant-driver.migration_queued'));
     }
 
     public function store(

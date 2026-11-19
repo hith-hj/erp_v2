@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models\Central;
 
+use App\Enums\DatabaseDriver;
 use App\Enums\DatabaseStatus;
 use App\Enums\DatabaseType;
 use App\Enums\TenantStatus;
@@ -37,15 +38,18 @@ final class Tenant extends Model
 
     protected $fillable = [
         'name',
+        'operational_database_driver',
         'status',
     ];
 
     protected $attributes = [
         'status' => 'provisioning',
+        'operational_database_driver' => 'sqlite',
     ];
 
     protected $casts = [
         'status' => TenantStatus::class,
+        'operational_database_driver' => DatabaseDriver::class,
     ];
 
     public function scopeActive(Builder $query): Builder

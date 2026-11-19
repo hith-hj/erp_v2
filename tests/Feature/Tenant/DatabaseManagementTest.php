@@ -76,7 +76,7 @@ it('uses the centrally configured tenant driver regardless of submitted driver v
         ->assertRedirect()->assertSessionHasNoErrors();
 
     expect($this->tenant->operationalDatabases()->where('name', 'Automatic')->firstOrFail()->driver)
-        ->toBe($this->tenant->primaryDatabase()->driver);
+        ->toBe($this->tenant->fresh()->operational_database_driver);
 })->with(['omitted' => [[]], 'different' => [['driver' => 'mysql']], 'invalid' => [['driver' => 'invalid']]]);
 
 it('lets admins replace and revoke grants and enforces revocation on subsequent requests', function () {

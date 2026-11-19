@@ -6,7 +6,6 @@ namespace App\Http\Requests\Central;
 
 use App\Enums\DatabaseDriver;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 /**
  * Provision one more operational database for a tenant.
@@ -29,26 +28,14 @@ final class StoreTenantDatabaseRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'driver' => ['nullable', Rule::enum(DatabaseDriver::class)],
             'name' => ['nullable', 'string', 'max:255'],
             'is_default' => ['nullable', 'boolean'],
         ];
     }
 
-    /**
-     * The requested driver.
-     *
-     * `Rule::enum` validates the value but the validator still hands back the
-     * raw string, so it has to be converted explicitly — and an absent choice
-     * means the cheapest driver that always works.
-     */
     public function driver(): DatabaseDriver
     {
-        $driver = $this->input('driver');
-
-        return is_string($driver) && $driver !== ''
-            ? DatabaseDriver::from($driver)
-            : DatabaseDriver::SQLITE;
+        return $this->route('tenant')->fresh()->operational_database_driver;
     }
 
     public function name(): ?string

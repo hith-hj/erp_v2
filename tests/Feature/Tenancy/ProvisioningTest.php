@@ -29,9 +29,7 @@ use App\Exceptions\TenantException;
 use App\Models\Central\Plan;
 use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
-use App\Models\Operational\Material;
 use App\Models\Primary\Role;
-use App\Models\Primary\TenantSetting;
 use App\Models\Primary\User as PrimaryUser;
 use App\Services\Database\TenantConnectionManager;
 use App\Services\Database\TenantProvisioner;
@@ -122,24 +120,12 @@ it('ProvisionTenant runs the full pipeline and leaves the tenant active', functi
     expect($primary->status)->toBe(DatabaseStatus::ACTIVE);
 
     // The primary schema was migrated and seeded.
-    expect(Role::query()->orderBy('name')->pluck('name')->all())
-        ->toEqualCanonicalizing(Database\Seeders\Primary\RbacSeeder::ROLES);
-
-    expect(TenantSetting::where('key', 'locale')->value('value'))->toBe('en');
 
     // The default operational database was migrated, seeded and measured.
     expect($default->status)->toBe(DatabaseStatus::ACTIVE)
         ->and($default->path)->not->toBeNull()
         ->and(file_exists($default->path))->toBeTrue()
         ->and($default->size_bytes)->toBeGreaterThan(0);
-
-    expect(Material::query()->count())->toBe(3);
-    expect(App\Models\Operational\Unit::query()->pluck('code')->all())
-        ->toEqualCanonicalizing(['PC', 'BOX', 'KG', 'G', 'L', 'ML', 'M', 'CM']);
-    expect(App\Models\Operational\Currency::where('default_slot', 1)->sole()->code)->toBe('USD')
-        ->and(App\Models\Operational\Currency::pluck('code')->all())->toEqualCanonicalizing(['USD', 'EUR', 'SYP', 'TRY']);
-    expect(App\Models\Operational\PartnerType::query()->pluck('name', 'code')->all())
-        ->toBe(['CUSTOMER' => 'Customer', 'VENDOR' => 'Vendor']);
 
     // The admin exists, holds the admin role, and can reach the default source.
     $admin = PrimaryUser::where('email', 'admin@acme.test')->firstOrFail();

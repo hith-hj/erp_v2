@@ -62,7 +62,7 @@ final class TenantProvisioner
             $default = $this->provisionDatabase->handle(
                 $tenant,
                 DatabaseType::OPERATIONAL,
-                $this->driver($dto->operationalDriver),
+                $tenant->fresh()->operational_database_driver,
                 isDefault: true,
             );
             $this->limits->assertUsageWithinLimits($tenant);

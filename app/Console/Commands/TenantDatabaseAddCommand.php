@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Actions\Databases\AddOperationalDatabase;
-use App\Enums\DatabaseDriver;
 use App\Exceptions\PlanLimitExceededException;
 use App\Exceptions\TenantException;
 use App\Models\Central\Tenant;
@@ -27,7 +26,7 @@ final class TenantDatabaseAddCommand extends Command
      */
     protected $signature = 'tenant:database:add
         {--tenant= : Tenant ULID to add the database to}
-        {--driver=sqlite : Database driver (sqlite or mysql)}
+        {--driver= : Optional driver assertion; must match the tenant operational driver}
         {--name= : Optional name for the new database}
         {--default : Make this the tenant default operational database}';
 
@@ -57,10 +56,9 @@ final class TenantDatabaseAddCommand extends Command
             return self::FAILURE;
         }
 
-        $driver = DatabaseDriver::tryFrom((string) $this->option('driver'));
-
-        if ($driver === null) {
-            $this->error('Unsupported driver ['.$this->option('driver').']. Use sqlite or mysql.');
+        $driver = $tenant->operational_database_driver;
+        if ($this->option('driver') !== null && $this->option('driver') !== $driver->value) {
+            $this->error('The driver must match the operational database driver configured on the tenant.');
 
             return self::INVALID;
         }

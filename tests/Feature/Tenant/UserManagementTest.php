@@ -58,7 +58,7 @@ it('serves user and role screens without requiring an operational database grant
 });
 
 it('creates a user with tenant local roles and additional permissions and a secret free audit entry', function () {
-    $role = Role::where('name', 'user')->firstOrFail();
+    $role = fixture_role('user');
     $permission = Permission::where('name', 'materials.view')->firstOrFail();
     $this->post($this->base.'/users', [
         'name' => 'New employee', 'email' => 'new@acme.test',
@@ -76,7 +76,7 @@ it('creates a user with tenant local roles and additional permissions and a secr
 });
 
 it('updates account details and replaces roles and permissions while preserving a blank password', function () {
-    $this->employee->roles()->attach(Role::where('name', 'manager')->firstOrFail());
+    $this->employee->roles()->attach(fixture_role('manager'));
     $permission = Permission::where('name', 'materials.view')->firstOrFail();
     $this->employee->permissions()->attach($permission);
     $hash = $this->employee->password;
@@ -193,7 +193,7 @@ it('rejects foreign primary out of scope and missing scope database edits', func
 
 it('deletes a user revokes their grants and preserves their audit history', function () {
     grant_operational_database_access($this->employee, $this->database);
-    $this->employee->roles()->attach(Role::where('name', 'user')->firstOrFail());
+    $this->employee->roles()->attach(fixture_role('user'));
     $this->delete($this->base.'/users/'.$this->employee->id)->assertRedirect();
     expect(User::find($this->employee->id))->toBeNull()
         ->and(User::withTrashed()->findOrFail($this->employee->id)->trashed())->toBeTrue()
@@ -247,7 +247,7 @@ it('protects the administrator role against renaming permission replacement and 
 it('rejects custom roles with all permissions including equivalent wildcard grants', function () {
     foreach ([Permission::pluck('id')->all(), Permission::where(fn ($query) => $query->where('name', 'like', '%.*')->orWhereIn('name', ['settings.update', 'users.export']))->pluck('id')->all(), Permission::where('name', 'not like', '%.*')->pluck('id')->all()] as $ids) {
         $this->post($this->base.'/roles', ['name' => 'duplicate-admin', 'permissions' => $ids])->assertSessionHasErrors('permissions');
-        $role = Role::where('name', 'manager')->firstOrFail();
+        $role = fixture_role('manager');
         $before = $role->permissions()->pluck('permissions.id')->all();
         $this->put($this->base.'/roles/'.$role->id, ['name' => 'manager', 'permissions' => $ids])->assertSessionHasErrors('permissions');
         expect($role->permissions()->pluck('permissions.id')->all())->toBe($before);
@@ -304,9 +304,10 @@ it('resets a password and removes sessions without exposing secrets in audit his
 });
 
 it('rejects malformed role names and unknown permissions without changing roles', function () {
+    $before = Role::orderBy('id')->pluck('name', 'id')->all();
     $this->post($this->base.'/roles', ['name' => ['invalid'], 'permissions' => ['invalid']])
         ->assertSessionHasErrors(['name', 'permissions.0']);
-    expect(Role::count())->toBe(3);
+    expect(Role::orderBy('id')->pluck('name', 'id')->all())->toBe($before);
 });
 
 it('hides and rejects retired and unsupported permission grants', function () {

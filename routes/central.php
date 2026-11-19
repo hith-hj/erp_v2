@@ -65,6 +65,7 @@ Route::middleware(CentralRouteServiceProvider::MIDDLEWARE)
                     Route::get('/tenants/domain-availability', 'domainAvailability')->name('domain-availability');
                     Route::post('/tenants', 'store')->name('store');
                     Route::get('/tenants/{tenant}', 'show')->name('show');
+                    Route::patch('/tenants/{tenant}/operational-driver', 'operationalDriver')->name('operational-driver');
                     Route::post('/tenants/{tenant}/handoff', 'handoff')->name('handoff');
 
                     // Operator lifecycle. Both are one-way switches guarded by
@@ -77,6 +78,7 @@ Route::middleware(CentralRouteServiceProvider::MIDDLEWARE)
                 Route::controller(TenantDatabaseController::class)->group(function () {
                     Route::get('/tenants/{tenant}/databases', 'index')->name('databases.index');
                     Route::post('/tenants/{tenant}/databases', 'store')->name('databases.store');
+                    Route::post('/tenants/{tenant}/databases/{database}/migrate', 'migrate')->name('databases.migrate');
                 });
             });
 

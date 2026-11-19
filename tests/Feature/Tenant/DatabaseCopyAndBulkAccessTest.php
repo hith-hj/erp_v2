@@ -187,7 +187,7 @@ it('rolls back copied data grants and default promotion when the copied size exc
     ]]);
     $grants = UserDatabaseAccess::count();
     $this->post('http://copy.localhost/databases', ['driver' => 'sqlite', 'name' => 'Too large', 'is_default' => true,
-        'copy_source' => $this->source->id, 'copy_tables' => ['materials'], 'grant_mode' => 'all'])->assertSessionHasErrors('driver');
+        'copy_source' => $this->source->id, 'copy_tables' => ['materials'], 'grant_mode' => 'all'])->assertSessionHasErrors('database');
     expect($this->source->fresh()->is_default)->toBeTrue()
         ->and(UserDatabaseAccess::count())->toBe($grants)
         ->and($this->tenant->operationalDatabases()->where('name', 'Too large')->exists())->toBeFalse()
@@ -203,7 +203,7 @@ it('rolls back copied data if grant writing fails', function () {
         }
     });
     $this->post('http://copy.localhost/databases', ['driver' => 'sqlite', 'name' => 'Grant failure', 'is_default' => true,
-        'copy_source' => $this->source->id, 'copy_tables' => ['materials']])->assertSessionHasErrors('driver');
+        'copy_source' => $this->source->id, 'copy_tables' => ['materials']])->assertSessionHasErrors('database');
     expect($this->source->fresh()->is_default)->toBeTrue()
         ->and(UserDatabaseAccess::count())->toBe($grants)
         ->and($this->tenant->operationalDatabases()->where('name', 'Grant failure')->exists())->toBeFalse();

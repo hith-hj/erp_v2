@@ -16,7 +16,7 @@ beforeEach(function () {
     $this->other = create_operational_database($this->tenant, ['name' => 'Other operations', 'is_default' => false]);
     $this->seed(RbacSeeder::class);
     $this->user = create_tenant_user();
-    $this->user->roles()->attach(Role::where('name', 'manager')->firstOrFail());
+    $this->user->roles()->attach(fixture_role('manager', ['materials.*']));
     grant_operational_database_access($this->user, $this->default);
     grant_operational_database_access($this->user, $this->other);
     $this->actingAs($this->user, 'tenant');

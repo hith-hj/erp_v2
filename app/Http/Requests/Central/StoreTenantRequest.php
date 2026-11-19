@@ -39,6 +39,7 @@ final class StoreTenantRequest extends FormRequest
             'admin_password' => ['required', 'string', 'min:8', 'max:255'],
             'plan' => ['nullable', 'string', 'max:64'],
             'driver' => ['nullable', Rule::enum(DatabaseDriver::class)],
+            'operational_database_driver' => ['nullable', Rule::enum(DatabaseDriver::class)],
             'plan_starts_at' => ['nullable', 'date_format:Y-m-d'],
             'plan_ends_at' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:plan_starts_at'],
         ]);
@@ -64,7 +65,7 @@ final class StoreTenantRequest extends FormRequest
             adminPassword: (string) $this->input('admin_password'),
             planId: (string) $plan->id,
             primaryDriver: $driver,
-            operationalDriver: $driver,
+            operationalDriver: $this->input('operational_database_driver') ?? DatabaseDriver::SQLITE->value,
             planStartsAt: $this->input('plan_starts_at'),
             planEndsAt: $this->input('plan_ends_at'),
         );

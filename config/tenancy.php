@@ -49,12 +49,14 @@ return [
     |--------------------------------------------------------------------------
     |
     | Server-level connection used to CREATE/DROP tenant MySQL databases. This
-    | connection must be able to create schemas; tenant credentials themselves
+    | connection must be able to create schemas, accounts and schema grants;
+    | tenant credentials themselves
     | are always read from the central `tenant_databases` registry.
     |
     */
 
     'provisioning_connection' => env('TENANT_DB_PROVISIONING_CONNECTION', 'mysql'),
+    'mysql_user_host' => env('TENANT_DB_USER_HOST', 'localhost'),
 
     /*
     |--------------------------------------------------------------------------
@@ -62,7 +64,7 @@ return [
     |--------------------------------------------------------------------------
     |
     | Generated (never request-derived) tenant MySQL schema names are composed
-    | as {prefix}{tenantUlid}_{primary|databaseUlid}.
+    | as {alphanumericPrefix}{tenantUlid}{resourceUlid}, within 64 characters.
     |
     */
 

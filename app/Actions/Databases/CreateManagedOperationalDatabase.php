@@ -52,7 +52,7 @@ final class CreateManagedOperationalDatabase
             return DB::connection('central')->transaction(function () use ($actor, $input, $source, $ids, $mode, $tables, &$database): TenantDatabase {
                 return DB::connection('primary')->transaction(function () use ($actor, $input, $source, $ids, $mode, $tables, &$database): TenantDatabase {
                     return $this->add->handle(
-                        tenant(), tenant()->primaryDatabase()->driver, $input['name'] ?? null,
+                        tenant(), tenant()->fresh()->operational_database_driver, $input['name'] ?? null,
                         (bool) ($input['is_default'] ?? false), $actor,
                         initialize: function (TenantDatabase $target) use ($actor, $source, $ids, $mode, $tables, &$database): void {
                             $database = $target;

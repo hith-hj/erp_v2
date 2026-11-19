@@ -48,7 +48,7 @@ final class TenantPresenter
             'maxOperationalDatabases' => $effective->limit(PlanLimit::MAX_OPERATIONAL_DATABASES),
             'maxTotalSizeMb' => $effective->limit(PlanLimit::MAX_TOTAL_DATABASE_SIZE_MB),
             'domains' => $tenant->domains()->orderByDesc('is_primary')->get(),
-            'databases' => $tenant->databases()->orderBy('type')->orderBy('name')->get(),
+            'databases' => $tenant->databases()->with('latestMigration')->orderBy('type')->orderBy('name')->get(),
             // Central visibility of plan usage (Spec §35).
             'usedDatabaseCount' => $operationalDatabases->count(),
             'usedSizeBytes' => (int) $operationalDatabases->sum('size_bytes'),

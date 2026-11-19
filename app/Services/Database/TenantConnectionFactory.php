@@ -96,13 +96,14 @@ final class TenantConnectionFactory
             'database' => $database->database,
             'username' => $database->username,
             'password' => $database->password,
+            'unix_socket' => $database->connection_options['unix_socket'] ?? '',
             'charset' => 'utf8mb4',
             'collation' => 'utf8mb4_unicode_ci',
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
-            'options' => [],
+            'options' => $database->connection_options['options'] ?? [],
         ];
     }
 

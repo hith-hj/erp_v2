@@ -51,8 +51,10 @@
             <div class="grid gap-4 sm:grid-cols-2">
                 <x-ui.select name="plan" :label="__('Plan')" :placeholder="__('System default')"
                             :options="$plans->mapWithKeys(fn ($plan) => [$plan->id => $plan->name])->all()" />
-                <x-ui.select name="driver" :label="__('Database driver')" :selected="old('driver', 'sqlite')"
+                <x-ui.select name="driver" :label="__('tenant-driver.primary')" :selected="old('driver', 'sqlite')"
                 :options="['sqlite' => __('sqlite'), 'mysql' => __('mysql')]" />
+                <x-ui.select name="operational_database_driver" :label="__('tenant-driver.label')" :selected="old('operational_database_driver', 'sqlite')" :options="['sqlite' => 'SQLite', 'mysql' => 'MySQL']" />
+                <p class="text-sm text-slate-600 dark:text-slate-400">{{ __('tenant-driver.help') }}</p>
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2">

@@ -33,6 +33,16 @@ return [
 
     'connections' => [
 
+        // Dedicated platform worker: never inherit a tenant's runtime connection.
+        'operational-migrations' => [
+            'driver' => 'database',
+            'connection' => 'central',
+            'table' => 'jobs',
+            'queue' => 'operational-migrations',
+            'retry_after' => 7200,
+            'after_commit' => false,
+        ],
+
         'sync' => [
             'driver' => 'sync',
         ],

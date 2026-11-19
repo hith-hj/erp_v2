@@ -75,6 +75,9 @@ final class TenantAwareQueue
 
         // Dispatch side (Spec §36: "attach tenant_ulid to job payload").
         Queue::createPayloadUsing(function (?string $connection, ?string $queue): array {
+            if ($connection === 'operational-migrations') {
+                return [];
+            }
             $tenant = $this->tenantContext()->tenant();
 
             if ($tenant === null) {

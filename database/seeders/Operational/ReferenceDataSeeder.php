@@ -25,7 +25,7 @@ final class ReferenceDataSeeder extends Seeder
         foreach ([
             'PC' => 'Piece', 'BOX' => 'Box',
             'KG' => 'Kilogram', 'G' => 'Gram',
-            'TN '=> 'Ton',
+            'TN ' => 'Ton',
             'L' => 'Litre', 'ML' => 'Millilitre',
             'M' => 'Metre', 'CM' => 'Centimetre',
         ] as $code => $name) {
