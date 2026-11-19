@@ -22,6 +22,7 @@ final class ReverseTradeSettlement
     public function handle(User $actor, string $documentId, array $input): TradeSettlementReversal
     {
         app(OperationalAccess::class)->authorize($actor, 'documents.correct');
+        app(\App\Services\Finance\TradeDocumentAccess::class)->authorizeRecord($actor, $documentId, 'correct');
         app(OperationalAccess::class)->authorize($actor, 'cash-postings.reverse');
         $data = Validator::make($input, [
             'settlement_id' => ['required', 'ulid'], 'reason' => ['required', 'string', 'max:500'],

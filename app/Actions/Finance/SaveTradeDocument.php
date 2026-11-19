@@ -17,9 +17,11 @@ final class SaveTradeDocument
     public function handle(User $actor, string $id, int $version): TradeDocument
     {
         app(OperationalAccess::class)->authorize($actor, 'documents.save');
+        app(\App\Services\Finance\TradeDocumentAccess::class)->authorizeRecord($actor, $id, 'save');
 
         return TradeDocument::transactional(function () use ($actor, $id, $version): TradeDocument {
             $document = TradeDocument::query()->lockForUpdate()->findOrFail($id);
+            app(\App\Services\Finance\TradeDocumentAccess::class)->authorizeKind($actor, $document->kind, 'save');
             if ($document->status !== 'draft') {
                 throw ValidationException::withMessages(['record' => __('Only drafts can be saved.')]);
             }

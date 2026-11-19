@@ -39,17 +39,18 @@ final class PartnerFinanceService
         }
         $documents = $payments = $returns = $credits = null;
         if (Gate::forUser($actor->fresh())->allows('documents.view')) {
+            $documentKinds = app(\App\Services\Finance\TradeDocumentAccess::class)->kinds($actor);
             $credits = $this->filter(\App\Models\Operational\TradeCreditApplication::query()
-                ->whereHas('bill.document', fn ($q) => $q->where('partner_id', $id)
+                ->whereHas('bill.document', fn ($q) => $q->where('partner_id', $id)->whereIn('kind', $documentKinds)
                     ->when($filters['currency_id'] ?? null, fn ($q, $currency) => $q->where('currency_id', $currency))
                     ->when($filters['role'] ?? null, fn ($q, $role) => $q->where('kind', $role === 'customer' ? 'sale' : 'purchase'))), $filters, 'created_at', null)
                 ->with(['bill.document', 'sourceReturn.document'])->orderByDesc('id')
                 ->paginate(25, ['*'], 'credits_page', $filters['credits_page'] ?? 1)->withQueryString();
-            $documents = $this->filter(TradeDocument::query()->where('partner_id', $id), $filters, 'created_at')
+            $documents = $this->filter(TradeDocument::query()->where('partner_id', $id)->whereIn('kind', $documentKinds), $filters, 'created_at')
                 ->when($filters['role'] ?? null, fn ($q, $role) => $q->where('kind', $role === 'customer' ? 'sale' : 'purchase'))
                 ->with('bill')->orderByDesc('id')->paginate(25, ['*'], 'documents_page', $filters['documents_page'] ?? 1)->withQueryString();
-            $documentIds = TradeDocument::query()->where('partner_id', $id)->select('id');
-            $payments = $this->filter(TradeSettlement::query()->whereHas('bill.document', fn ($q) => $q->where('partner_id', $id))
+            $documentIds = TradeDocument::query()->where('partner_id', $id)->whereIn('kind', $documentKinds)->select('id');
+            $payments = $this->filter(TradeSettlement::query()->whereHas('bill.document', fn ($q) => $q->where('partner_id', $id)->whereIn('kind', $documentKinds))
                 ->when($filters['role'] ?? null, fn ($q, $role) => $q->whereHas('bill.document', fn ($d) => $d->where('kind', $role === 'customer' ? 'sale' : 'purchase'))), $filters, 'created_at', 'bill_currency_id')
                 ->with(['bill.document', 'cashPosting.cashier', 'reversal'])->orderByDesc('id')
                 ->paginate(25, ['*'], 'payments_page', $filters['payments_page'] ?? 1)->withQueryString();

@@ -20,6 +20,7 @@ final class ApplyTradeCredit
     public function handle(User $actor, string $targetId, array $input): TradeCreditApplication
     {
         app(OperationalAccess::class)->authorize($actor, 'documents.apply-credit');
+        app(\App\Services\Finance\TradeDocumentAccess::class)->authorizeRecord($actor, $targetId, 'apply-credit');
         $data = Validator::make($input, [
             'return_id' => ['required', 'ulid'], 'amount' => ['required', 'string', 'regex:/^(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,8})?$/D', 'not_regex:/^0(?:\.0+)?$/D'],
             'reason' => ['required', 'string', 'max:500'], 'request_key' => ['required', 'string', 'max:90', 'regex:/^[A-Za-z0-9_-]+$/D'],
@@ -32,6 +33,8 @@ final class ApplyTradeCredit
             $source = $documents->get($return->trade_document_id);
             $target = $documents->get($targetId);
             abort_if($source === null || $target === null, 404);
+            app(\App\Services\Finance\TradeDocumentAccess::class)->authorizeKind($actor, $source->kind, 'apply-credit');
+            app(\App\Services\Finance\TradeDocumentAccess::class)->authorizeKind($actor, $target->kind, 'apply-credit');
             if ($existing = TradeCreditApplication::query()->where('request_key', $data['request_key'])->first()) {
                 if (! hash_equals($existing->fingerprint, $fingerprint)) {
                     throw ValidationException::withMessages(['request_key' => __('This request key was already used with different data.')]);

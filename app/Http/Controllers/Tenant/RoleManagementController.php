@@ -98,7 +98,7 @@ final class RoleManagementController extends Controller
         return view('tenant.roles.form', [
             'role' => $role,
             'permissionGroups' => Permission::whereIn('name', Permission::NAMES)->orderBy('name')->get()
-                ->groupBy(fn (Permission $permission): string => explode('.', $permission->name, 2)[0]),
+                ->groupBy(fn (Permission $permission): string => \Illuminate\Support\Str::beforeLast($permission->name, '.')),
         ]);
     }
 

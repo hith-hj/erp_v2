@@ -23,6 +23,7 @@ final class SettleTradeBill
     public function handle(User $actor, string $documentId, array $input, ?string $returnId = null): TradeSettlement
     {
         app(OperationalAccess::class)->authorize($actor, $returnId === null ? 'documents.pay' : 'documents.refund');
+        app(\App\Services\Finance\TradeDocumentAccess::class)->authorizeRecord($actor, $documentId, $returnId === null ? 'pay' : 'refund');
         $decimal = ['string', 'regex:/^(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,8})?$/D', 'not_regex:/^0(?:\.0+)?$/D'];
         $data = Validator::make($input, [
             'cashier_id' => ['required', 'ulid'], 'amount' => ['required', ...$decimal],
@@ -33,6 +34,7 @@ final class SettleTradeBill
 
         return app(\App\Services\Finance\TradeRetry::class)->run(TradeSettlement::class, $data['request_key'], $fingerprint, fn () => TradeDocument::transactional(function () use ($actor, $documentId, $data, $fingerprint, $returnId): TradeSettlement {
             $document = TradeDocument::query()->lockForUpdate()->findOrFail($documentId);
+            app(\App\Services\Finance\TradeDocumentAccess::class)->authorizeKind($actor, $document->kind, $returnId === null ? 'pay' : 'refund');
             if ($existing = TradeSettlement::query()->where('request_key', $data['request_key'])->first()) {
                 if (! hash_equals($existing->fingerprint, $fingerprint)) {
                     throw ValidationException::withMessages(['request_key' => __('This request key was already used with different data.')]);

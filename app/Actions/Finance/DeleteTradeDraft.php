@@ -15,8 +15,10 @@ final class DeleteTradeDraft
     public function handle(User $actor, string $id, int $version): void
     {
         app(OperationalAccess::class)->authorize($actor, 'documents.delete');
-        TradeDocument::transactional(function () use ($id, $version): void {
+        app(\App\Services\Finance\TradeDocumentAccess::class)->authorizeRecord($actor, $id, 'delete');
+        TradeDocument::transactional(function () use ($actor, $id, $version): void {
             $document = TradeDocument::query()->lockForUpdate()->findOrFail($id);
+            app(\App\Services\Finance\TradeDocumentAccess::class)->authorizeKind($actor, $document->kind, 'delete');
             if ($document->status !== 'draft') {
                 throw ValidationException::withMessages(['record' => __('Only drafts can be deleted.')]);
             }

@@ -15,9 +15,11 @@ final class ApproveTradeDocument
     {
         abort_unless(in_array($operation, ['check', 'audit'], true), 403);
         app(OperationalAccess::class)->authorize($actor, 'documents.'.$operation);
+        app(\App\Services\Finance\TradeDocumentAccess::class)->authorizeRecord($actor, $id, $operation);
 
-        return TradeDocument::transactional(function () use ($id, $operation, $version): TradeDocument {
+        return TradeDocument::transactional(function () use ($actor, $id, $operation, $version): TradeDocument {
             $document = TradeDocument::query()->lockForUpdate()->findOrFail($id);
+            app(\App\Services\Finance\TradeDocumentAccess::class)->authorizeKind($actor, $document->kind, $operation);
             $required = $operation === 'check' ? 'saved' : 'checked';
             if ($document->status !== $required) {
                 throw ValidationException::withMessages(['record' => __('The document is not ready for this approval.')]);

@@ -72,18 +72,24 @@ final class TradeDocumentService
     public function index(User $actor, array $filters): array
     {
         app(\App\Services\Tenancy\OperationalAccess::class)->authorize($actor, 'documents.view');
-        $records = TradeDocument::query()->leftJoin('trade_bills', 'trade_bills.trade_document_id', '=', 'trade_documents.id')->select('trade_documents.*', 'trade_bills.outstanding')->when($filters['kind'] ?? null, fn ($q, $kind) => $q->where('kind', $kind))
+        $records = app(TradeDocumentAccess::class)->scope(TradeDocument::query(), $actor)->leftJoin('trade_bills', 'trade_bills.trade_document_id', '=', 'trade_documents.id')->select('trade_documents.*', 'trade_bills.outstanding')->when($filters['kind'] ?? null, fn ($q, $kind) => $q->where('kind', $kind))
             ->when($filters['search'] ?? null, fn ($q, $search) => $q->where('reference', 'like', '%'.$search.'%'))
             ->orderByDesc('trade_documents.id')->paginate(25)->withQueryString();
 
-        return compact('records');
+        return compact('records') + ['documentKinds' => app(TradeDocumentAccess::class)->kinds($actor)];
     }
 
     public function form(User $actor, ?string $id, array $filters): array
     {
         app(\App\Services\Tenancy\OperationalAccess::class)->authorize($actor, $id === null ? 'documents.create' : 'documents.update');
         $record = $id === null ? null : TradeDocument::query()->where('status', 'draft')->findOrFail($id);
-        $kind = $filters['kind'] ?? $record?->kind ?? 'purchase';
+        $operation = $id === null ? 'create' : 'update';
+        $documentKinds = app(TradeDocumentAccess::class)->kinds($actor, $operation);
+        if ($record !== null) {
+            app(TradeDocumentAccess::class)->authorizeKind($actor, $record->kind, $operation);
+        }
+        $kind = $filters['kind'] ?? $record?->kind ?? $documentKinds[0] ?? abort(403);
+        app(TradeDocumentAccess::class)->authorizeKind($actor, $kind, $operation);
         $inventoryId = $filters['inventory_id'] ?? $record?->inventory_id
             ?? \App\Models\Operational\Inventory::query()->where('is_active', true)->orderBy('name')->value('id');
         if ($inventoryId !== null) {
@@ -120,13 +126,14 @@ final class TradeDocumentService
             ->whereIn('material_id', $choices['materials']->keys())->pluck('quantity', 'material_id');
 
         return [...$choices, 'materialUnits' => $materialUnits, 'availability' => $availability, 'kind' => $kind,
-            'inventoryId' => $inventoryId, 'record' => $record, 'lines' => $lines];
+            'documentKinds' => $documentKinds, 'inventoryId' => $inventoryId, 'record' => $record, 'lines' => $lines];
     }
 
     public function show(User $actor, string $id): array
     {
         app(\App\Services\Tenancy\OperationalAccess::class)->authorize($actor, 'documents.view');
         $document = TradeDocument::query()->findOrFail($id);
+        app(TradeDocumentAccess::class)->authorizeKind($actor, $document->kind, 'view');
         $lines = \App\Models\Operational\TradeLine::query()->where('trade_document_id', $id)
             ->join('materials', 'materials.id', '=', 'trade_lines.material_id')->join('units', 'units.id', '=', 'trade_lines.unit_id')->select('trade_lines.*', 'materials.name', 'units.code as unit_code')->get();
         $bill = \App\Models\Operational\TradeBill::query()->where('trade_document_id', $id)->first();
@@ -172,10 +179,10 @@ final class TradeDocumentService
     {
         app(\App\Services\Tenancy\OperationalAccess::class)->authorize($actor, 'documents.export');
 
-        return response()->streamDownload(function () use ($filters): void {
+        return response()->streamDownload(function () use ($filters, $actor): void {
             $stream = fopen('php://output', 'wb');
             fputcsv($stream, ['ID', 'Reference', 'Type', 'Status', 'Currency', 'Original total', 'Created at'], ',', '"', '');
-            TradeDocument::query()->when($filters['kind'] ?? null, fn ($q, $kind) => $q->where('kind', $kind))
+            app(TradeDocumentAccess::class)->scope(TradeDocument::query(), $actor, 'export')->when($filters['kind'] ?? null, fn ($q, $kind) => $q->where('kind', $kind))
                 ->when($filters['search'] ?? null, fn ($q, $search) => $q->where('reference', 'like', '%'.$search.'%'))
                 ->chunkById(200, function ($records) use ($stream): void {
                     foreach ($records as $record) {

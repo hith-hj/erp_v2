@@ -227,6 +227,13 @@ final class TenancyServiceProvider extends ServiceProvider
                 && $user->is_active && ! $user->trashed() && $user->hasPermission($ability));
         }
 
+        foreach (\App\Models\Primary\Permission::NAMES as $ability) {
+            if (str_starts_with($ability, 'documents.sale.') || str_starts_with($ability, 'documents.purchase.')) {
+                Gate::define($ability, fn ($user): bool => $user instanceof PrimaryUser
+                    && $user->is_active && ! $user->trashed() && $user->hasPermission($ability));
+            }
+        }
+
         foreach (['inventories' => 'stock', 'cashiers' => 'cash-postings', 'materials' => 'accounts'] as $parent => $history) {
             Gate::define($parent.'.browse', fn ($user): bool => $user instanceof PrimaryUser && $user->is_active && ! $user->trashed()
                 && ($user->hasPermission($parent.'.view') || $user->hasPermission($history.'.view')));

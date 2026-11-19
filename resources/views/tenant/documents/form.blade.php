@@ -15,7 +15,7 @@
 <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
 <h2 class="mb-4 font-semibold">{{ __('Document details') }}</h2>
 <div class="grid gap-4 md:grid-cols-3 xl:grid-cols-3">
-<x-ui.select name="kind" x-model="kind" :label="__('Type')" :options="['purchase' => __('Purchase'), 'sale' => __('Sale')]" :selected="$kind"/>
+<x-ui.select name="kind" x-model="kind" :label="__('Type')" :options="collect($documentKinds)->mapWithKeys(fn ($kind) => [$kind => $kind === 'purchase' ? __('Purchase') : __('Sale')])->all()" :selected="$kind"/>
 <x-ui.select name="partner_id" :label="__('Partner')" :options="$partners" :selected="$record?->partner_id" :hint="__('Purchases: Vendor (VENDOR). Sales: Customer (CUSTOMER). The partner must be active and may have both classifications.')"/>
 <x-ui.select name="inventory_id" x-model="inventoryId" :label="__('Inventory')" :options="$inventories" :selected="$inventoryId"/>
 <x-ui.select name="currency_id" :label="__('Currency')" :options="$currencies" :selected="$record?->currency_id"/>

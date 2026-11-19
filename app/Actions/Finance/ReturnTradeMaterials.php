@@ -23,6 +23,7 @@ final class ReturnTradeMaterials
     public function handle(User $actor, string $documentId, array $input): TradeReturn
     {
         app(OperationalAccess::class)->authorize($actor, 'documents.return');
+        app(\App\Services\Finance\TradeDocumentAccess::class)->authorizeRecord($actor, $documentId, 'return');
         $data = Validator::make($input, [
             'mode' => ['required', Rule::in(['credit', 'refund'])],
             'reason' => ['required', 'string', 'max:500'],
@@ -39,6 +40,7 @@ final class ReturnTradeMaterials
 
         return app(\App\Services\Finance\TradeRetry::class)->run(TradeReturn::class, $data['request_key'], $fingerprint, fn () => TradeDocument::transactional(function () use ($actor, $documentId, $data, $fingerprint): TradeReturn {
             $document = TradeDocument::query()->lockForUpdate()->findOrFail($documentId);
+            app(\App\Services\Finance\TradeDocumentAccess::class)->authorizeKind($actor, $document->kind, 'return');
             if ($existing = TradeReturn::query()->where('request_key', $data['request_key'])->first()) {
                 if (! hash_equals($existing->fingerprint, $fingerprint)) {
                     throw ValidationException::withMessages(['request_key' => __('This request key was already used with different data.')]);

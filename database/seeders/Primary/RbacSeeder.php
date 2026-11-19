@@ -38,8 +38,7 @@ final class RbacSeeder extends Seeder
 
     /**
      * Job roles use explicit capabilities so new operations require a deliberate
-     * grant. Sales and purchases share document access because the current
-     * document permissions do not distinguish document kinds. All roles still
+     * grant. Sales and purchases use document-kind-specific operations. All roles still
      * require explicit operational database access.
      *
      * @var array<string, array<int, string>>
@@ -82,13 +81,13 @@ final class RbacSeeder extends Seeder
             'documents.view', 'documents.pay', 'ledgers.view', 'ledgers.export',
         ],
         'sales' => [
-            'documents.view', 'documents.create', 'documents.update', 'documents.save',
+            'documents.sale.view', 'documents.sale.create', 'documents.sale.update', 'documents.sale.save',
             'materials.view', 'units.view', 'partners.view', 'partners.create',
             'partner-types.view', 'currencies.view', 'inventories.view',
             'stock.view', 'stock.receipt', 'stock.withdrawal',
         ],
         'purchases' => [
-            'documents.view', 'documents.create', 'documents.update', 'documents.save',
+            'documents.purchase.view', 'documents.purchase.create', 'documents.purchase.update', 'documents.purchase.save',
             'materials.view', 'units.view', 'partners.view', 'partners.create',
             'partner-types.view', 'currencies.view', 'inventories.view',
             'stock.view', 'stock.receipt', 'stock.withdrawal',
@@ -125,6 +124,12 @@ final class RbacSeeder extends Seeder
         }
 
         foreach (self::GRANTS as $role => $names) {
+            // Replace the former shared defaults; retain other explicit custom grants.
+            if (in_array($role, ['sales', 'purchases'], true)) {
+                $roles[$role]->permissions()->detach(Permission::query()->whereIn('name', [
+                    'documents.view', 'documents.create', 'documents.update', 'documents.save',
+                ])->pluck('id'));
+            }
             $ids = array_map(
                 static fn (string $name): string => (string) $permissions[$name]->id,
                 $names

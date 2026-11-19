@@ -77,6 +77,16 @@ it('lets seeded trade roles post documents with the required stock capabilities'
     $actor->roles()->attach(Role::where('name', $roleName)->sole());
     grant_operational_database_access($actor, $this->database);
     $service = app(App\Services\Finance\TradeDocumentService::class);
+    if (($roleName === 'sales' && $kind === 'purchase') || ($roleName === 'purchases' && $kind === 'sale')) {
+        expect(fn () => $service->create($actor, [
+            'kind' => $kind, 'partner_id' => $partner->id, 'inventory_id' => $this->source->id,
+            'currency_id' => $currency->id, 'request_key' => (string) Str::ulid(),
+            'lines' => [['material_id' => $this->material->id, 'unit_id' => $this->piece->id, 'quantity' => '1', 'unit_price' => '2']],
+        ]))->toThrow(Illuminate\Auth\Access\AuthorizationException::class);
+        expect(App\Models\Operational\TradeDocument::count())->toBe(0)->and(StockBalance::sole()->quantity)->toBe('10');
+
+        return;
+    }
     $document = $service->create($actor, [
         'kind' => $kind, 'partner_id' => $partner->id, 'inventory_id' => $this->source->id,
         'currency_id' => $currency->id, 'request_key' => (string) Str::ulid(),

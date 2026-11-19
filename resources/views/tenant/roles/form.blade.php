@@ -22,10 +22,10 @@
                 <div class="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
                     @foreach ($permissionGroups as $resource => $permissions)
                         <fieldset class="min-w-0 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-                            <legend class="px-1 text-sm font-semibold">{{ __('permissions.resources.'.$resource) }}</legend>
+                            <legend class="px-1 text-sm font-semibold">{{ str_starts_with($resource, 'documents.') ? __('permissions.document_kinds.'.substr($resource, 10)) : __('permissions.resources.'.$resource) }}</legend>
                             <div class="space-y-2">
                                 @foreach ($permissions as $permission)
-                                    @php($operation = explode('.', $permission->name, 2)[1])
+                                    @php($operation = Illuminate\Support\Str::afterLast($permission->name, '.'))
                                     <div class="flex items-center gap-1">
                                         <x-ui.checkbox name="permissions[]" :id="'permission-'.$permission->id" :value="$permission->id" :label="__('permissions.actions.'.$operation)" :checked="in_array($permission->id, $selectedPermissions, true)" />
                                         @if ($operation === '*')

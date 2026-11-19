@@ -139,9 +139,10 @@ it('groups every assignable role permission with translated resource and action 
                 expect($groups->flatten()->pluck('name')->sort()->values()->all())
                     ->toBe(collect(Permission::NAMES)->sort()->values()->all());
                 foreach ($groups as $resource => $permissions) {
-                    expect(trans()->has('permissions.resources.'.$resource, $locale))->toBeTrue();
+                    $key = str_starts_with($resource, 'documents.') ? 'permissions.document_kinds.'.mb_substr($resource, 10) : 'permissions.resources.'.$resource;
+                    expect(trans()->has($key, $locale))->toBeTrue();
                     foreach ($permissions as $permission) {
-                        expect(trans()->has('permissions.actions.'.explode('.', $permission->name, 2)[1], $locale))->toBeTrue();
+                        expect(trans()->has('permissions.actions.'.Illuminate\Support\Str::afterLast($permission->name, '.'), $locale))->toBeTrue();
                     }
                 }
 

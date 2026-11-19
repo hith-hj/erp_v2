@@ -4,13 +4,13 @@
 @section('actions')
 <div class="flex flex-wrap items-center gap-3 print:hidden">
 <x-ui.button variant="ghost" :href="route('tenant.documents.index')">← {{ __('Purchases and sales') }}</x-ui.button>
-@if(tenant_can('documents.export'))
+@if(tenant_can('documents.'.$document->kind.'.export'))
 <x-ui.button variant="secondary" type="button" onclick="window.print()">{{ __('Print') }}</x-ui.button>
 @endif
-@if($document->status === 'draft' && tenant_can('documents.update'))<x-ui.button :href="route('tenant.documents.edit', $document->id)">{{ __('Edit draft') }}</x-ui.button>
+@if($document->status === 'draft' && tenant_can('documents.'.$document->kind.'.update'))<x-ui.button :href="route('tenant.documents.edit', $document->id)">{{ __('Edit draft') }}</x-ui.button>
 @endif
 @foreach(['save' => 'draft', 'check' => 'saved', 'audit' => 'checked', 'delete' => 'draft'] as $operation => $required)
-@if($document->status === $required && tenant_can('documents.'.$operation))<form method="POST" action="{{ route('tenant.documents.'.($operation === 'delete' ? 'destroy' : $operation), $document->id) }}" class="inline-block">
+@if($document->status === $required && tenant_can('documents.'.$document->kind.'.'.$operation))<form method="POST" action="{{ route('tenant.documents.'.($operation === 'delete' ? 'destroy' : $operation), $document->id) }}" class="inline-block">
 @csrf @if($operation === 'delete') @method('DELETE') @endif<input type="hidden" name="version" value="{{ $document->version }}"><x-ui.button type="submit">{{ __(['save' => 'Save and post stock', 'check' => 'Check document', 'audit' => 'Audit document', 'delete' => 'Delete draft'][$operation]) }}</x-ui.button></form>
 @endif
 @endforeach
@@ -53,7 +53,7 @@
 
 </x-ui.record-panel>
 <x-ui.record-panel name="payments">
-@if($bill && tenant_can('documents.pay'))
+@if($bill && tenant_can('documents.'.$document->kind.'.pay'))
 <x-ui.document-section :open="true" :title="__('Record payment')" :description="__('Choose a cashier and enter the amount received or paid.')" class="print:hidden">
 <form method="POST" action="{{ route('tenant.documents.pay', $document->id) }}" class="grid items-end gap-4 md:grid-cols-2 xl:grid-cols-3">
 @csrf<input type="hidden" name="request_key" value="{{ old('request_key', (string) Illuminate\Support\Str::ulid()) }}"><x-ui.select id="document-action-2-cashier_id" name="cashier_id" :label="__('Cashier')" :options="$cashiers"/><x-ui.input id="document-action-2-amount" name="amount" :label="__('Amount in cashier currency')" required/><x-ui.input id="document-action-2-rate" name="rate" :label="__('Optional exchange rate override')" :hint="__('Bill currency units per one cashier currency unit. Leave blank to use the current configured rate.')"/><x-ui.input id="document-action-2-reason" name="reason" :label="__('Reason')" required/><x-ui.button type="submit">{{ __('Pay bill') }}</x-ui.button></form>
@@ -65,7 +65,7 @@
 @if(isset($reversed[$payment->id]))
 <p>{{ __('Reversed') }}: {{ $reversed[$payment->id] }}</p>
 @endif
-@if(tenant_can('documents.correct') && !isset($reversed[$payment->id]))
+@if(tenant_can('documents.'.$document->kind.'.correct') && !isset($reversed[$payment->id]))
 <details class="my-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700 print:hidden"><summary class="cursor-pointer text-xs font-medium text-red-600">{{ __('Reverse settlement') }}</summary><form method="POST" action="{{ route('tenant.documents.correct', $document->id) }}" class="mt-3 flex flex-wrap items-end gap-3">
 @csrf<input type="hidden" name="settlement_id" value="{{ $payment->id }}"><input type="hidden" name="request_key" value="{{ (string) Illuminate\Support\Str::ulid() }}"><x-ui.input id="document-action-4-reason" name="reason" :label="__('Reason')" required/><x-ui.button type="submit">{{ __('Reverse settlement') }}</x-ui.button></form></details>
 @endif
@@ -77,7 +77,7 @@
 
 </x-ui.record-panel>
 <x-ui.record-panel name="returns">
-@if($bill && tenant_can('documents.return'))
+@if($bill && tenant_can('documents.'.$document->kind.'.return'))
 <x-ui.document-section :open="true" :title="__('Return materials')" :description="__('Returns first reduce the outstanding bill. Only amounts already paid can become partner credit or a cash refund.')" class="print:hidden">
 <form method="POST" action="{{ route('tenant.documents.return', $document->id) }}" x-data="{ mode: @js(old('mode', 'credit')) }" class="space-y-4">
 @csrf<input type="hidden" name="request_key" value="{{ old('request_key', (string) Illuminate\Support\Str::ulid()) }}">
@@ -89,7 +89,7 @@
 @endif
 <x-ui.document-section :open="true" :title="__('Returns and partner credits')">
 @foreach($returns as $return)<div class="rounded-lg border p-3"><p>{{ $return->reason }} · {{ __('Return total') }} {{ display_decimal($return->amount) }} · {{ __('Available credit') }} {{ display_decimal($credits[$return->id]) }} · {{ __('Credit reference') }} {{ $return->id }}</p>
-@if(tenant_can('documents.refund') && (string) $credits[$return->id] !== '0.00000000')<form method="POST" action="{{ route('tenant.documents.refund', $document->id) }}" class="grid gap-3 md:grid-cols-3">
+@if(tenant_can('documents.'.$document->kind.'.refund') && (string) $credits[$return->id] !== '0.00000000')<form method="POST" action="{{ route('tenant.documents.refund', $document->id) }}" class="grid gap-3 md:grid-cols-3">
 @csrf<input type="hidden" name="return_id" value="{{ $return->id }}"><input type="hidden" name="request_key" value="{{ (string) Illuminate\Support\Str::ulid() }}"><x-ui.select :id="'refund-cashier-'.$return->id" name="cashier_id" :label="__('Cashier')" :options="$cashiers"/><x-ui.input :id="'refund-amount-'.$return->id" name="amount" :label="__('Refund amount in cashier currency')"/><x-ui.input :id="'refund-rate-'.$return->id" name="rate" :label="__('Optional exchange rate override')"/><x-ui.input :id="'refund-reason-'.$return->id" name="reason" :label="__('Reason')"/><x-ui.button type="submit">{{ __('Refund credit') }}</x-ui.button></form>
 @endif</div>
 @endforeach
@@ -99,7 +99,7 @@
 
 </x-ui.record-panel>
 <x-ui.record-panel name="credits">
-@if($bill && tenant_can('documents.apply-credit'))
+@if($bill && tenant_can('documents.'.$document->kind.'.apply-credit'))
 <x-ui.document-section :open="true" :title="__('Apply partner credit')" :description="__('Use an existing credit for this partner and currency.')" class="print:hidden">
 <form method="POST" action="{{ route('tenant.documents.apply-credit', $document->id) }}" class="grid items-end gap-4 md:grid-cols-2 xl:grid-cols-3">
 @csrf

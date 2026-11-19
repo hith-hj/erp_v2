@@ -24,6 +24,9 @@ final class CreateTradeDraft
     public function handle(User $actor, array $input, ?string $id = null): TradeDocument
     {
         app(OperationalAccess::class)->authorize($actor, $id === null ? 'documents.create' : 'documents.update');
+        if ($id !== null) {
+            app(\App\Services\Finance\TradeDocumentAccess::class)->authorizeRecord($actor, $id, 'update');
+        }
         $decimal = ['required', 'string', 'regex:/^(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,8})?$/D'];
         $data = Validator::make($input, [
             'kind' => ['required', Rule::in(['purchase', 'sale'])],
@@ -37,10 +40,14 @@ final class CreateTradeDraft
             'lines.*.quantity' => [...$decimal, 'not_regex:/^0(?:\.0+)?$/D'], 'lines.*.unit_price' => $decimal,
             ...($id === null ? [] : ['version' => ['required', 'integer', 'min:1']]),
         ])->validate();
+        app(\App\Services\Finance\TradeDocumentAccess::class)->authorizeKind($actor, $data['kind'], $id === null ? 'create' : 'update');
         $fingerprint = hash('sha256', json_encode([$actor->id, $data], JSON_THROW_ON_ERROR));
 
         return app(\App\Services\Finance\TradeRetry::class)->run(TradeDocument::class, $data['request_key'], $fingerprint, fn () => TradeDocument::transactional(function () use ($actor, $data, $fingerprint, $id): TradeDocument {
             $editing = $id === null ? null : TradeDocument::query()->lockForUpdate()->findOrFail($id);
+            if ($editing !== null) {
+                app(\App\Services\Finance\TradeDocumentAccess::class)->authorizeKind($actor, $editing->kind, 'update');
+            }
             if ($editing !== null && $editing->status !== 'draft') {
                 throw ValidationException::withMessages(['record' => __('Only drafts can be edited.')]);
             }

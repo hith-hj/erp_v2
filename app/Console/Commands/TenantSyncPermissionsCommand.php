@@ -45,7 +45,8 @@ final class TenantSyncPermissionsCommand extends Command
                 $missingGrants = array_diff(RbacSeeder::GRANTS['admin'], $admin?->permissions()->pluck('name')->all() ?? []);
                 $this->line('Tenant ['.$tenant->id.']: '.count($missing).' missing permissions; '.count($missingGrants).' missing admin grants.');
                 if (! $this->option('dry-run')) {
-                    // The seeder adds grants without removing custom role assignments.
+                    // Memberships remain; the seeder replaces the old shared
+                    // sales/purchases defaults with their kind-specific grants.
                     \Illuminate\Support\Facades\DB::connection('primary')->transaction(fn () => app(RbacSeeder::class)->run());
                     $this->info('Permissions synchronized.');
                 }

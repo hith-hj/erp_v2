@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'document_kinds' => ['sale' => 'Sales documents', 'purchase' => 'Purchase documents'],
     'help' => 'Choose the actions this role can perform for each resource. Leave actions unchecked to withhold access. Only the administrator may have all permissions. User exports also require administrator access.',
     'wildcard_help' => 'Grants every action for this resource, including actions added in the future. Individual selections are unnecessary while this is checked. Uncheck it to grant only specific actions.',
     'resources' => [

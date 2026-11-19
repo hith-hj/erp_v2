@@ -103,6 +103,25 @@ trait HasRoles
      */
     private function permissionNames(string $ability): array
     {
+        // Shared document abilities open the common routes when either kind is
+        // granted. Record checks use the scoped ability; its fallback includes
+        // only shared grants, never the opposite kind or another operation.
+        $names = $this->basePermissionNames($ability);
+        $parts = explode('.', $ability);
+        if ($parts[0] === 'documents' && count($parts) === 2 && $parts[1] !== '*') {
+            foreach (['sale', 'purchase'] as $kind) {
+                $names = array_merge($names, $this->basePermissionNames('documents.'.$kind.'.'.$parts[1]));
+            }
+        } elseif ($parts[0] === 'documents' && count($parts) === 3 && in_array($parts[1], ['sale', 'purchase'], true) && $parts[2] !== '*') {
+            $names = array_merge($names, $this->basePermissionNames('documents.'.$parts[2]));
+        }
+
+        return array_values(array_unique($names));
+    }
+
+    /** @return list<string> */
+    private function basePermissionNames(string $ability): array
+    {
         if (str_ends_with($ability, '.*')) {
             return [$ability];
         }

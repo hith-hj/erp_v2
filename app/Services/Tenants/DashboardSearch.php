@@ -47,7 +47,11 @@ final class DashboardSearch
             }
             // Each resource retains its own read capability, even for direct service callers.
             app(OperationalAccess::class)->authorize($actor, $ability);
-            $records = $model::query()->select(array_unique(['id', ...$columns]))
+            $query = $model::query();
+            if ($resource === 'documents') {
+                app(\App\Services\Finance\TradeDocumentAccess::class)->scope($query, $actor);
+            }
+            $records = $query->select(array_unique(['id', ...$columns]))
                 ->where(function (Builder $query) use ($term, $columns): void {
                     // Escape LIKE metacharacters: a search for % must not list every record.
                     foreach ($columns as $column) {
