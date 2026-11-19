@@ -1211,5 +1211,20 @@
     "Accepted rate": "السعر المعتمد",
     "How to read balances": "كيفية قراءة الأرصدة",
     "Balance scope": "نطاق الأرصدة",
-    "Amounts owed and unallocated cash": "المستحقات والنقد غير المخصص"
+    "Amounts owed and unallocated cash": "المستحقات والنقد غير المخصص",
+    "System tree": "شجرة النظام",
+    "Explore the modules available to your account. Expand a branch to find a screen.": "استعرض الوحدات المتاحة لحسابك. وسّع أحد الفروع للوصول إلى الشاشة المطلوبة.",
+    "Operational modules appear when you have access to an active workspace database.": "تظهر الوحدات التشغيلية عندما تتوفر لك صلاحية الوصول إلى قاعدة بيانات نشطة لمساحة العمل.",
+    "Open this module in your active operational database.": "افتح هذه الوحدة في قاعدة البيانات التشغيلية النشطة.",
+    "Workspace overview": "نظرة عامة على مساحة العمل",
+    "Find a record": "البحث عن سجل",
+    "Search by name, code, reference or record ID": "ابحث بالاسم أو الرمز أو المرجع أو معرّف السجل",
+    "View all matches": "عرض جميع النتائج",
+    "No matching records found.": "لم يتم العثور على سجلات مطابقة.",
+    "Search your active database, then open a matching record directly.": "ابحث في قاعدة بياناتك النشطة، ثم افتح السجل المطابق مباشرة.",
+    "Select an accessible operational database to search its records.": "اختر قاعدة بيانات تشغيلية متاحة لك للبحث في سجلاتها.",
+    "Enter between 2 and 100 characters.": "أدخل ما بين حرفين و١٠٠ حرف.",
+    "Searching records…": "جارٍ البحث في السجلات…",
+    "Type at least 2 characters to search.": "اكتب حرفين على الأقل للبحث.",
+    "Search is unavailable. Try again.": "البحث غير متاح. حاول مجدداً."
 }

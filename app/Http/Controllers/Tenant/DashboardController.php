@@ -6,9 +6,12 @@ namespace App\Http\Controllers\Tenant;
 
 use App\Actions\Settings\UpdateAppearanceSetting;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Tenant\DashboardSearchRequest;
 use App\Http\Requests\Tenant\UpdateAppearanceRequest;
 use App\Models\Primary\TenantSetting;
+use App\Services\Tenants\DashboardSearch;
 use App\Services\Tenants\TenantContextPresenter;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -16,11 +19,9 @@ use Illuminate\View\View;
 /**
  * Tenant dashboard, profile and settings (Step 11.4).
  *
- * Deliberately does **not** query the `operational` connection: the dashboard is
- * reachable even when no operational database is selected (or the selected one
- * has just become unavailable), so it only reports primary/central data.
- * Anything operational lives on the `materials` and `databases` screens, which
- * run behind the operational database middleware.
+ * The landing page reads only primary/central data and stays reachable without
+ * an operational database. Explicit record searches run through the operational
+ * middleware and recheck each resource's read permission in DashboardSearch.
  */
 final class DashboardController extends Controller
 {
@@ -36,6 +37,20 @@ final class DashboardController extends Controller
     public function index(Request $request): View
     {
         return view('tenant.dashboard', $this->presenter->dashboard($request));
+    }
+
+    public function search(DashboardSearchRequest $request, DashboardSearch $search): View|JsonResponse
+    {
+        $groups = $search->search($request->user('tenant'), $request->validated('search'));
+        if ($request->expectsJson()) {
+            return response()->json(['html' => view('tenant.partials.dashboard-search-results', ['searchGroups' => $groups])->render()])
+                ->header('Cache-Control', 'private, no-store');
+        }
+
+        return view('tenant.dashboard', $this->presenter->dashboard($request) + [
+            'searchTerm' => $request->validated('search'),
+            'searchGroups' => $groups,
+        ]);
     }
 
     public function profile(Request $request, \App\Services\Plans\PlanResolver $resolver): View

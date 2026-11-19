@@ -64,6 +64,7 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                 'require-operational-database', 'open-operational-database',
                 'scoped-cache', 'scoped-queue', 'scoped-storage',
             ])->group(function (): void {
+                Route::get('/dashboard/search', [DashboardController::class, 'search'])->name('dashboard.search');
                 foreach (App\Services\Reporting\CatalogueExport::RESOURCES as $exportResource) {
                     Route::get('/'.$exportResource.'/export', App\Http\Controllers\Tenant\CatalogueExportController::class)
                         ->defaults('exportResource', $exportResource)->name($exportResource.'.export')->can($exportResource.'.export');

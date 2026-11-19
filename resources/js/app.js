@@ -7,6 +7,7 @@ import tradeLines from './trade-lines';
 import materialPicker from './material-picker';
 import recordTabs from './record-tabs';
 import partnerCash from './partner-cash';
+import dashboardSearch from './dashboard-search';
 
 window.Alpine = Alpine;
 Alpine.plugin(collapse);
@@ -15,5 +16,6 @@ Alpine.data('tradeLines', tradeLines);
 Alpine.data('materialPicker', materialPicker);
 Alpine.data('recordTabs', recordTabs);
 Alpine.data('partnerCash', partnerCash);
+Alpine.data('dashboardSearch', dashboardSearch);
 Alpine.start();
 installConfirmations(document);

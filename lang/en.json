@@ -1211,5 +1211,20 @@
     "Accepted rate": "Accepted rate",
     "How to read balances": "How to read balances",
     "Balance scope": "Balance scope",
-    "Amounts owed and unallocated cash": "Amounts owed and unallocated cash"
+    "Amounts owed and unallocated cash": "Amounts owed and unallocated cash",
+    "System tree": "System tree",
+    "Explore the modules available to your account. Expand a branch to find a screen.": "Explore the modules available to your account. Expand a branch to find a screen.",
+    "Operational modules appear when you have access to an active workspace database.": "Operational modules appear when you have access to an active workspace database.",
+    "Open this module in your active operational database.": "Open this module in your active operational database.",
+    "Workspace overview": "Workspace overview",
+    "Find a record": "Find a record",
+    "Search by name, code, reference or record ID": "Search by name, code, reference or record ID",
+    "View all matches": "View all matches",
+    "No matching records found.": "No matching records found.",
+    "Search your active database, then open a matching record directly.": "Search your active database, then open a matching record directly.",
+    "Select an accessible operational database to search its records.": "Select an accessible operational database to search its records.",
+    "Enter between 2 and 100 characters.": "Enter between 2 and 100 characters.",
+    "Searching records…": "Searching records…",
+    "Type at least 2 characters to search.": "Type at least 2 characters to search.",
+    "Search is unavailable. Try again.": "Search is unavailable. Try again."
 }
