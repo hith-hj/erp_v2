@@ -65,6 +65,10 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                 'scoped-cache', 'scoped-queue', 'scoped-storage',
             ])->group(function (): void {
                 Route::get('/dashboard/search', [DashboardController::class, 'search'])->name('dashboard.search');
+                Route::get('/recycle-bin', [App\Http\Controllers\Tenant\RecycleBinController::class, 'index'])
+                    ->name('recycle-bin.index')->can('access-archived-data');
+                Route::post('/recycle-bin/{resource}/{record}/restore', [App\Http\Controllers\Tenant\RecycleBinController::class, 'restore'])
+                    ->whereUlid('record')->name('recycle-bin.restore')->can('access-archived-data');
                 foreach (App\Services\Reporting\CatalogueExport::RESOURCES as $exportResource) {
                     Route::get('/'.$exportResource.'/export', App\Http\Controllers\Tenant\CatalogueExportController::class)
                         ->defaults('exportResource', $exportResource)->name($exportResource.'.export')->can($exportResource.'.export');

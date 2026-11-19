@@ -49,6 +49,13 @@ return [
                 'routes' => ['tenant.users.*'],
             ],
             [
+                'label' => __('recycle.title'),
+                'url' => route('tenant.recycle-bin.index'),
+                'icon' => 'bi-trash',
+                'route' => 'tenant.recycle-bin.index',
+                'routes' => ['tenant.recycle-bin.*'],
+            ],
+            [
                 'label' => 'Roles and permissions',
                 'url' => route('tenant.roles.index'),
                 'icon' => 'bi-shield-lock',
