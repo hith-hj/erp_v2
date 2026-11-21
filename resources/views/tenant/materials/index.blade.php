@@ -47,7 +47,7 @@
                     <x-ui.table.cell>{{ $material->type === 'manufactured' ? __('Manufactured material') : __('Base material') }}</x-ui.table.cell>
                     <x-ui.table.cell>{{ $material->defaultUnitMapping?->defaultUnit?->code ?? __('Not configured') }}</x-ui.table.cell>
                     <x-ui.table.cell><x-ui.badge :tone="$material->is_active ? 'success' : 'neutral'">{{ $material->is_active ? __('Active') : __('Inactive') }}</x-ui.badge></x-ui.table.cell>
-                    <x-ui.table.cell muted>{{ $material->created_at?->toDateString() }}</x-ui.table.cell>
+                    <x-ui.table.cell muted>{{ workspace_datetime($material->created_at, 'Y-m-d') }}</x-ui.table.cell>
                     <x-ui.table.actions>
                         <x-ui.table.action :href="route('tenant.materials.show', $material)" icon="eye">{{ __('View') }}</x-ui.table.action>
                     </x-ui.table.actions>

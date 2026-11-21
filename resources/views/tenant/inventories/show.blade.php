@@ -43,7 +43,7 @@
                     <dl class="grid gap-4 text-sm sm:grid-cols-3">
                         <div><dt class="text-xs text-slate-500">{{ __('Name') }}</dt><dd class="mt-1">{{ $inventory->name }}</dd></div>
                         <div><dt class="text-xs text-slate-500">{{ __('Quantity basis') }}</dt><dd class="mt-1">{{ __('Material default unit') }}</dd></div>
-                        <div><dt class="text-xs text-slate-500">{{ __('Last updated') }}</dt><dd class="mt-1">{{ $inventory->updated_at?->format('Y-m-d H:i') ?? '—' }}</dd></div>
+                        <div><dt class="text-xs text-slate-500">{{ __('Last updated') }}</dt><dd class="mt-1">{{ workspace_datetime($inventory->updated_at, 'Y-m-d H:i') }}</dd></div>
                     </dl>
                 </x-ui.card>
             </x-ui.record-panel>

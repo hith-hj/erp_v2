@@ -13,8 +13,8 @@ final class ProfitLoss
     /** Periodic inventory method; expenses are recorded payments less recoveries. */
     public function build(array $data, string $closingInventory, array $currencyCodes): array
     {
-        $start = $data['period_start'].' 00:00:00';
-        $end = $data['cutoff'].' 23:59:59';
+        $start = \App\Support\WorkspaceTime::start($data['period_start']);
+        $end = \App\Support\WorkspaceTime::end($data['cutoff']);
         $totals = [];
         $add = function (string $section, string $currency, string $amount) use (&$totals): void {
             $totals[$section][$currency] = BigDecimal::of($totals[$section][$currency] ?? '0')->plus($amount);

@@ -9,7 +9,7 @@
             </tr></x-slot:head>
             @forelse ($postings as $posting)
                 <x-ui.table.row>
-                    <x-ui.table.cell muted>{{ $posting->created_at?->format('Y-m-d H:i') }}</x-ui.table.cell>
+                    <x-ui.table.cell muted>{{ workspace_datetime($posting->created_at, 'Y-m-d H:i') }}</x-ui.table.cell>
                     <x-ui.table.cell>
                         <x-ui.badge :tone="$posting->kind === 'deposit' ? 'success' : ($posting->kind === 'withdrawal' ? 'warning' : 'info')">{{ __(['deposit' => 'Cash deposit', 'withdrawal' => 'Cash withdrawal', 'transfer' => 'Cash transfer', 'reversal' => 'Reversal'][$posting->kind]) }}</x-ui.badge>
                         @if ($posting->reversal)<span class="block text-xs text-slate-500">{{ __('Reversed') }}</span>@endif

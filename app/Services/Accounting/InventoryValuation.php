@@ -30,7 +30,7 @@ final class InventoryValuation
         if ($method === 'manual') {
             return ['method' => $method, 'cutoff' => $data['cutoff'], 'total' => (string) BigDecimal::of($data['inventory_value'])->toScale(8), 'materials' => []];
         }
-        $end = $data['cutoff'].' 23:59:59';
+        $end = \App\Support\WorkspaceTime::end($data['cutoff']);
         $db = DB::connection('operational');
         $quantities = [];
         $units = [];

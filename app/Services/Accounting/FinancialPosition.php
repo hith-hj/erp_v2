@@ -14,7 +14,7 @@ final class FinancialPosition
     /** Called inside the report's operational transaction; all events use the same cutoff. */
     public function build(array $data, array $currencyCodes): array
     {
-        $end = $data['cutoff'].' 23:59:59';
+        $end = \App\Support\WorkspaceTime::end($data['cutoff']);
         $totals = [];
         $add = function (string $section, string $currency, string $amount) use (&$totals): void {
             $totals[$section][$currency] = (string) BigDecimal::of($totals[$section][$currency] ?? '0')->plus($amount)->toScale(8);

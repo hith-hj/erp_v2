@@ -197,3 +197,8 @@ function display_money(string|int|null $value): string
 {
     return App\Support\DecimalDisplay::format($value, App\Support\MoneyDisplay::precision());
 }
+
+function workspace_datetime(DateTimeInterface|string|null $value, string $format = 'Y-m-d H:i:s'): string
+{
+    return App\Support\WorkspaceTime::display($value, $format);
+}

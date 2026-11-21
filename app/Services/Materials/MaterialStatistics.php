@@ -111,7 +111,7 @@ final class MaterialStatistics
             ->where('events.material_id', $filters['material_id'])
             ->when($filters['inventory_id'] ?? null, fn ($q, $id) => $q->where('events.inventory_id', $id))
             ->when($filters['kind'] ?? null, fn ($q, $kind) => $q->where('events.kind', $kind))
-            ->when($filters['from'] ?? null, fn ($q, $date) => $q->where('occurred_at', '>=', $date.' 00:00:00'))
-            ->when($filters['to'] ?? null, fn ($q, $date) => $q->where('occurred_at', '<=', $date.' 23:59:59'));
+            ->when($filters['from'] ?? null, fn ($q, $date) => $q->where('occurred_at', '>=', \App\Support\WorkspaceTime::start($date)))
+            ->when($filters['to'] ?? null, fn ($q, $date) => $q->where('occurred_at', '<=', \App\Support\WorkspaceTime::end($date)));
     }
 }

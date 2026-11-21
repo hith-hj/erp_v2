@@ -16,7 +16,7 @@
             <dl class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 <div><dt class="text-sm text-slate-500 dark:text-slate-400">{{ __('Status') }}</dt><dd class="mt-1 font-semibold">{{ $database->status === \App\Enums\DatabaseStatus::ARCHIVED ? __('database-details.archived') : ($database->is_default ? __('database-details.active') : __('database-details.available')) }}</dd></div>
                 <div><dt class="text-sm text-slate-500 dark:text-slate-400">{{ __('Size') }}</dt><dd class="mt-1 font-semibold">{{ number_format($database->size_bytes / 1048576, 3) }} MB</dd></div>
-                <div><dt class="text-sm text-slate-500 dark:text-slate-400">{{ __('database-details.created') }}</dt><dd class="mt-1 font-semibold">{{ $database->created_at?->format('Y-m-d H:i') }}</dd></div>
+                <div><dt class="text-sm text-slate-500 dark:text-slate-400">{{ __('database-details.created') }}</dt><dd class="mt-1 font-semibold">{{ workspace_datetime($database->created_at, 'Y-m-d H:i') }}</dd></div>
                 @if ($tables !== null)
                     <div><dt class="text-sm text-slate-500 dark:text-slate-400">{{ __('database-details.rows') }}</dt><dd class="mt-1 font-semibold">{{ number_format(array_sum($tables)) }}</dd></div>
                 @endif

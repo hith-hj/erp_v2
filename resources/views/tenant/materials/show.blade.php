@@ -28,8 +28,8 @@
                     <div><dt class="text-xs text-slate-500">{{ __('Name') }}</dt><dd class="mt-1 font-medium">{{ $material->name }}</dd></div>
                     <div><dt class="text-xs text-slate-500">{{ __('Default unit') }}</dt><dd class="mt-1 font-medium">{{ $material->defaultUnitMapping?->defaultUnit?->name ?? __('Not configured') }}</dd></div>
                     <div><dt class="text-xs text-slate-500">{{ __('Parent material') }}</dt><dd class="mt-1 font-medium">{{ $material->parent?->name ?? __('Independent material') }}</dd></div>
-                    <div><dt class="text-xs text-slate-500">{{ __('Created') }}</dt><dd class="mt-1">{{ $material->created_at?->format('Y-m-d') ?? '—' }}</dd></div>
-                    <div><dt class="text-xs text-slate-500">{{ __('Last updated') }}</dt><dd class="mt-1">{{ $material->updated_at?->format('Y-m-d H:i') ?? '—' }}</dd></div>
+                    <div><dt class="text-xs text-slate-500">{{ __('Created') }}</dt><dd class="mt-1">{{ workspace_datetime($material->created_at, 'Y-m-d') }}</dd></div>
+                    <div><dt class="text-xs text-slate-500">{{ __('Last updated') }}</dt><dd class="mt-1">{{ workspace_datetime($material->updated_at, 'Y-m-d H:i') }}</dd></div>
                     <div><dt class="text-xs text-slate-500">{{ __('Database') }}</dt><dd class="mt-1">{{ $operationalDatabase?->name ?? '—' }}</dd></div>
                     <div class="sm:col-span-2 lg:col-span-3"><dt class="text-xs text-slate-500">{{ __('Description') }}</dt><dd class="mt-1 whitespace-pre-wrap text-slate-600 dark:text-slate-300">{{ $material->description ?: __('No description added.') }}</dd></div>
                 </dl>

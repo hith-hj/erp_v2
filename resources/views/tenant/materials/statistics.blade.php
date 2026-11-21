@@ -40,7 +40,7 @@
             </tr></x-slot:head>
             @forelse($entries as $entry)
                 <x-ui.table.row>
-                    <x-ui.table.cell>{{ $entry->occurred_at }}<div>{{ __($entry->kind === 'purchase' ? ($entry->is_return ? 'Purchase returns' : 'Purchase') : ($entry->is_return ? 'Sales returns' : 'Sale')) }}</div></x-ui.table.cell>
+                    <x-ui.table.cell>{{ workspace_datetime($entry->occurred_at) }}<div>{{ __($entry->kind === 'purchase' ? ($entry->is_return ? 'Purchase returns' : 'Purchase') : ($entry->is_return ? 'Sales returns' : 'Sale')) }}</div></x-ui.table.cell>
                     <x-ui.table.cell>@can('documents.'.$entry->kind.'.view')<a class="text-primary" href="{{ route('tenant.documents.show', $entry->document_id) }}">{{ $entry->document_id }}</a>@else{{ $entry->document_id }}@endcan</x-ui.table.cell>
                     <x-ui.table.cell>{{ $entry->inventory_name }}</x-ui.table.cell>
                     <x-ui.table.cell>{{ display_decimal($entry->quantity) }} {{ $entry->unit_code }}</x-ui.table.cell>

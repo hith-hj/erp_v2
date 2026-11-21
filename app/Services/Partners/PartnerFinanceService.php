@@ -102,8 +102,8 @@ final class PartnerFinanceService
 
     private function filter(Builder $query, array $filters, string $date, ?string $currency = 'currency_id'): Builder
     {
-        return $query->when($filters['from'] ?? null, fn ($q, $from) => $q->where($date, '>=', $from.' 00:00:00'))
-            ->when($filters['to'] ?? null, fn ($q, $to) => $q->where($date, '<=', $to.' 23:59:59'))
+        return $query->when($filters['from'] ?? null, fn ($q, $from) => $q->where($date, '>=', \App\Support\WorkspaceTime::start($from)))
+            ->when($filters['to'] ?? null, fn ($q, $to) => $q->where($date, '<=', \App\Support\WorkspaceTime::end($to)))
             ->when($currency !== null && ! empty($filters['currency_id']), fn ($q) => $q->where($currency, $filters['currency_id']));
     }
 }

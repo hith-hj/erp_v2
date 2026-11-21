@@ -23,7 +23,7 @@
                 };
             @endphp
             <x-ui.table.row>
-                <x-ui.table.cell><span class="whitespace-nowrap tabular-nums" dir="ltr">{{ $movement->created_at?->format('Y-m-d H:i') }}</span></x-ui.table.cell>
+                <x-ui.table.cell><span class="whitespace-nowrap tabular-nums" dir="ltr">{{ workspace_datetime($movement->created_at, 'Y-m-d H:i') }}</span></x-ui.table.cell>
                 <x-ui.table.cell>{{ $type }}</x-ui.table.cell>
                 <x-ui.table.cell>{{ $movement->inventory?->name ?? '—' }}</x-ui.table.cell>
                 <x-ui.table.cell>{{ $movement->destination?->name ?? '—' }}</x-ui.table.cell>

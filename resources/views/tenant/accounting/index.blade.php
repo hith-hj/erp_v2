@@ -24,7 +24,7 @@
             <x-slot:head><tr><x-ui.table.heading>{{ __('Date / type') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Account') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Amount') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Reason') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Actions') }}</x-ui.table.heading></tr></x-slot:head>
             @forelse($entries as $entry)
                 <x-ui.table.row>
-                    <x-ui.table.cell>{{ $entry->created_at }}<div class="text-xs">{{ __(\App\Services\Accounting\AccountingRules::LABELS[$entry->kind]) }}</div><div class="text-xs font-mono">{{ $entry->id }}</div></x-ui.table.cell>
+                    <x-ui.table.cell>{{ workspace_datetime($entry->created_at) }}<div class="text-xs">{{ __(\App\Services\Accounting\AccountingRules::LABELS[$entry->kind]) }}</div><div class="text-xs font-mono">{{ $entry->id }}</div></x-ui.table.cell>
                     <x-ui.table.cell>{{ $entry->expense?->name ?? $entry->capital?->name }}
                         @if($entry->account)<div class="text-xs">{{ $entry->account->material->name }} · {{ $entry->account->accountType->name }}</div>@endif
                         @if($entry->cashPosting)<div class="text-xs">{{ $entry->cashPosting->cashier->name }}</div>@endif

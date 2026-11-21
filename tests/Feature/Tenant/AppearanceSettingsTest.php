@@ -30,10 +30,22 @@ it('denies employees access to tenant settings and keeps settings out of their n
     $this->actingAs($employee, 'tenant')->get($this->baseUrl.'/settings')->assertForbidden();
     $this->put($this->baseUrl.'/settings', ['primary_color' => '#123456'])->assertForbidden();
     $this->put($this->baseUrl.'/settings/money', ['money_decimal_places' => 2])->assertForbidden();
+    $this->put($this->baseUrl.'/settings/regional', ['default_locale' => 'ar', 'timezone' => 'Asia/Damascus'])->assertForbidden();
     $this->get($this->baseUrl.'/dashboard')->assertOk()->assertDontSee('href="'.$this->baseUrl.'/settings"', false);
     expect(TenantSetting::where('key', 'primary_color')->exists())->toBeFalse();
     expect(fn () => app(UpdateAppearanceSetting::class)->handle($employee, 'primary_color', '#123456'))
         ->toThrow(AuthorizationException::class);
+});
+
+it('uses the tenant default language until the user selects another language', function () {
+    $settings = $this->baseUrl.'/settings';
+    $this->actingAs($this->user, 'tenant')->put($settings.'/regional', ['default_locale' => 'ar', 'timezone' => 'invalid'])
+        ->assertSessionHasErrors('timezone');
+    $this->put($settings.'/regional', ['default_locale' => 'ar', 'timezone' => 'Asia/Damascus'])
+        ->assertRedirect($settings)->assertSessionHasNoErrors();
+    $this->get($settings)->assertOk()->assertSee('lang="ar"', false)->assertSee('value="Asia/Damascus" selected', false);
+    $this->post($this->baseUrl.'/locale', ['locale' => 'en', 'return_to' => '/settings'])->assertRedirect();
+    $this->get($settings)->assertOk()->assertSee('lang="en"', false);
 });
 
 it('allows settings management through a role or a direct grant without granting administration', function (bool $direct) {
@@ -67,8 +79,18 @@ it('stores and validates the tenant money display precision', function () {
     $this->actingAs($this->user, 'tenant')->get($url)->assertOk()->assertSee('Money decimal places');
     $this->put($url.'/money', ['money_decimal_places' => 9])->assertSessionHasErrors('money_decimal_places');
     $this->put($url.'/money', ['money_decimal_places' => 0])->assertRedirect($url)->assertSessionHasNoErrors();
-    $this->get($url)->assertOk()->assertSee('value="0" selected', false);
+    $this->get($url)->assertOk()->assertSee('value="0" selected', false)->assertSee('1235')
+        ->assertSee('x-data="{ places: 0', false)->assertDontSee('@js(', false);
     expect(TenantSetting::query()->where('key', 'money_decimal_places')->value('value'))->toBe('0');
+});
+
+it('shows preferences and previews without forms to users with read-only settings access', function () {
+    $employee = create_tenant_user('settings-viewer@acme.test');
+    $employee->permissions()->attach(Permission::where('name', 'settings.view')->sole());
+
+    $this->actingAs($employee, 'tenant')->get($this->baseUrl.'/settings')->assertOk()
+        ->assertSee('Money decimal places')->assertSee('1234.568')->assertSee('Colour preview')->assertSee('#4338CA')
+        ->assertDontSee('Save money display')->assertDontSee('Save appearance');
 });
 
 it('renders the stored primary colour as the layout css variable', function () {

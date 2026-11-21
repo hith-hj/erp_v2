@@ -30,7 +30,7 @@
         <div class="grid gap-4 sm:grid-cols-3">
             @if ($canViewBalance)<x-ui.metric :label="__('Available balance')" :value="display_money($cashier->balance).' '.$cashier->currency?->code" icon="wallet2" :hint="__('In this cashier’s currency')" />@endif
             <x-ui.metric :label="__('Currency')" :value="$cashier->currency?->name ?? '—'" :hint="$cashier->currency?->code" icon="currency-exchange" />
-            <x-ui.metric :label="__('Last updated')" :value="$cashier->updated_at?->format('Y-m-d H:i') ?? '—'" icon="calendar3" />
+            <x-ui.metric :label="__('Last updated')" :value="workspace_datetime($cashier->updated_at, 'Y-m-d H:i')" icon="calendar3" />
         </div>
 
 </x-ui.record-panel>

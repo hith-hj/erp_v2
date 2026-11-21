@@ -11,7 +11,7 @@
                 <x-ui.table.row>
                     <x-ui.table.cell>
                         <x-ui.badge :tone="match ($movement->kind) {'receipt' => 'success', 'withdrawal' => 'warning', 'transfer' => 'info', default => 'neutral'}">{{ __(['receipt' => 'Receipt', 'withdrawal' => 'Withdrawal', 'transfer' => 'Transfer', 'reversal' => 'Reversal'][$movement->kind]) }}</x-ui.badge>
-                        <span class="mt-1 block whitespace-nowrap text-xs text-slate-500">{{ $movement->created_at?->format('Y-m-d H:i') }}</span>
+                        <span class="mt-1 block whitespace-nowrap text-xs text-slate-500">{{ workspace_datetime($movement->created_at, 'Y-m-d H:i') }}</span>
                         @if ($movement->reversal)<span class="mt-1 block text-xs text-slate-500">{{ __('Reversed') }}</span>@endif
                         @if ($movement->reverses_id)<span class="mt-1 block font-mono text-xs text-slate-500" dir="ltr">{{ $movement->reverses_id }}</span>@endif
                     </x-ui.table.cell>

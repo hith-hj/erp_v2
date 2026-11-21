@@ -24,7 +24,7 @@
         </tr></x-slot:head>
         @forelse($partnerFinance['cash'] as $entry)
             <x-ui.table.row>
-                <x-ui.table.cell>{{ $entry->created_at }}<div>{{ __(ucfirst($entry->kind)) }}</div><div class="text-xs">{{ $entry->id }}</div>@if($entry->reverses_id)<div>{{ __('Reverses') }} {{ $entry->reverses_id }}</div>@endif</x-ui.table.cell>
+                <x-ui.table.cell>{{ workspace_datetime($entry->created_at) }}<div>{{ __(ucfirst($entry->kind)) }}</div><div class="text-xs">{{ $entry->id }}</div>@if($entry->reverses_id)<div>{{ __('Reverses') }} {{ $entry->reverses_id }}</div>@endif</x-ui.table.cell>
                 <x-ui.table.cell>{{ __(ucfirst($entry->role)) }}</x-ui.table.cell>
                 <x-ui.table.cell>{{ display_money($entry->amount) }} {{ $entry->currency_code }}</x-ui.table.cell>
                 <x-ui.table.cell>{{ display_money($entry->cashPosting->amount) }} {{ $entry->cashPosting->currency_code }}<div>{{ $entry->cashPosting->cashier->name }}</div></x-ui.table.cell>
@@ -52,7 +52,7 @@
         <x-slot:head><tr>@foreach(['Date / type', 'Reference', 'Status', 'Total', 'Outstanding'] as $label)<x-ui.table.heading>{{ __($label) }}</x-ui.table.heading>@endforeach</tr></x-slot:head>
         @forelse($partnerFinance['documents'] as $document)
             <x-ui.table.row>
-                <x-ui.table.cell>{{ $document->created_at }}<div>{{ __(ucfirst($document->kind)) }}</div></x-ui.table.cell>
+                <x-ui.table.cell>{{ workspace_datetime($document->created_at) }}<div>{{ __(ucfirst($document->kind)) }}</div></x-ui.table.cell>
                 <x-ui.table.cell><a class="text-primary hover:underline" href="{{ route('tenant.documents.show', $document->id) }}">{{ $document->reference ?: $document->id }}</a></x-ui.table.cell>
                 <x-ui.table.cell>{{ __(ucfirst($document->status)) }}</x-ui.table.cell>
                 <x-ui.table.cell>{{ display_money($document->total) }} {{ $document->currency_code }}</x-ui.table.cell>
@@ -68,12 +68,12 @@
         <x-ui.table><x-slot:head><tr>@foreach(['Date / type', 'Trade document', 'Partner amount', 'Cash amount', 'Accepted rate', 'Status'] as $label)<x-ui.table.heading>{{ __($label) }}</x-ui.table.heading>@endforeach</tr></x-slot:head>
             @forelse($partnerFinance['payments'] as $payment)
                 <x-ui.table.row>
-                    <x-ui.table.cell>{{ $payment->created_at }}<div>{{ __(ucfirst($payment->kind)) }}</div><div class="text-xs">{{ $payment->id }}</div><div>{{ $payment->cashPosting->reason }}</div></x-ui.table.cell>
+                    <x-ui.table.cell>{{ workspace_datetime($payment->created_at) }}<div>{{ __(ucfirst($payment->kind)) }}</div><div class="text-xs">{{ $payment->id }}</div><div>{{ $payment->cashPosting->reason }}</div></x-ui.table.cell>
                     <x-ui.table.cell><a class="text-primary hover:underline" href="{{ route('tenant.documents.show', $payment->bill->trade_document_id) }}">{{ $payment->bill->document->reference ?: $payment->bill->trade_document_id }}</a></x-ui.table.cell>
                     <x-ui.table.cell>{{ display_money($payment->bill_amount) }} {{ $payment->bill->document->currency_code }}</x-ui.table.cell>
                     <x-ui.table.cell>{{ display_money($payment->cashier_amount) }} {{ $payment->cashPosting->currency_code }}<div>{{ $payment->cashPosting->cashier->name }}</div></x-ui.table.cell>
                     <x-ui.table.cell><span dir="ltr">{{ $payment->accepted_rate }}</span></x-ui.table.cell>
-                    <x-ui.table.cell>{{ $payment->reversal ? __('Reversed') : __('Posted') }}@if($payment->reversal)<div>{{ $payment->reversal->created_at }} · {{ $payment->reversal->id }}</div>@endif</x-ui.table.cell>
+                    <x-ui.table.cell>{{ $payment->reversal ? __('Reversed') : __('Posted') }}@if($payment->reversal)<div>{{ workspace_datetime($payment->reversal->created_at) }} · {{ $payment->reversal->id }}</div>@endif</x-ui.table.cell>
                 </x-ui.table.row>
             @empty<x-ui.table.row><x-ui.table.cell colspan="6">{{ __('No payments found.') }}</x-ui.table.cell></x-ui.table.row>@endforelse
         </x-ui.table>
@@ -83,7 +83,7 @@
         <x-ui.table><x-slot:head><tr>@foreach(['Date / type', 'Trade document', 'Amount', 'Original return credit', 'Reason'] as $label)<x-ui.table.heading>{{ __($label) }}</x-ui.table.heading>@endforeach</tr></x-slot:head>
             @forelse($partnerFinance['returns'] as $return)
                 <x-ui.table.row>
-                    <x-ui.table.cell>{{ $return->created_at }}<div>{{ __(ucfirst($return->mode)) }}</div></x-ui.table.cell>
+                    <x-ui.table.cell>{{ workspace_datetime($return->created_at) }}<div>{{ __(ucfirst($return->mode)) }}</div></x-ui.table.cell>
                     <x-ui.table.cell><a class="text-primary hover:underline" href="{{ route('tenant.documents.show', $return->trade_document_id) }}">{{ $return->document->reference ?: $return->trade_document_id }}</a></x-ui.table.cell>
                     <x-ui.table.cell>{{ display_money($return->amount) }} {{ $return->document->currency_code }}</x-ui.table.cell>
                     <x-ui.table.cell>{{ display_money($return->credit_amount) }} {{ $return->document->currency_code }}</x-ui.table.cell>
@@ -97,7 +97,7 @@
         <x-ui.table><x-slot:head><tr>@foreach(['Date', 'Source document', 'Trade document', 'Amount', 'Reason'] as $label)<x-ui.table.heading>{{ __($label) }}</x-ui.table.heading>@endforeach</tr></x-slot:head>
             @forelse($partnerFinance['credits'] as $credit)
                 <x-ui.table.row>
-                    <x-ui.table.cell>{{ $credit->created_at }}</x-ui.table.cell>
+                    <x-ui.table.cell>{{ workspace_datetime($credit->created_at) }}</x-ui.table.cell>
                     <x-ui.table.cell><a class="text-primary hover:underline" href="{{ route('tenant.documents.show', $credit->sourceReturn->trade_document_id) }}">{{ $credit->sourceReturn->document->reference ?: $credit->sourceReturn->trade_document_id }}</a></x-ui.table.cell>
                     <x-ui.table.cell><a class="text-primary hover:underline" href="{{ route('tenant.documents.show', $credit->bill->trade_document_id) }}">{{ $credit->bill->document->reference ?: $credit->bill->trade_document_id }}</a></x-ui.table.cell>
                     <x-ui.table.cell>{{ display_money($credit->amount) }} {{ $credit->bill->document->currency_code }}</x-ui.table.cell>

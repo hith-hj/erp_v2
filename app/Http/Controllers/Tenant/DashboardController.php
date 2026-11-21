@@ -12,6 +12,7 @@ use App\Models\Primary\TenantSetting;
 use App\Services\Tenants\DashboardSearch;
 use App\Services\Tenants\TenantContextPresenter;
 use App\Support\MoneyDisplay;
+use App\Support\WorkspaceTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -72,8 +73,9 @@ final class DashboardController extends Controller
 
         return view('tenant.settings', [
             'tenant' => tenant(),
-            'settings' => TenantSetting::query()->orderBy('key')->get(),
             'moneyDecimalPlaces' => MoneyDisplay::precision(),
+            'workspaceTimezone' => WorkspaceTime::zone(),
+            'defaultLocale' => TenantSetting::query()->where('key', 'default_locale')->value('value') === 'ar' ? 'ar' : 'en',
             // A stored value is re-validated on the way out: a hand-edited row
             // must never reach the page's CSS.
             'primaryColor' => is_string($stored) && preg_match('/^#[0-9A-Fa-f]{6}$/', $stored) === 1
@@ -108,5 +110,20 @@ final class DashboardController extends Controller
         );
 
         return redirect()->route('tenant.settings')->with('status', __('Money display settings saved.'));
+    }
+
+    public function updateRegionalSettings(Request $request): RedirectResponse
+    {
+        $settings = $request->validate([
+            'default_locale' => ['required', 'in:en,ar'],
+            'timezone' => ['required', 'string', 'timezone:all'],
+        ]);
+        TenantSetting::query()->getConnection()->transaction(function () use ($settings): void {
+            foreach ($settings as $key => $value) {
+                TenantSetting::query()->updateOrCreate(['key' => $key], ['value' => $value]);
+            }
+        });
+
+        return redirect()->route('tenant.settings')->with('status', __('Regional settings saved.'));
     }
 }

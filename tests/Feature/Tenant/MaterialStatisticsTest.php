@@ -64,6 +64,17 @@ afterEach(function () {
     Tests\Support\Wave7Driver::cleanup($this);
 });
 
+it('uses the workspace day for report filters and leaves event storage in UTC', function () {
+    $this->travelTo(Illuminate\Support\Carbon::parse('2026-11-20 22:00:00', 'UTC'));
+    App\Models\Primary\TenantSetting::create(['key' => 'timezone', 'value' => 'Asia/Damascus']);
+    $posted = ($this->purchase)();
+    app(TradeDocumentService::class)->save($this->user, $posted->id, 1);
+    expect(App\Models\Operational\StockMovement::sole()->created_at->toDateTimeString())->toBe('2026-11-20 22:00:00');
+    $report = $this->url.'?material_id='.$this->material->id;
+    $this->get($report.'&from=2026-11-21&to=2026-11-21')->assertOk()->assertSee('2026-11-21 01:00:00');
+    $this->get($report.'&from=2026-11-20&to=2026-11-20')->assertOk()->assertDontSee('2026-11-21 01:00:00');
+});
+
 it('reports exact posted amounts and dated returns without repricing history or including drafts', function () {
     $this->travelTo(now()->subDays(3)->startOfDay());
     $posted = ($this->purchase)();

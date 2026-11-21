@@ -48,7 +48,7 @@
             <div class="space-y-3">
                 @forelse ($entries as $entry)
                     <details class="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-                        <summary class="cursor-pointer break-words">{{ $entry->created_at }} · {{ $entry->action_type }} · {{ __('Actor') }}: {{ $actorNames->get($entry->actor_id, $entry->actor_id ?? __('System')) }}</summary>
+                        <summary class="cursor-pointer break-words">{{ workspace_datetime($entry->created_at) }} · {{ $entry->action_type }} · {{ __('Actor') }}: {{ $actorNames->get($entry->actor_id, $entry->actor_id ?? __('System')) }}</summary>
                         <p class="mt-2 break-all text-xs">{{ class_basename($entry->actionable_type) }} · {{ $entry->actionable_id }} @if ($entry->operational_database_ulid) - {{ __('Operational database') }} · {{ $entry->operational_database_ulid }} @endif</p>
                         <div class="mt-3 grid gap-3 sm:grid-cols-2">
                             <div><p class="font-medium">{{ __('Before') }}</p><pre class="overflow-x-auto whitespace-pre-wrap break-all text-xs">{{ json_encode($entry->old_values, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre></div>

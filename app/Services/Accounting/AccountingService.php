@@ -16,6 +16,7 @@ use App\Models\Operational\Currency;
 use App\Models\Operational\Expense;
 use App\Models\Primary\User;
 use App\Services\Tenancy\OperationalAccess;
+use App\Support\WorkspaceTime;
 use Brick\Math\BigDecimal;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Validator;
@@ -110,18 +111,21 @@ final class AccountingService
     {
         app(OperationalAccess::class)->authorize($actor, 'ledgers.view');
         $filters = Validator::make($input, AccountingRules::filters())->validate();
-        $from = ($filters['from'] ?? ($filters['to'] ?? now()->toDateString())).' 00:00:00';
-        $to = ($filters['to'] ?? ($filters['from'] ?? now()->toDateString())).' 23:59:59';
+        [$from, $to] = $this->ledgerDates($filters);
+        $start = WorkspaceTime::start($from);
+        $end = WorkspaceTime::end($to);
         $cashierId = $filters['cashier_id'] ?? null;
         if ($cashierId !== null) {
             Cashier::query()->findOrFail($cashierId);
         }
         $ledger = app(CashLedger::class);
-        $query = $ledger->query($cashierId)->whereBetween('cash_postings.created_at', [$from, $to]);
+        $query = $ledger->query($cashierId)->whereBetween('cash_postings.created_at', [$start, $end]);
         $entries = $query->with(['cashier', 'destination', 'partnerEntry.partner'])->orderByDesc('cash_postings.id')->paginate(25)->withQueryString();
         $entries->getCollection()->each(fn ($entry) => $entry->setAttribute('ledger_delta', (string) $ledger->delta($entry, $cashierId)));
-        $opening = $ledger->balances($to, $cashierId, $from);
-        $closing = $ledger->balances($to, $cashierId);
+        $opening = $ledger->balances($end, $cashierId, $start);
+        $closing = $ledger->balances($end, $cashierId);
+        $from .= ' 00:00:00';
+        $to .= ' 23:59:59';
 
         return compact('entries', 'opening', 'closing', 'cashierId', 'from', 'to') + [
             'cashiers' => Cashier::query()->orderBy('name')->limit(100)->pluck('name', 'id'),
@@ -161,8 +165,9 @@ final class AccountingService
         $filters = Validator::make($input, AccountingRules::filters())->validate();
         $report = $resource === 'budgets' ? BudgetReport::query()->findOrFail($id) : null;
         $cashierId = $filters['cashier_id'] ?? null;
+        [$from, $to] = $this->ledgerDates($filters);
         $query = $resource === 'accounting' ? $this->entries($filters) : app(CashLedger::class)->query($cashierId)
-            ->whereBetween('cash_postings.created_at', [($filters['from'] ?? ($filters['to'] ?? now()->toDateString())).' 00:00:00', ($filters['to'] ?? ($filters['from'] ?? now()->toDateString())).' 23:59:59']);
+            ->whereBetween('cash_postings.created_at', [WorkspaceTime::start($from), WorkspaceTime::end($to)]);
 
         return response()->streamDownload(function () use ($resource, $report, $query, $cashierId): void {
             $stream = fopen('php://output', 'wb');
@@ -225,12 +230,19 @@ final class AccountingService
         }, $resource.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
+    private function ledgerDates(array $filters): array
+    {
+        $day = $filters['from'] ?? $filters['to'] ?? WorkspaceTime::now()->toDateString();
+
+        return [$filters['from'] ?? $day, $filters['to'] ?? $day];
+    }
+
     private function entries(array $filters): Builder
     {
         return AccountingEntry::query()
             ->when($filters['expense_id'] ?? null, fn ($q, $id) => $q->where('accounting_entries.expense_id', $id))
-            ->when($filters['from'] ?? null, fn ($q, $date) => $q->where('accounting_entries.created_at', '>=', $date.' 00:00:00'))
-            ->when($filters['to'] ?? null, fn ($q, $date) => $q->where('accounting_entries.created_at', '<=', $date.' 23:59:59'))
+            ->when($filters['from'] ?? null, fn ($q, $date) => $q->where('accounting_entries.created_at', '>=', WorkspaceTime::start($date)))
+            ->when($filters['to'] ?? null, fn ($q, $date) => $q->where('accounting_entries.created_at', '<=', WorkspaceTime::end($date)))
             ->when($filters['search'] ?? null, fn ($q, $search) => $q->where('accounting_entries.reason', 'like', '%'.$search.'%'));
     }
 }

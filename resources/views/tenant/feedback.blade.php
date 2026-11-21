@@ -21,7 +21,7 @@
                     <h3 class="font-semibold">{{ $record->subject }}</h3>
                     <x-ui.badge>{{ __('feedback.statuses.'.$record->status) }}</x-ui.badge>
                 </div>
-                <p class="mt-2 text-xs text-slate-500">{{ __('feedback.kinds.'.$record->kind) }} · {{ $record->created_at->format('Y-m-d H:i') }}</p>
+                <p class="mt-2 text-xs text-slate-500">{{ __('feedback.kinds.'.$record->kind) }} · {{ workspace_datetime($record->created_at, 'Y-m-d H:i') }}</p>
                 <p class="mt-3 whitespace-pre-wrap break-words text-sm">{{ $record->description }}</p>
             </x-ui.card>
         @empty

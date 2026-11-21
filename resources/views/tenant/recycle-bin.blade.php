@@ -27,7 +27,7 @@
                         @else{{ $record->getAttribute($resources[$resource][3]) ?: $record->id }}@endif
                         <div class="text-xs text-muted">{{ $record->id }}</div>
                     </x-ui.table.cell>
-                    <x-ui.table.cell>{{ $record->deleted_at->format('Y-m-d H:i') }}</x-ui.table.cell>
+                    <x-ui.table.cell>{{ workspace_datetime($record->deleted_at, 'Y-m-d H:i') }}</x-ui.table.cell>
                     <x-ui.table.cell>
                         @if ($resources[$resource][4])
                             <form method="POST" action="{{ route('tenant.recycle-bin.restore', [$resource, $record->id]) }}" data-confirm="{{ __('recycle.confirm') }}">

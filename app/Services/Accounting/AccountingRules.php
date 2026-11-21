@@ -58,7 +58,7 @@ final class AccountingRules
 
     public static function budget(): array
     {
-        return ['cutoff' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+        return ['cutoff' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.\App\Support\WorkspaceTime::now()->toDateString()],
             'period_start' => ['required', 'date_format:Y-m-d', 'before_or_equal:cutoff'],
             'opening_valuation_method' => ['required', Rule::in(['same', 'manual']),
                 Rule::when(fn ($input) => $input->valuation_method === 'manual', ['not_in:same'])],

@@ -54,6 +54,7 @@ final class TenantRouteServiceProvider extends ServiceProvider
         'tenant-host',
         'tenant-identify',
         'tenant-primary-database',
+        \App\Http\Middleware\SetTenantLocale::class,
         'scoped-cache',
         'scoped-queue',
         'scoped-storage',
