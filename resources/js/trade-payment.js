@@ -6,7 +6,7 @@ function fixedPoint(value) {
     return BigInt(whole) * scale + BigInt(fraction.padEnd(8, '0'));
 }
 
-export default function tradePayment(outstanding, cashiers, cashierId, rateOverride) {
+export default function tradePayment(outstanding, cashiers, cashierId, rateOverride, places = 8) {
     return {
         cashierId,
         rateOverride,
@@ -21,9 +21,10 @@ export default function tradePayment(outstanding, cashiers, cashierId, rateOverr
             if (balance === null || rate === null || rate === 0n || (cashier.sameCurrency && rate !== scale)) return '—';
 
             // Round down so using the displayed amount cannot overpay by rounding.
-            const amount = balance * scale / rate;
-            const fraction = String(amount % scale).padStart(8, '0').replace(/0+$/, '');
-            return `${amount / scale}${fraction ? '.' + fraction : ''} ${cashier.code}`;
+            const displayScale = 10n ** BigInt(places);
+            const amount = balance * displayScale / rate;
+            const fraction = places === 0 ? '' : String(amount % displayScale).padStart(places, '0');
+            return `${amount / displayScale}${fraction ? '.' + fraction : ''} ${cashier.code}`;
         },
     };
 }

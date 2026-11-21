@@ -29,7 +29,7 @@
                         @if($entry->account)<div class="text-xs">{{ $entry->account->material->name }} · {{ $entry->account->accountType->name }}</div>@endif
                         @if($entry->cashPosting)<div class="text-xs">{{ $entry->cashPosting->cashier->name }}</div>@endif
                     </x-ui.table.cell>
-                    <x-ui.table.cell>{{ display_decimal($entry->amount) }} {{ $entry->currency_code }}</x-ui.table.cell>
+                    <x-ui.table.cell>{{ display_money($entry->amount) }} {{ $entry->currency_code }}</x-ui.table.cell>
                     <x-ui.table.cell>{{ $entry->reason }}@if($entry->reverses_id)<div class="text-xs">{{ __('Reverses') }} {{ $entry->reverses_id }}</div>@endif</x-ui.table.cell>
                     <x-ui.table.cell>
                         @if($entry->reversal)<x-ui.badge>{{ __('Reversed') }}</x-ui.badge>
@@ -50,7 +50,7 @@
         <x-ui.help :text="__('Totals follow the selected dates and category. Allocations, cash expenses and capital remain separate; currencies are never added together.')" />
         <x-ui.table><x-slot:head><tr><x-ui.table.heading>{{ __('Currency') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Type') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Net amount') }}</x-ui.table.heading></tr></x-slot:head>
         @forelse($summary as $code => $values) @foreach($values as $kind => $amount)
-            <x-ui.table.row><x-ui.table.cell>{{ $code }}</x-ui.table.cell><x-ui.table.cell>{{ __(\App\Services\Accounting\AccountingRules::LABELS[$kind]) }}</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($amount) }}</x-ui.table.cell></x-ui.table.row>
+            <x-ui.table.row><x-ui.table.cell>{{ $code }}</x-ui.table.cell><x-ui.table.cell>{{ __(\App\Services\Accounting\AccountingRules::LABELS[$kind]) }}</x-ui.table.cell><x-ui.table.cell>{{ display_money($amount) }}</x-ui.table.cell></x-ui.table.row>
         @endforeach @empty<x-ui.table.row><x-ui.table.cell colspan="3">{{ __('No accounting entries found.') }}</x-ui.table.cell></x-ui.table.row>@endforelse
         </x-ui.table>
     </x-ui.record-panel>
@@ -61,7 +61,7 @@
             <x-ui.help :text="__('Capital totals come from contributions, withdrawals and reversals. The name does not change cash or balances.')" />
             </p>
             <dl class="grid sm:grid-cols-2 gap-3 my-3">
-                @foreach($capitalBalances as $code => $amount)<div><dt>{{ __('Net contributed capital') }} · {{ $code }}</dt><dd class="font-semibold">{{ display_decimal($amount) }}</dd></div>@endforeach
+                @foreach($capitalBalances as $code => $amount)<div><dt>{{ __('Net contributed capital') }} · {{ $code }}</dt><dd class="font-semibold">{{ display_money($amount) }}</dd></div>@endforeach
             </dl>
             
             @if(tenant_can('accounting.update-capital'))

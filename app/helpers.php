@@ -191,3 +191,9 @@ function display_decimal(string|int|null $value): string
 {
     return App\Support\DecimalDisplay::format($value);
 }
+
+/** Format money for display without changing stored or submitted amounts. */
+function display_money(string|int|null $value): string
+{
+    return App\Support\DecimalDisplay::format($value, App\Support\MoneyDisplay::precision());
+}

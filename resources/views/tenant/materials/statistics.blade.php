@@ -24,7 +24,7 @@
                 @forelse($summary as $currency => $totals)
                     <dl class="space-y-2"><dt class="font-semibold">{{ $currency }}</dt>
                         @foreach(['purchase' => 'Purchases', 'purchase-return' => 'Purchase returns', 'sale' => 'Sales', 'sale-return' => 'Sales returns'] as $key => $label)
-                            <div class="flex justify-between gap-3"><dt>{{ __($label) }}</dt><dd class="tabular-nums">{{ display_decimal($totals[$key] ?? '0') }}</dd></div>
+                            <div class="flex justify-between gap-3"><dt>{{ __($label) }}</dt><dd class="tabular-nums">{{ display_money($totals[$key] ?? '0') }}</dd></div>
                         @endforeach
                     </dl>
                 @empty
@@ -45,8 +45,8 @@
                     <x-ui.table.cell>{{ $entry->inventory_name }}</x-ui.table.cell>
                     <x-ui.table.cell>{{ display_decimal($entry->quantity) }} {{ $entry->unit_code }}</x-ui.table.cell>
                     <x-ui.table.cell>{{ display_decimal($entry->normalized_quantity) }} {{ $entry->base_unit_code }}</x-ui.table.cell>
-                    <x-ui.table.cell>{{ display_decimal($entry->unit_price) }} {{ $entry->currency_code }}</x-ui.table.cell>
-                    <x-ui.table.cell>{{ display_decimal($entry->amount) }} {{ $entry->currency_code }}</x-ui.table.cell>
+                    <x-ui.table.cell>{{ display_money($entry->unit_price) }} {{ $entry->currency_code }}</x-ui.table.cell>
+                    <x-ui.table.cell>{{ display_money($entry->amount) }} {{ $entry->currency_code }}</x-ui.table.cell>
                     <x-ui.table.cell>{{ display_decimal($entry->currency_rate) }}</x-ui.table.cell>
                 </x-ui.table.row>
             @empty

@@ -143,11 +143,13 @@ it('settles across currencies with a suggested rate and optional override', func
     $weakCurrencyPayment = [...$input, 'cashier_id' => $sypCashier->id, 'amount' => '10000', 'request_key' => (string) Str::ulid()];
     expect($action->handle($this->user, $document->id, $weakCurrencyPayment)->bill_amount)->toBe('60.76800000');
     expect(App\Models\Operational\TradeBill::sole()->outstanding)->toBe('16.23200000');
+    App\Models\Primary\TenantSetting::create(['key' => 'money_decimal_places', 'value' => '2']);
 
     $url = $this->base.'/documents/'.$document->id;
     $this->from($url.'?section=payments')->post($url.'/pay', [...$weakCurrencyPayment, 'amount' => '3000', 'request_key' => (string) Str::ulid()])
         ->assertSessionHasErrors(['amount' => 'This payment converts to 18.2304 USD. The bill has 16.232 USD outstanding.']);
-    $this->get($url.'?section=payments')->assertOk()->assertSee('0.00607680 USD/SYP')->assertSee('value="3000"', false);
+    $this->get($url.'?section=payments')->assertOk()->assertSee('0.00607680 USD/SYP')->assertSee('value="3000"', false)
+        ->assertSee('16.23 <span', false)->assertSee('1.000 PC');
 });
 
 it('rejects unknown approval operations before any database mutation', function () {

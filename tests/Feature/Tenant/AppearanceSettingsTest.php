@@ -29,6 +29,7 @@ it('denies employees access to tenant settings and keeps settings out of their n
     $employee = create_tenant_user('employee@acme.test');
     $this->actingAs($employee, 'tenant')->get($this->baseUrl.'/settings')->assertForbidden();
     $this->put($this->baseUrl.'/settings', ['primary_color' => '#123456'])->assertForbidden();
+    $this->put($this->baseUrl.'/settings/money', ['money_decimal_places' => 2])->assertForbidden();
     $this->get($this->baseUrl.'/dashboard')->assertOk()->assertDontSee('href="'.$this->baseUrl.'/settings"', false);
     expect(TenantSetting::where('key', 'primary_color')->exists())->toBeFalse();
     expect(fn () => app(UpdateAppearanceSetting::class)->handle($employee, 'primary_color', '#123456'))
@@ -59,6 +60,15 @@ it('stores a valid primary colour setting', function () {
         ->assertSessionHas('status');
 
     expect(TenantSetting::query()->where('key', 'primary_color')->value('value'))->toBe('#123456');
+});
+
+it('stores and validates the tenant money display precision', function () {
+    $url = $this->baseUrl.'/settings';
+    $this->actingAs($this->user, 'tenant')->get($url)->assertOk()->assertSee('Money decimal places');
+    $this->put($url.'/money', ['money_decimal_places' => 9])->assertSessionHasErrors('money_decimal_places');
+    $this->put($url.'/money', ['money_decimal_places' => 0])->assertRedirect($url)->assertSessionHasNoErrors();
+    $this->get($url)->assertOk()->assertSee('value="0" selected', false);
+    expect(TenantSetting::query()->where('key', 'money_decimal_places')->value('value'))->toBe('0');
 });
 
 it('renders the stored primary colour as the layout css variable', function () {

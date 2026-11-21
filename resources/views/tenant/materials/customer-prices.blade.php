@@ -45,7 +45,7 @@
                         @else
                             <dl class="flex flex-wrap justify-between gap-3 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800">
                                 <dt>{{ $mapping->unit->name }}</dt>
-                                <dd dir="ltr">{{ $price === null ? '—' : $price.' '.$currency->code }}</dd>
+                                <dd dir="ltr">{{ $price === null ? '—' : display_money($price).' '.$currency->code }}</dd>
                             </dl>
                         @endif
                     @endforeach

@@ -148,7 +148,7 @@ it('delegates read and update access to customer prices through tenant roles', f
     $role->permissions()->attach(Permission::where('name', 'customer-catalogue.view')->sole());
     $staff->unsetRelations();
     $this->get($materialPage)->assertOk()->assertSee($prices);
-    $this->get($prices)->assertOk()->assertSee('4.25 USD')->assertDontSee($write);
+    $this->get($prices)->assertOk()->assertSee('4.250 USD')->assertDontSee($write);
     $this->put($write, $payload)->assertForbidden();
 
     $role->permissions()->sync(Permission::whereIn('name', ['materials.view', 'customer-catalogue.update'])->pluck('id'));

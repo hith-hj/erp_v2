@@ -17,8 +17,8 @@
         <p class="break-all text-xs text-slate-500">{{ __('Reference') }}: {{ $run->id }}</p>
         <dl class="mt-5 grid gap-4 sm:grid-cols-3">
             <div class="rounded-lg bg-slate-50 p-4 dark:bg-slate-800"><dt class="text-xs text-slate-500">{{ __('Output quantity') }}</dt><dd class="mt-1 text-lg font-semibold">{{ display_decimal($run->quantity) }}</dd></div>
-            <div class="rounded-lg bg-slate-50 p-4 dark:bg-slate-800"><dt class="text-xs text-slate-500">{{ __('Total cost') }}</dt><dd class="mt-1 text-lg font-semibold">{{ display_decimal($run->total_cost) }} {{ $run->currency_code }}</dd></div>
-            <div class="rounded-lg bg-slate-50 p-4 dark:bg-slate-800"><dt class="text-xs text-slate-500">{{ __('Cost per output unit') }}</dt><dd class="mt-1 text-lg font-semibold">{{ display_decimal($run->unit_cost) }} {{ $run->currency_code }}</dd></div>
+            <div class="rounded-lg bg-slate-50 p-4 dark:bg-slate-800"><dt class="text-xs text-slate-500">{{ __('Total cost') }}</dt><dd class="mt-1 text-lg font-semibold">{{ display_money($run->total_cost) }} {{ $run->currency_code }}</dd></div>
+            <div class="rounded-lg bg-slate-50 p-4 dark:bg-slate-800"><dt class="text-xs text-slate-500">{{ __('Cost per output unit') }}</dt><dd class="mt-1 text-lg font-semibold">{{ display_money($run->unit_cost) }} {{ $run->currency_code }}</dd></div>
         </dl>
         @if($run->note)<p class="mt-4 whitespace-pre-line text-sm">{{ $run->note }}</p>@endif
         @if($run->reversal_reason)<p class="mt-4 text-sm text-red-600">{{ __('Reversal reason') }}: {{ $run->reversal_reason }}</p>@endif
@@ -34,7 +34,7 @@
     <x-ui.table>
         <x-slot:head><tr>@foreach(['Type','Material','Inventory','Quantity','Total cost'] as $heading)<x-ui.table.heading>{{ __($heading) }}</x-ui.table.heading>@endforeach</tr></x-slot:head>
         @foreach($lines as $line)
-            <x-ui.table.row><x-ui.table.cell>{{ $line->kind === 'output' ? __('Output') : __('Consumption') }}</x-ui.table.cell><x-ui.table.cell>{{ $line->material->name }}</x-ui.table.cell><x-ui.table.cell>{{ $line->inventory->name }}</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($line->quantity) }} {{ $line->unit->name }}</x-ui.table.cell><x-ui.table.cell>{{ $line->kind === 'output' ? '—' : display_decimal($line->total_cost).' '.$run->currency_code }}</x-ui.table.cell></x-ui.table.row>
+            <x-ui.table.row><x-ui.table.cell>{{ $line->kind === 'output' ? __('Output') : __('Consumption') }}</x-ui.table.cell><x-ui.table.cell>{{ $line->material->name }}</x-ui.table.cell><x-ui.table.cell>{{ $line->inventory->name }}</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($line->quantity) }} {{ $line->unit->name }}</x-ui.table.cell><x-ui.table.cell>{{ $line->kind === 'output' ? '—' : display_money($line->total_cost).' '.$run->currency_code }}</x-ui.table.cell></x-ui.table.row>
         @endforeach
     </x-ui.table>
 
@@ -42,7 +42,7 @@
 <x-ui.record-panel name="costs">
     <x-ui.document-section :open="true" :title="__('Cost snapshots')">
         <x-ui.help :text="__('Costs use consumed quantities and the exchange rates accepted when this draft was created. No cashier payment is created.')" />
-        @foreach($lines->where('kind', 'consumption') as $line)<p class="py-2 text-sm">{{ $line->material->name }}: <span dir="ltr">{{ display_decimal($line->quantity) }} × {{ display_decimal($line->unit_cost) }} × {{ display_decimal($line->accepted_rate) }} = {{ display_decimal($line->total_cost) }} {{ $run->currency_code }}</span></p>@endforeach
+        @foreach($lines->where('kind', 'consumption') as $line)<p class="py-2 text-sm">{{ $line->material->name }}: <span dir="ltr">{{ display_decimal($line->quantity) }} × {{ display_money($line->unit_cost) }} × {{ display_decimal($line->accepted_rate) }} = {{ display_money($line->total_cost) }} {{ $run->currency_code }}</span></p>@endforeach
     </x-ui.document-section>
 
 </x-ui.record-panel>

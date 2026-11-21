@@ -248,6 +248,7 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                 Route::get('/profile', 'profile')->name('profile');
                 Route::get('/settings', 'settings')->name('settings')->can('settings.view');
                 Route::put('/settings', 'updateSettings')->name('settings.update')->can('settings.update');
+                Route::put('/settings/money', 'updateMoneySettings')->name('settings.money.update')->can('settings.update');
             });
 
             // For database managers, listing/selecting stays reachable even when the currently

@@ -28,7 +28,7 @@
         <x-ui.record-tabs :sections="$recordSections">
 <x-ui.record-panel name="details">
         <div class="grid gap-4 sm:grid-cols-3">
-            @if ($canViewBalance)<x-ui.metric :label="__('Available balance')" :value="display_decimal($cashier->balance).' '.$cashier->currency?->code" icon="wallet2" :hint="__('In this cashier’s currency')" />@endif
+            @if ($canViewBalance)<x-ui.metric :label="__('Available balance')" :value="display_money($cashier->balance).' '.$cashier->currency?->code" icon="wallet2" :hint="__('In this cashier’s currency')" />@endif
             <x-ui.metric :label="__('Currency')" :value="$cashier->currency?->name ?? '—'" :hint="$cashier->currency?->code" icon="currency-exchange" />
             <x-ui.metric :label="__('Last updated')" :value="$cashier->updated_at?->format('Y-m-d H:i') ?? '—'" icon="calendar3" />
         </div>

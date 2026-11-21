@@ -31,7 +31,7 @@
         </section>
         @if($recipe)
             @php($componentRows = array_map(fn ($line) => [...$line, 'unit_price' => $line['unit_cost'] ?? ''], array_values(old('components', []))))
-            <section x-data="tradeLines(@js($componentRows), @js($materialUnits))" x-init="gridColumns = 6" class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+            <section x-data="tradeLines(@js($componentRows), @js($materialUnits), null, @js(\App\Support\MoneyDisplay::precision()))" x-init="gridColumns = 6" class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
                 <div class="flex items-center justify-between p-4"><h2 class="font-semibold">{{ __('Components per batch') }}</h2><x-ui.button variant="secondary" type="button" @click="add()" x-bind:disabled="rows.length >= 100">{{ __('Add line') }}</x-ui.button></div>
                 <x-ui.help :text="__('Arrow keys move between cells. Enter moves down and adds a row at the end. F2 edits a cell; Escape resumes navigation.')" />
                 <div class="overflow-x-auto"><table class="w-full min-w-[950px] text-sm">
