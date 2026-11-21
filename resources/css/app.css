@@ -130,9 +130,7 @@ dialog::backdrop { background: rgb(15 23 42 / .6); }
     .tenant-workspace .ui-table thead { display: table-header-group; }
     .tenant-workspace .ui-table tr { break-inside: avoid; }
 }
-.tenant-workspace .ui-table { border-radius: .5rem; scrollbar-width: thin; }
-.tenant-workspace .ui-table::-webkit-scrollbar { display: block; height: 6px; }
-.tenant-workspace .ui-table::-webkit-scrollbar-thumb { background: #64748b; border-radius: 3px; }
+.tenant-workspace .ui-table { border-radius: .5rem; }
 .tenant-workspace .ui-table table { width: 100%; }
 .tenant-workspace .ui-table :is(th, td) { padding: .5rem .75rem; }
 .tenant-workspace .ui-table th { text-transform: none; letter-spacing: normal; }

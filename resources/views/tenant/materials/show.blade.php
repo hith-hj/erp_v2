@@ -3,14 +3,13 @@
 @section('subtitle', __('Material profile'))
 @section('crumbs')<li><a href="{{ route('tenant.materials.index') }}">{{ __('Materials') }}</a></li>@endsection
 @section('actions')
-    @can('material-reports.view')
-        <x-ui.button :href="route('tenant.material-statistics.index', ['material_id' => $material->id])" variant="secondary">{{ __('Material statistics') }}</x-ui.button>
-    @endcan
     <x-ui.button :href="route('tenant.materials.index')" variant="secondary" icon="arrow-return-left">{{ __('Materials') }}</x-ui.button>
 @endsection
 @section('content')
     @php
         $allowedTabs = ['overview'];
+        if (isset($balances)) $allowedTabs[] = 'distribution';
+        if (isset($movements)) $allowedTabs[] = 'movements';
         foreach (['costs' => 'accounts.view', 'edit' => 'materials.update', 'maintenance' => 'materials.delete'] as $key => $permission) {
             if (tenant_can($permission)) $allowedTabs[] = $key;
         }
@@ -35,6 +34,10 @@
                     <div class="sm:col-span-2 lg:col-span-3"><dt class="text-xs text-slate-500">{{ __('Description') }}</dt><dd class="mt-1 whitespace-pre-wrap text-slate-600 dark:text-slate-300">{{ $material->description ?: __('No description added.') }}</dd></div>
                 </dl>
             </x-ui.card>
+        @elseif ($activeMaterialTab === 'distribution')
+            @include('tenant.materials.distribution')
+        @elseif ($activeMaterialTab === 'movements')
+            @include('tenant.materials.movements')
         @elseif ($activeMaterialTab === 'costs' && $costAccounts !== null)
             @include('tenant.materials.cost-accounts')
         @elseif ($activeMaterialTab === 'edit')

@@ -14,6 +14,7 @@ use App\Models\Primary\Permission;
 use App\Models\Primary\Role;
 use App\Services\Database\TenantConnectionManager;
 use App\Services\Finance\TradeDocumentService;
+use App\Services\Inventory\StockService;
 use App\Services\Materials\MaterialStatistics;
 use App\Services\Tenancy\OperationalDatabaseContext;
 use App\Services\Tenancy\TenantContext;
@@ -101,6 +102,40 @@ it('separates report permission from material and document permissions', functio
     $this->user->unsetRelation('roles')->unsetRelation('permissions');
     $this->get($this->url)->assertOk()->assertSee('Select a material to view its posted trade history.');
     $this->get('http://statistics.localhost/documents')->assertForbidden();
+});
+
+it('shows material balances and a single stock history across posting sources', function () {
+    $url = 'http://statistics.localhost/materials/'.$this->material->id;
+    $this->get($url.'?tab=distribution')->assertOk()->assertSee('No inventory balances for this material.');
+    $this->get($url.'?tab=movements')->assertOk()->assertSee('No stock movements yet.');
+
+    ($this->openContext)();
+    $document = ($this->purchase)();
+    $trade = app(TradeDocumentService::class);
+    $trade->save($this->user, $document->id, 1);
+    $trade->returnMaterials($this->user, $document->id, [
+        'mode' => 'credit', 'reason' => 'Damaged', 'request_key' => (string) Str::ulid(),
+        'lines' => [['line_id' => TradeLine::where('trade_document_id', $document->id)->sole()->id, 'quantity' => '0.5']],
+    ]);
+
+    $destination = Inventory::create(['name' => 'Receiving dock', 'is_active' => true]);
+    app(StockService::class)->post($this->user, [
+        'kind' => 'transfer', 'inventory_id' => $this->inventory->id, 'destination_id' => $destination->id,
+        'material_id' => $this->material->id, 'unit_id' => $this->unit->id, 'quantity' => '0.25',
+        'reason' => 'Relocation', 'request_key' => (string) Str::ulid(),
+    ]);
+
+    $this->get($url.'?tab=distribution')->assertOk()->assertSee('Total on hand')->assertSee('15 PC')
+        ->assertSee('Receiving dock')->assertSee('2.5 PC')->assertSee('12.5 PC');
+    $this->get($url.'?tab=movements')->assertOk()->assertViewHas('movements', fn ($movements) => $movements->total() === 3)
+        ->assertSee('Purchase')->assertSee('Purchase return')->assertSee('Transfer')->assertSee('Receiving dock');
+
+    ($this->openContext)();
+    $this->user->roles()->detach();
+    $this->user->permissions()->attach(Permission::where('name', 'materials.*')->sole());
+    $this->user->unsetRelations();
+    $this->get($url.'?tab=movements')->assertOk()->assertViewMissing('movements')->assertDontSee('Relocation');
+    $this->get($url.'?tab=distribution')->assertOk()->assertViewMissing('balances')->assertDontSee('Receiving dock');
 });
 
 it('validates dates and selected database identifiers and rejects revoked access', function () {

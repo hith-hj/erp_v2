@@ -10,6 +10,7 @@ use App\Http\Requests\Tenant\MaterialFormRequest;
 use App\Http\Requests\Tenant\MaterialIndexRequest;
 use App\Http\Requests\Tenant\StoreMaterialRequest;
 use App\Http\Requests\Tenant\UpdateMaterialRequest;
+use App\Services\Materials\MaterialInventory;
 use App\Services\Materials\MaterialService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
@@ -28,9 +29,19 @@ final class MaterialController extends Controller
         return view('tenant.materials.create', $this->service->form($request->user('tenant'), null, $request->validated()));
     }
 
-    public function show(MaterialFormRequest $request, string $material): View
+    public function show(MaterialFormRequest $request, string $material, MaterialInventory $inventory): View
     {
-        return view('tenant.materials.show', $this->service->form($request->user('tenant'), $material, $request->validated()));
+        $actor = $request->user('tenant');
+        $data = $this->service->form($actor, $material, $request->validated());
+        $tab = $request->query('tab');
+
+        if ($tab === 'distribution' && tenant_can('inventories.view')) {
+            $data += $inventory->distribution($actor, $data['material']);
+        } elseif ($tab === 'movements' && tenant_can('stock.view')) {
+            $data += $inventory->movements($actor, $data['material']);
+        }
+
+        return view('tenant.materials.show', $data);
     }
 
     public function store(StoreMaterialRequest $request): RedirectResponse

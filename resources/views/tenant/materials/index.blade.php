@@ -25,7 +25,6 @@
             <x-slot:head>
                 <tr>
                     <x-ui.table.heading sort="name">{{ __('Name') }}</x-ui.table.heading>
-                    <x-ui.table.heading>{{ __('Description') }}</x-ui.table.heading>
                     <x-ui.table.heading>{{ __('Material type') }}</x-ui.table.heading>
                     <x-ui.table.heading>{{ __('Default unit') }}</x-ui.table.heading>
                     <x-ui.table.heading>{{ __('Status') }}</x-ui.table.heading>
@@ -37,7 +36,6 @@
             @forelse ($materials as $material)
                 <x-ui.table.row>
                     <x-ui.table.cell><a href="{{ route('tenant.materials.show', $material->id) }}" class="inline-flex items-center gap-3 font-semibold hover:text-accent"><span class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-accent"><x-ui.icon name="box-seam" /></span>{{ $material->name }}</a></x-ui.table.cell>
-                    <x-ui.table.cell muted><span class="block max-w-xs truncate">{{ $material->description ?: '—' }}</span></x-ui.table.cell>
                     <x-ui.table.cell>{{ $material->type === 'manufactured' ? __('Manufactured material') : __('Base material') }}</x-ui.table.cell>
                     <x-ui.table.cell>{{ $material->defaultUnitMapping?->defaultUnit?->code ?? __('Not configured') }}</x-ui.table.cell>
                     <x-ui.table.cell><x-ui.badge :tone="$material->is_active ? 'success' : 'neutral'">{{ $material->is_active ? __('Active') : __('Inactive') }}</x-ui.badge></x-ui.table.cell>
