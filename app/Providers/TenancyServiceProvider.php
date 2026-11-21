@@ -182,6 +182,12 @@ final class TenancyServiceProvider extends ServiceProvider
      */
     private function registerAuthorization(): void
     {
+        foreach (['customer-app.view', 'customer-app.create'] as $ability) {
+            Gate::define($ability, fn ($user): bool => $user instanceof PrimaryUser
+                && $user->is_active && ! $user->trashed()
+                && app(\App\Services\Tenancy\CustomerAppAccess::class)->partnerId($user, operationalDatabase()?->id) !== null);
+        }
+
         // This boundary cannot be delegated through direct or wildcard grants.
         Gate::define('access-archived-data', fn ($user): bool => $user instanceof PrimaryUser
             && $user->is_active && ! $user->trashed() && $user->hasRole('admin'));
@@ -201,6 +207,7 @@ final class TenancyServiceProvider extends ServiceProvider
             'accounting.view', 'accounting.allocate', 'accounting.pay', 'accounting.receive', 'accounting.contribute', 'accounting.withdraw', 'accounting.reverse', 'accounting.update-capital', 'accounting.export',
             'partner-finance.view', 'partner-finance.receive', 'partner-finance.pay', 'partner-finance.reverse',
             'ledgers.view', 'ledgers.export', 'budgets.view', 'budgets.create', 'budgets.delete', 'budgets.export', 'material-reports.view', 'material-reports.export',
+            'customer-catalogue.view', 'customer-catalogue.update',
             'materials.export', 'inventories.export', 'cashiers.export', 'accounts.export',
             'users.export', 'feedback.view', 'feedback.create',
             'documents.view', 'documents.create', 'documents.update', 'documents.delete', 'documents.save', 'documents.pay', 'documents.check', 'documents.audit', 'documents.return', 'documents.refund', 'documents.apply-credit', 'documents.correct', 'documents.export',

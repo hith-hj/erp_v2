@@ -1,0 +1,176 @@
+{
+  "info": {
+    "name": "ERP Sales App API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "central_url",
+      "value": "https://central.example.com"
+    },
+    {
+      "key": "api_base_url",
+      "value": "https://tenant.example.com/api/v1/sales"
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "document_id",
+      "value": ""
+    },
+    {
+      "key": "inventory_id",
+      "value": ""
+    },
+    {
+      "key": "currency_id",
+      "value": ""
+    },
+    {
+      "key": "material_id",
+      "value": ""
+    },
+    {
+      "key": "unit_id",
+      "value": ""
+    },
+    {
+      "key": "request_key",
+      "value": ""
+    },
+    {
+      "key": "partner_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Verify setup URL",
+      "request": {
+        "method": "POST",
+        "url": "{{central_url}}/api/v1/app-setup/verify",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"url\": \"{{api_base_url}}\",\n  \"app\": \"sales\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Sign in",
+      "request": {
+        "method": "POST",
+        "url": "{{api_base_url}}/session",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "List documents",
+      "request": {
+        "method": "GET",
+        "url": "{{api_base_url}}/documents",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "View document",
+      "request": {
+        "method": "GET",
+        "url": "{{api_base_url}}/documents/{{document_id}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Create sale draft",
+      "request": {
+        "method": "POST",
+        "url": "{{api_base_url}}/documents",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"partner_id\": \"{{partner_id}}\",\n  \"inventory_id\": \"{{inventory_id}}\",\n  \"currency_id\": \"{{currency_id}}\",\n  \"request_key\": \"{{request_key}}\",\n  \"lines\": [\n    {\n      \"material_id\": \"{{material_id}}\",\n      \"unit_id\": \"{{unit_id}}\",\n      \"quantity\": \"1\",\n      \"unit_price\": \"10\"\n    }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "Sign out",
+      "request": {
+        "method": "DELETE",
+        "url": "{{api_base_url}}/session",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    }
+  ]
+}

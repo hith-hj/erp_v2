@@ -135,6 +135,19 @@ it('settles across currencies with a suggested rate and optional override', func
     $second = $action->handle($this->user, $document->id, [...$input, 'rate' => '1.2', 'request_key' => (string) Str::ulid()]);
     expect($second->bill_amount)->toBe('12.00000000')->and(App\Models\Operational\TradeBill::sole()->outstanding)->toBe('77.00000000');
     expect($eur->fresh()->rate_to_default)->toBe('1.10000000');
+
+    $syp = App\Models\Operational\Currency::create(['name' => 'Syrian pound', 'code' => 'SYP', 'rate_to_default' => '0.00607680']);
+    $sypCashier = App\Models\Operational\Cashier::create(['name' => 'SYP safe', 'currency_id' => $syp->id, 'is_active' => true]);
+    app(App\Actions\Finance\PostCash::class)->handle($this->user, ['kind' => 'deposit', 'cashier_id' => $sypCashier->id,
+        'amount' => '20000', 'reason' => 'Opening', 'request_key' => (string) Str::ulid()]);
+    $weakCurrencyPayment = [...$input, 'cashier_id' => $sypCashier->id, 'amount' => '10000', 'request_key' => (string) Str::ulid()];
+    expect($action->handle($this->user, $document->id, $weakCurrencyPayment)->bill_amount)->toBe('60.76800000');
+    expect(App\Models\Operational\TradeBill::sole()->outstanding)->toBe('16.23200000');
+
+    $url = $this->base.'/documents/'.$document->id;
+    $this->from($url.'?section=payments')->post($url.'/pay', [...$weakCurrencyPayment, 'amount' => '3000', 'request_key' => (string) Str::ulid()])
+        ->assertSessionHasErrors(['amount' => 'This payment converts to 18.2304 USD. The bill has 16.232 USD outstanding.']);
+    $this->get($url.'?section=payments')->assertOk()->assertSee('0.00607680 USD/SYP')->assertSee('value="3000"', false);
 });
 
 it('rejects unknown approval operations before any database mutation', function () {

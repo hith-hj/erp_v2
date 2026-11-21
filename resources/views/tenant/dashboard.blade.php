@@ -11,7 +11,7 @@
 
 @section('content')
     <div class="space-y-3">
-        <x-ui.dashboard-section :title="__('Welcome back, :name.', ['name' => $dashboardUser->name])">
+        <x-ui.dashboard-section :title="__('Welcome back, :name.', ['name' => $dashboardUser->name])" :open="false">
             <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <p><span class="text-slate-500 dark:text-slate-400">{{ __('Current operational database') }}:</span> <strong>{{ $selectedOperationalDatabase?->name ?? __('No database selected') }}</strong></p>
                 @unless ($selectedOperationalDatabase)
@@ -24,10 +24,10 @@
                 <div><dt class="text-xs text-slate-500 dark:text-slate-400">{{ $canManageUsers ? __('Active team members') : __('Assigned roles') }}</dt><dd class="mt-1 font-semibold tabular-nums">{{ number_format($canManageUsers ? $activeUserCount : $dashboardRoles->count()) }}</dd></div>
             </dl>
         </x-ui.dashboard-section>
-
+        
         <div class="grid items-start gap-3">
             <div class="space-y-3">
-                <x-ui.dashboard-section :title="__('System tree')">
+                <x-ui.dashboard-section :title="__('System tree')" :open="false">
                     @if ($selectedOperationalDatabase)
                         <div x-data="dashboardSearch(@js(route('tenant.dashboard.search')), @js($searchTerm ?? old('search', '')), @js(['loading' => __('Searching records…'), 'short' => __('Type at least 2 characters to search.'), 'error' => __('Search is unavailable. Try again.')]))">
                         <form @submit.prevent="run()" method="GET" action="{{ route('tenant.dashboard.search') }}" class="flex flex-wrap items-end gap-2">
@@ -52,44 +52,9 @@
                     @endif
                 </x-ui.dashboard-section>
 
-                @can('databases.view')
-                <x-ui.dashboard-section :title="__('Your operational databases')" :open="false">
-                    <div class="mb-2"><x-ui.button :href="route('tenant.operational-databases.index')" variant="ghost" size="sm">{{ __('View all databases') }}</x-ui.button></div>
-                    <ul class="divide-y divide-slate-100 dark:divide-slate-800">
-                        @forelse ($dashboardDatabases as $database)
-                            <li class="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
-                                <div class="flex min-w-0 flex-1 items-center gap-3">
-                                    <span class="shrink-0 rounded-lg bg-slate-100 p-3 dark:bg-slate-800"><x-ui.icon name="database" /></span>
-                                    <div class="min-w-0"><p class="break-words text-sm font-semibold">{{ $database->name }}</p><p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ strtoupper($database->driver->value) }} · {{ number_format($database->size_bytes / 1048576, 3) }} MB @if ($database->is_default) · {{ __('Default') }} @endif</p></div>
-                                </div>
-                                @if ($selectedOperationalDatabase?->id === $database->id)
-                                    <x-ui.badge tone="success">{{ __('Selected') }}</x-ui.badge>
-                                @elseif (tenant_can('databases.select'))
-                                    <form method="POST" action="{{ route('tenant.operational-databases.select') }}" data-confirm="{{ __('Activate this database for the entire workspace? All users with access will use it on their next request.') }}">
-                                        @csrf
-                                        <input type="hidden" name="database" value="{{ $database->id }}">
-                                        <x-ui.button type="submit" variant="secondary" size="sm">{{ __('Activate database') }}</x-ui.button>
-                                    </form>
-                                @endif
-                            </li>
-                        @empty
-                            <li class="px-5 py-10 text-center">
-                                <x-ui.icon name="database-exclamation" class="text-3xl text-slate-400" />
-                                <p class="mt-3 text-sm font-semibold">{{ __('No databases available yet') }}</p>
-                                <x-ui.help :text="__('Ask your administrator to grant access to an active operational database.')" />
-                                @can('databases.select')
-                                    <div class="mt-4"><x-ui.button :href="route('tenant.database-management.index')" variant="secondary">{{ __('Manage databases') }}</x-ui.button></div>
-                                @endcan
-                            </li>
-                        @endforelse
-                    </ul>
-                    @if ($accessibleOperationalDatabaseCount > $dashboardDatabases->count())
-                        <div class="mt-2"><p class="text-xs text-slate-500 dark:text-slate-400">{{ __('Showing :shown of :total databases.', ['shown' => $dashboardDatabases->count(), 'total' => $accessibleOperationalDatabaseCount]) }}</p></div>
-                    @endif
-                </x-ui.dashboard-section>
-                @endcan
+               
 
-                <x-ui.dashboard-section :title="__('Quick actions')">
+                <x-ui.dashboard-section :title="__('Quick actions')" :open="false">
                     @php
                         $quickActions = [];
                         if ($selectedOperationalDatabase) {
@@ -141,6 +106,45 @@
                 @endif
 
             </div>
+            
+            @include('tenant.partials.app-setup')
+            
+             @can('databases.view')
+                <x-ui.dashboard-section :title="__('Your operational databases')" :open="false">
+                    <div class="mb-2"><x-ui.button :href="route('tenant.operational-databases.index')" variant="ghost" size="sm">{{ __('View all databases') }}</x-ui.button></div>
+                    <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+                        @forelse ($dashboardDatabases as $database)
+                            <li class="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
+                                <div class="flex min-w-0 flex-1 items-center gap-3">
+                                    <span class="shrink-0 rounded-lg bg-slate-100 p-3 dark:bg-slate-800"><x-ui.icon name="database" /></span>
+                                    <div class="min-w-0"><p class="break-words text-sm font-semibold">{{ $database->name }}</p><p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ strtoupper($database->driver->value) }} · {{ number_format($database->size_bytes / 1048576, 3) }} MB @if ($database->is_default) · {{ __('Default') }} @endif</p></div>
+                                </div>
+                                @if ($selectedOperationalDatabase?->id === $database->id)
+                                    <x-ui.badge tone="success">{{ __('Selected') }}</x-ui.badge>
+                                @elseif (tenant_can('databases.select'))
+                                    <form method="POST" action="{{ route('tenant.operational-databases.select') }}" data-confirm="{{ __('Activate this database for the entire workspace? All users with access will use it on their next request.') }}">
+                                        @csrf
+                                        <input type="hidden" name="database" value="{{ $database->id }}">
+                                        <x-ui.button type="submit" variant="secondary" size="sm">{{ __('Activate database') }}</x-ui.button>
+                                    </form>
+                                @endif
+                            </li>
+                        @empty
+                            <li class="px-5 py-10 text-center">
+                                <x-ui.icon name="database-exclamation" class="text-3xl text-slate-400" />
+                                <p class="mt-3 text-sm font-semibold">{{ __('No databases available yet') }}</p>
+                                <x-ui.help :text="__('Ask your administrator to grant access to an active operational database.')" />
+                                @can('databases.select')
+                                    <div class="mt-4"><x-ui.button :href="route('tenant.database-management.index')" variant="secondary">{{ __('Manage databases') }}</x-ui.button></div>
+                                @endcan
+                            </li>
+                        @endforelse
+                    </ul>
+                    @if ($accessibleOperationalDatabaseCount > $dashboardDatabases->count())
+                        <div class="mt-2"><p class="text-xs text-slate-500 dark:text-slate-400">{{ __('Showing :shown of :total databases.', ['shown' => $dashboardDatabases->count(), 'total' => $accessibleOperationalDatabaseCount]) }}</p></div>
+                    @endif
+                </x-ui.dashboard-section>
+                @endcan
         </div>
     </div>
 @endsection

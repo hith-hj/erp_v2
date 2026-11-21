@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests\Central;
 
 use App\DTO\CreateTenantDTO;
+use App\Enums\AppChannel;
 use App\Enums\DatabaseDriver;
 use App\Http\Requests\Concerns\ValidatesTenantDomain;
 use App\Models\Central\Plan;
@@ -42,6 +43,8 @@ final class StoreTenantRequest extends FormRequest
             'operational_database_driver' => ['nullable', Rule::enum(DatabaseDriver::class)],
             'plan_starts_at' => ['nullable', 'date_format:Y-m-d'],
             'plan_ends_at' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:plan_starts_at'],
+            'app_features' => ['nullable', 'array:'.implode(',', array_column(AppChannel::cases(), 'value'))],
+            'app_features.*' => ['nullable', Rule::in(['0', '1'])],
         ]);
     }
 
@@ -55,6 +58,12 @@ final class StoreTenantRequest extends FormRequest
         $plan = $this->resolvePlan();
 
         $driver = $this->input('driver') ?? DatabaseDriver::SQLITE->value;
+        $appOverrides = [];
+        foreach ($this->validated('app_features') ?? [] as $channel => $decision) {
+            if ($decision !== null) {
+                $appOverrides[AppChannel::from($channel)->feature()] = (string) $decision === '1';
+            }
+        }
 
         return new CreateTenantDTO(
             tenantName: (string) $this->input('name'),
@@ -68,6 +77,7 @@ final class StoreTenantRequest extends FormRequest
             operationalDriver: $this->input('operational_database_driver') ?? DatabaseDriver::SQLITE->value,
             planStartsAt: $this->input('plan_starts_at'),
             planEndsAt: $this->input('plan_ends_at'),
+            planFeatureOverrides: $appOverrides,
         );
     }
 

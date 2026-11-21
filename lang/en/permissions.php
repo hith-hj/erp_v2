@@ -13,6 +13,7 @@ return [
         'currencies' => 'Currencies', 'databases' => 'Databases', 'documents' => 'Purchases and sales',
         'expenses' => 'Expense categories', 'inventories' => 'Inventories', 'ledgers' => 'Cash ledgers',
         'manufacturing' => 'Manufacturing', 'material-reports' => 'Material trade statistics', 'materials' => 'Materials',
+        'customer-catalogue' => 'Customer prices',
         'partner-finance' => 'Partner finance', 'partner-types' => 'Partner types', 'partners' => 'Partners',
         'settings' => 'Workspace settings', 'stock' => 'Stock movements', 'units' => 'Units', 'users' => 'Users',
     ],

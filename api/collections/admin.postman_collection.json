@@ -1,0 +1,221 @@
+{
+  "info": {
+    "name": "ERP Admin App API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "central_url",
+      "value": "https://central.example.com"
+    },
+    {
+      "key": "api_base_url",
+      "value": "https://tenant.example.com/api/v1/admin"
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "document_id",
+      "value": ""
+    },
+    {
+      "key": "resource",
+      "value": "materials"
+    },
+    {
+      "key": "record_id",
+      "value": ""
+    },
+    {
+      "key": "material_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Verify setup URL",
+      "request": {
+        "method": "POST",
+        "url": "{{central_url}}/api/v1/app-setup/verify",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"url\": \"{{api_base_url}}\",\n  \"app\": \"admin\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Sign in",
+      "request": {
+        "method": "POST",
+        "url": "{{api_base_url}}/session",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "List documents",
+      "request": {
+        "method": "GET",
+        "url": "{{api_base_url}}/documents",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "View document",
+      "request": {
+        "method": "GET",
+        "url": "{{api_base_url}}/documents/{{document_id}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "List catalogue records",
+      "request": {
+        "method": "GET",
+        "url": "{{api_base_url}}/catalogue/{{resource}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "View catalogue record",
+      "request": {
+        "method": "GET",
+        "url": "{{api_base_url}}/catalogue/{{resource}}/{{record_id}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Material inventory distribution",
+      "request": {
+        "method": "GET",
+        "url": "{{api_base_url}}/materials/{{material_id}}/distribution",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Material statistics",
+      "request": {
+        "method": "GET",
+        "url": "{{api_base_url}}/reports/material-statistics?material_id={{material_id}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Accounting activity",
+      "request": {
+        "method": "GET",
+        "url": "{{api_base_url}}/reports/accounting",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Cash ledger",
+      "request": {
+        "method": "GET",
+        "url": "{{api_base_url}}/reports/cash-ledger",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Sign out",
+      "request": {
+        "method": "DELETE",
+        "url": "{{api_base_url}}/session",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    }
+  ]
+}

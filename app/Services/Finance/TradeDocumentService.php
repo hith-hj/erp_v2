@@ -149,15 +149,22 @@ final class TradeDocumentService
         $returns = TradeReturn::query()->where('trade_document_id', $id)->orderByDesc('id')->paginate(25, ['*'], 'returns_page');
         $settlements = TradeSettlement::query()->where('trade_bill_id', $bill?->id)->orderByDesc('id')->paginate(25, ['*'], 'payments_page');
         $billCurrency = \App\Models\Operational\Currency::query()->find($document->currency_id);
-        $cashiers = \App\Models\Operational\Cashier::query()->with('currency')->where('is_active', true)->orderBy('name')->limit(100)->get()->mapWithKeys(function ($cashier) use ($billCurrency, $document): array {
+        $cashierRates = \App\Models\Operational\Cashier::query()->with('currency')->where('is_active', true)->orderBy('name')->limit(100)->get()->keyBy('id')->map(function ($cashier) use ($billCurrency, $document): array {
+            $sameCurrency = $cashier->currency_id === $billCurrency?->id;
             try {
-                $rate = $billCurrency === null ? '—' : ($cashier->currency_id === $billCurrency->id ? '1.00000000' : app(DocumentAmounts::class)->suggestedRate($cashier->currency->rate_to_default, $billCurrency->rate_to_default));
+                $rate = $billCurrency === null ? null : ($sameCurrency ? '1.00000000' : app(DocumentAmounts::class)->suggestedRate($cashier->currency->rate_to_default, $billCurrency->rate_to_default));
             } catch (InvalidArgumentException) {
-                $rate = __('Rate override required');
+                $rate = null;
             }
 
-            return [$cashier->id => $cashier->name.' · '.$cashier->currency->code.' · '.(is_numeric($rate) ? display_decimal($rate) : $rate).' '.$document->currency_code.'/'.$cashier->currency->code];
+            $code = $cashier->currency->code;
+
+            return [
+                'label' => $cashier->name.' · '.$code.' · '.($rate ?? __('Rate override required')).' '.$document->currency_code.'/'.$code,
+                'code' => $code, 'rate' => $rate, 'sameCurrency' => $sameCurrency,
+            ];
         });
+        $cashiers = $cashierRates->map(fn (array $cashier): string => $cashier['label']);
 
         $credits = app(TradeCreditBalance::class)->forReturns($returns->getCollection());
 
@@ -172,7 +179,7 @@ final class TradeDocumentService
             ->select('trade_credit_applications.*', 'trade_bills.trade_document_id as target_document_id')->orderByDesc('trade_credit_applications.id')->paginate(25, ['*'], 'credits_page');
         $reversed = \App\Models\Operational\TradeSettlementReversal::query()->whereIn('trade_settlement_id', $settlements->pluck('id'))->pluck('reason', 'trade_settlement_id');
 
-        return compact('document', 'lines', 'bill', 'returns', 'settlements', 'cashiers', 'credits', 'partner', 'inventory', 'applications', 'reversed');
+        return compact('document', 'lines', 'bill', 'returns', 'settlements', 'cashiers', 'cashierRates', 'credits', 'partner', 'inventory', 'applications', 'reversed');
     }
 
     public function export(User $actor, array $filters): \Symfony\Component\HttpFoundation\StreamedResponse

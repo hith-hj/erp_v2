@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 return [
     'title' => 'Operational database settings',
-    'label' => 'Driver for new operational databases',
+    'label' => 'Operational databases driver',
     'primary' => 'Primary database driver',
     'help' => 'Applies to new operational databases only. Existing databases retain their current driver and records. Changing this setting does not migrate data.',
     'saved' => 'Operational database driver updated. Existing databases are unchanged.',

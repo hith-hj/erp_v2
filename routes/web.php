@@ -23,3 +23,4 @@ Illuminate\Support\Facades\Route::domain(config('tenancy.platform_host'))->get('
 
 require __DIR__.'/central.php';
 require __DIR__.'/tenant.php';
+require __DIR__.'/apps.php';

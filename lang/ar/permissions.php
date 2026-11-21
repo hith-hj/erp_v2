@@ -13,6 +13,7 @@ return [
         'currencies' => 'العملات', 'databases' => 'قواعد البيانات', 'documents' => 'المشتريات والمبيعات',
         'expenses' => 'فئات المصروفات', 'inventories' => 'المستودعات', 'ledgers' => 'دفاتر النقدية',
         'manufacturing' => 'التصنيع', 'material-reports' => 'إحصاءات تجارة المواد', 'materials' => 'المواد',
+        'customer-catalogue' => 'أسعار العملاء',
         'partner-finance' => 'مالية الشركاء', 'partner-types' => 'أنواع الشركاء', 'partners' => 'الشركاء',
         'settings' => 'إعدادات مساحة العمل', 'stock' => 'حركات المخزون', 'units' => 'الوحدات', 'users' => 'المستخدمون',
     ],

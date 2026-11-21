@@ -100,7 +100,7 @@ return [
             [
                 'label' => 'Materials',
                 'icon' => 'bi-box-seam',
-                'routes' => ['tenant.accounts.*', 'tenant.materials.*', 'tenant.material-statistics.*'],
+                'routes' => ['tenant.accounts.*', 'tenant.materials.*', 'tenant.material-statistics.*', 'tenant.manufacturing.*' ],
                 'items' => [
                     [
                         'label' => 'Materials',
@@ -110,15 +110,16 @@ return [
                         'routes' => ['tenant.materials.*', 'tenant.accounts.*'],
                     ],
                     ['label' => 'Material statistics', 'url' => route('tenant.material-statistics.index'), 'icon' => 'bi-graph-up', 'route' => 'tenant.material-statistics.index', 'routes' => ['tenant.material-statistics.*']],
+                    [
+                      'label' => 'Manufacturing',
+                      'url' => route('tenant.manufacturing.index'),
+                      'icon' => 'bi-gear',
+                      'route' => 'tenant.manufacturing.index',
+                      'routes' => ['tenant.manufacturing.*'],
+                  ],
                 ],
             ],
-            [
-                'label' => 'Manufacturing',
-                'url' => route('tenant.manufacturing.index'),
-                'icon' => 'bi-gear',
-                'route' => 'tenant.manufacturing.index',
-                'routes' => ['tenant.manufacturing.*'],
-            ],
+
             [
                 'label' => 'Cards',
                 'icon' => 'bi-collection',

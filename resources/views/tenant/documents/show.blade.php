@@ -55,8 +55,17 @@
 <x-ui.record-panel name="payments">
 @if($bill && tenant_can('documents.'.$document->kind.'.pay'))
 <x-ui.document-section :open="true" :title="__('Record payment')" :description="__('Choose a cashier and enter the amount received or paid.')" class="print:hidden">
-<form method="POST" action="{{ route('tenant.documents.pay', $document->id) }}" class="grid items-end gap-4 md:grid-cols-2 xl:grid-cols-3">
-@csrf<input type="hidden" name="request_key" value="{{ old('request_key', (string) Illuminate\Support\Str::ulid()) }}"><x-ui.select id="document-action-2-cashier_id" name="cashier_id" :label="__('Cashier')" :options="$cashiers"/><x-ui.input id="document-action-2-amount" name="amount" :label="__('Amount in cashier currency')" required/><x-ui.input id="document-action-2-rate" name="rate" :label="__('Optional exchange rate override')" :hint="__('Bill currency units per one cashier currency unit. Leave blank to use the current configured rate.')"/><x-ui.input id="document-action-2-reason" name="reason" :label="__('Reason')" required/><x-ui.button type="submit">{{ __('Pay bill') }}</x-ui.button></form>
+<p class="mb-3 text-sm">{{ __('Outstanding') }} <strong dir="ltr">{{ $bill->outstanding }} {{ $document->currency_code }}</strong></p>
+<form method="POST" action="{{ route('tenant.documents.pay', $document->id) }}" class="grid items-end gap-4 md:grid-cols-2 xl:grid-cols-3"
+    x-data="tradePayment(@js($bill->outstanding), @js($cashierRates), @js(old('cashier_id', $cashiers->keys()->first())), @js(old('rate', '')))">
+@csrf
+<input type="hidden" name="request_key" value="{{ old('request_key', (string) Illuminate\Support\Str::ulid()) }}">
+<x-ui.select id="document-action-2-cashier_id" name="cashier_id" :label="__('Cashier')" :options="$cashiers" x-model="cashierId"/>
+<x-ui.input id="payment-cashier-outstanding" :label="__('Outstanding in cashier currency')" value="—" x-bind:value="cashierOutstanding" readonly dir="ltr"/>
+<x-ui.input id="document-action-2-amount" name="amount" :label="__('Amount in cashier currency')" :value="old('amount')" inputmode="decimal" required/>
+<x-ui.input id="document-action-2-rate" name="rate" :label="__('Optional exchange rate override')" :value="old('rate')" x-model="rateOverride" inputmode="decimal" :hint="__('Bill currency units per one cashier currency unit. Leave blank to use the current configured rate.')"/>
+<x-ui.input id="document-action-2-reason" name="reason" :label="__('Reason')" :value="old('reason')" required/>
+<x-ui.button type="submit">{{ __('Pay bill') }}</x-ui.button></form>
 </x-ui.document-section>
 @endif
 <x-ui.document-section :title="__('Payments and refunds')" :open="true">

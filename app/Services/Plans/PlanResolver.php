@@ -187,13 +187,18 @@ final class PlanResolver
 
         // 2. Explicit opt-outs and opt-ins recorded on the subscription.
         foreach ($subscription->feature_overrides_json ?? [] as $key => $enabled) {
-            $features[$key] = (bool) $enabled;
+            $features[$key] = is_array($enabled) ? (bool) ($enabled['enabled'] ?? false) : (bool) $enabled;
         }
 
-        // 3. Live grants. Extensions only ever add: revoking is an override,
-        // which keeps a temporary grant and a permanent opt-out distinct.
+        // 3. Live grants, except where an operator explicitly revoked an app.
         foreach ($this->activeExtensions($subscription, ExtensionKind::FEATURE, $now) as $extension) {
-            $features[(string) $extension->feature_key] = true;
+            $key = (string) $extension->feature_key;
+            if (in_array($key, \App\Enums\AppChannel::featureKeys(), true)
+                && array_key_exists($key, $subscription->feature_overrides_json ?? [])
+                && $features[$key] === false) {
+                continue;
+            }
+            $features[$key] = true;
         }
 
         return array_intersect_key($features, FeatureRegistry::definitions());

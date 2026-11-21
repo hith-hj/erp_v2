@@ -85,6 +85,10 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                     ->defaults('exportResource', 'inventories')->name('inventories.export-balances')->can('inventories.export')->can('inventories.view');
                 Route::get('/materials/{material}/units', [App\Http\Controllers\Tenant\MaterialUnitController::class, 'show'])
                     ->name('materials.units')->can('units.view')->can('materials.view');
+                Route::middleware('feature:apps.customers')->controller(App\Http\Controllers\Tenant\CustomerPricesController::class)->group(function (): void {
+                    Route::get('/materials/{material}/customer-prices', 'show')->name('materials.customer-prices')->can('customer-catalogue.view');
+                    Route::put('/materials/{material}/customer-prices/{mapping}', 'update')->name('materials.customer-prices.update')->can('customer-catalogue.update');
+                });
                 Route::controller(App\Http\Controllers\Tenant\InventoryController::class)->name('inventories.')->group(function (): void {
                     Route::get('/inventories', 'index')->name('index')->can('inventories.browse');
                     Route::get('/inventories/create', 'create')->name('create')->can('inventories.create');
@@ -232,6 +236,11 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                     Route::get('/users/{user}', 'show')->name('show');
                 });
                 Route::resource('roles', App\Http\Controllers\Tenant\RoleManagementController::class)->except('show');
+                Route::middleware(['feature:apps.customers', 'require-operational-database', 'open-operational-database'])
+                    ->controller(App\Http\Controllers\Tenant\CustomerAppAccountController::class)->group(function (): void {
+                        Route::get('/users/{user}/customer-app', 'show')->name('users.customer-app');
+                        Route::put('/users/{user}/customer-app', 'update')->name('users.customer-app.update');
+                    });
             });
 
             Route::controller(DashboardController::class)->group(function () {

@@ -7,6 +7,9 @@
     @unless ($managedUser->trashed())
         <x-ui.button :href="route('tenant.users.edit', $managedUser)">{{ __('Edit user') }}</x-ui.button>
         <x-ui.button :href="route('tenant.users.databases', $managedUser)" variant="secondary">{{ __('Assign or revoke databases') }}</x-ui.button>
+        @feature('apps.customers')
+            <x-ui.button :href="route('tenant.users.customer-app', $managedUser->id)" variant="secondary">{{ __('Customers app') }}</x-ui.button>
+        @endfeature
     @endunless
 @endsection
 @section('content')

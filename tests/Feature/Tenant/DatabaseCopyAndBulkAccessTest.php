@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use App\Enums\DatabaseStatus;
+use App\Models\Operational\Currency;
+use App\Models\Operational\MaterialUnit;
+use App\Models\Operational\Unit;
 use App\Models\Primary\ActivityLog;
 use App\Models\Primary\Role;
 use App\Models\Primary\User;
@@ -107,13 +110,21 @@ it('copies exact material rows including archived records without seeding sample
         'created_by_user_id' => $this->admin->id, 'version' => 7, 'type' => 'manufactured', 'is_active' => 0, 'parent_id' => null,
         'created_at' => '2025-01-01 12:00:00', 'updated_at' => '2025-02-01 12:00:00', 'deleted_at' => '2025-03-01 12:00:00'];
     DB::connection('operational')->table('materials')->insert($row);
+    $currency = Currency::create(['name' => 'Dollar', 'code' => 'USD', 'rate_to_default' => '1']);
+    $unit = Unit::create(['name' => 'Piece', 'code' => 'PC']);
+    $mapping = MaterialUnit::create(['material_id' => $row['id'], 'unit_id' => $unit->id,
+        'default_unit_id' => $unit->id, 'default_slot' => 1, 'rate_to_default' => '1']);
+    $mapping->forceFill(['customer_unit_price' => '4.25', 'customer_price_currency_id' => $currency->id])->save();
     $this->post('http://copy.localhost/databases', ['driver' => 'sqlite', 'name' => 'Copied',
         'copy_source' => $this->source->id, 'copy_tables' => ['materials']])->assertRedirect()->assertSessionHasNoErrors();
     $destination = $this->tenant->operationalDatabases()->where('name', 'Copied')->firstOrFail();
     app(TenantConnectionManager::class)->initialize($destination);
     expect((array) DB::connection('operational')->table('materials')->sole())->toEqual($row)
+        ->and(MaterialUnit::sole()->customer_unit_price)->toBe('4.25')
+        ->and(MaterialUnit::sole()->customer_price_currency_id)->toBe($currency->id)
         ->and($this->admin->canAccessDatabase($destination))->toBeTrue()
-        ->and(ActivityLog::where('action_type', 'database_created')->sole()->new_values['tables'])->toBe(['materials' => 1, 'units' => 0, 'material_units' => 0]);
+        ->and(ActivityLog::where('action_type', 'database_created')->sole()->new_values['tables'])
+        ->toEqual(['materials' => 1, 'units' => 1, 'currencies' => 1, 'material_units' => 1]);
     expect(config('database.connections.copy_source'))->toBeNull();
 });
 

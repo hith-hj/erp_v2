@@ -24,4 +24,9 @@ final class MaterialUnit extends OperationalModel
     {
         return $this->belongsTo(Unit::class, 'default_unit_id');
     }
+
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class);
+    }
 }

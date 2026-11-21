@@ -68,6 +68,25 @@
 @endsection
 
 @section('content')
+    @if ($subscription !== null)
+        <x-ui.card class="mb-6" :title="__('App access')">
+            <form method="POST" action="{{ route('central.tenants.app-features', $tenant) }}" class="space-y-4">
+                @csrf @method('PATCH')
+                <div class="grid gap-4 sm:grid-cols-3">
+                    @foreach (\App\Enums\AppChannel::cases() as $app)
+                        @php
+                            $decision = $subscription->feature_overrides_json[$app->feature()] ?? null;
+                            $decision = is_array($decision) ? ($decision['enabled'] ?? null) : $decision;
+                        @endphp
+                        <x-ui.select :name="'app_features['.$app->value.']'" :label="__($app->label())"
+                            :value="(old('app_features') ?? [])[$app->value] ?? ($decision === null ? null : (int) $decision)"
+                            :placeholder="__('Use plan default')" :options="['1' => __('Grant'), '0' => __('Revoke')]" />
+                    @endforeach
+                </div>
+                <x-ui.button type="submit">{{ __('Save') }}</x-ui.button>
+            </form>
+        </x-ui.card>
+    @endif
     <x-ui.card class="mb-6" :title="__('tenant-driver.title')">
         <form method="POST" action="{{ route('central.tenants.operational-driver', $tenant) }}" class="space-y-4">
             @csrf

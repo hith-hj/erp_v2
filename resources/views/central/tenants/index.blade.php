@@ -5,8 +5,8 @@
 @section('subtitle', __('Manage workspaces, subscriptions, and operational databases.'))
 
 @section('actions')
-<x-ui.modal name="new-tenant" :initially-open="$errors->any()" :title="__('Create Tenant')" triggerIcon="plus" triggerLabel="New Tenant" triggerVariant="secondary">
-    <x-ui.card>
+<x-ui.modal name="new-tenant" :initially-open="$errors->any()" :title="__('Create Tenant')" triggerIcon="plus" triggerLabel="New Tenant" triggerVariant="primary">
+
         @php
             $suffix = normalize_host((string) config('tenancy.tenant_domain_suffix'));
             $domainInput = old('domain', '');
@@ -48,13 +48,15 @@
                 <x-ui.input name="admin_password" type="password" :label="__('Tenant admin password')" icon="lock"
                             required minlength="8" />
             </div>
-            <div class="grid gap-4 sm:grid-cols-2">
+            <div class="grid gap-4 sm:grid-cols-1">
                 <x-ui.select name="plan" :label="__('Plan')" :placeholder="__('System default')"
                             :options="$plans->mapWithKeys(fn ($plan) => [$plan->id => $plan->name])->all()" />
-                <x-ui.select name="driver" :label="__('tenant-driver.primary')" :selected="old('driver', 'sqlite')"
-                :options="['sqlite' => __('sqlite'), 'mysql' => __('mysql')]" />
+              {{-- <x-ui.help :text=" __('tenant-driver.help')" />--}}
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2">
+                            <x-ui.select name="driver" :label="__('tenant-driver.primary')" :selected="old('driver', 'sqlite')"
+                :options="['sqlite' => 'SQLite', 'mysql' => 'MySQL']" />
                 <x-ui.select name="operational_database_driver" :label="__('tenant-driver.label')" :selected="old('operational_database_driver', 'sqlite')" :options="['sqlite' => 'SQLite', 'mysql' => 'MySQL']" />
-                <p class="text-sm text-slate-600 dark:text-slate-400">{{ __('tenant-driver.help') }}</p>
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2">
@@ -65,14 +67,17 @@
                             :value="old('plan_ends_at')" :hint="__('Blank = perpetual.')" />
             </div>                
 
-            <p class="text-xs text-slate-500 dark:text-slate-400">
-                Negotiated limits and feature overrides live on the tenant's
-                subscription screen, which is linked from the tenant list.
-            </p>
+            <div class="grid gap-4 sm:grid-cols-3">
+                @foreach (\App\Enums\AppChannel::cases() as $app)
+                    <x-ui.select :name="'app_features['.$app->value.']'" :label="__($app->label())"
+                        :value="(old('app_features') ?? [])[$app->value] ?? null"
+                        :placeholder="__('Use plan default')" :options="['1' => __('Grant'), '0' => __('Revoke')]" />
+                @endforeach
+            </div>
 
             <x-ui.button type="submit" variant="primary" class="w-full" x-bind:disabled="status !== 'available'">{{ __('Create') }}</x-ui.button>
         </form>
-    </x-ui.card>
+
 </x-ui.modal>
 @endsection
 

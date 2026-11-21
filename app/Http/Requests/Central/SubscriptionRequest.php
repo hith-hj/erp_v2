@@ -92,11 +92,11 @@ final class SubscriptionRequest extends FormRequest
     }
 
     /**
-     * @return array<string, array{enabled: bool}>
+     * @return array<string, bool>
      */
     public function featureOverrides(): array
     {
-        return $this->features($this->featureKeys());
+        return array_map(fn (array $feature): bool => $feature['enabled'], $this->features($this->featureKeys()));
     }
 
     /**

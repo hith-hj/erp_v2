@@ -38,4 +38,9 @@ final class Material extends OperationalModel
     {
         return $this->hasOne(MaterialUnit::class)->where('default_slot', 1);
     }
+
+    public function unitMappings(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(MaterialUnit::class);
+    }
 }

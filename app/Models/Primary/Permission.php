@@ -23,6 +23,7 @@ final class Permission extends Model
         'documents.purchase.refund', 'documents.purchase.apply-credit', 'documents.purchase.correct', 'documents.purchase.export',
         'partner-finance.*', 'partner-finance.view', 'partner-finance.receive', 'partner-finance.pay', 'partner-finance.reverse',
         'material-reports.*', 'material-reports.view', 'material-reports.export',
+        'customer-catalogue.*', 'customer-catalogue.view', 'customer-catalogue.update',
         'users.export',
         'materials.export', 'inventories.export', 'cashiers.export', 'accounts.export',
         'currencies.export', 'units.export', 'partners.export', 'partner-types.export', 'account-types.export', 'expenses.export',

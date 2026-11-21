@@ -65,11 +65,17 @@ final class SettleTradeBill
                 $return = TradeReturn::query()->where('trade_document_id', $documentId)->findOrFail($returnId);
                 $credit = app(\App\Services\Finance\TradeCreditBalance::class)->remaining($return);
             }
-            $remaining = BigDecimal::of($credit ?? $bill->outstanding)->minus($calculation['credited']);
+            $available = BigDecimal::of($credit ?? $bill->outstanding);
+            $remaining = $available->minus($calculation['credited']);
             if ($remaining->isNegative()) {
+                $values = [
+                    'converted' => (string) BigDecimal::of($calculation['credited'])->strippedOfTrailingZeros(),
+                    'available' => (string) $available->strippedOfTrailingZeros(),
+                    'currency' => $billCurrency->code,
+                ];
                 throw ValidationException::withMessages(['amount' => $returnId === null
-                    ? __('Payment exceeds the outstanding bill amount.')
-                    : __('Refund exceeds the available partner credit.')]);
+                    ? __('This payment converts to :converted :currency. The bill has :available :currency outstanding.', $values)
+                    : __('This refund converts to :converted :currency. The available credit is :available :currency.', $values)]);
             }
             $posting = app(PostCash::class)->handle($actor, [
                 'kind' => ($document->kind === 'purchase') === ($returnId === null) ? 'withdrawal' : 'deposit',

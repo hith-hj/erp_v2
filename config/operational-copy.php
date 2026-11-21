@@ -20,7 +20,7 @@ return [
         'partner_cash_entries' => ['label' => 'Partner cash entries', 'requires' => ['partners', 'currencies', 'cash_postings']],
         'partner_partner_type' => ['label' => 'Partner classifications', 'requires' => ['partners', 'partner_types']],
         'materials' => ['label' => 'Materials', 'requires' => [], 'with' => ['material_units']],
-        'material_units' => ['label' => 'Material unit conversions', 'requires' => ['materials', 'units']],
+        'material_units' => ['label' => 'Material unit conversions', 'requires' => ['materials', 'units', 'currencies']],
         'accounts' => ['label' => 'Material cost accounts', 'requires' => ['materials', 'account_types'], 'with' => ['accounting_entries']],
         'manufacturing_recipes' => ['label' => 'Manufacturing recipes', 'requires' => ['materials', 'units'], 'with' => ['manufacturing_components']],
         'manufacturing_components' => ['label' => 'Recipe components', 'requires' => ['manufacturing_recipes', 'materials', 'material_units', 'inventories', 'units', 'currencies']],

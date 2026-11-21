@@ -37,6 +37,10 @@ use Illuminate\Support\Facades\Route;
 // keyed collection. Declaring the domain gives the two contexts distinct keys,
 // and the matcher then rejects central routes on every other host (Spec §13,
 // §27) — `central-host` (EnsureCentralHost) still guards them afterwards.
+Route::post('/api/v1/app-setup/verify', App\Http\Controllers\Central\AppSetupController::class)
+    ->domain(central_host())->middleware(['clear-tenancy-context', 'central-host', 'throttle:30,1'])
+    ->name('central.api.app-setup.verify');
+
 Route::middleware(CentralRouteServiceProvider::MIDDLEWARE)
     ->domain(central_host())
     ->name(CentralRouteServiceProvider::NAME_PREFIX)
@@ -60,6 +64,7 @@ Route::middleware(CentralRouteServiceProvider::MIDDLEWARE)
             });
 
             Route::name('tenants.')->group(function () {
+                Route::patch('/tenants/{tenant}/app-features', App\Http\Controllers\Central\TenantAppFeaturesController::class)->name('app-features');
                 Route::get('/tenants/{tenant}/admins', [TenantAdminController::class, 'index'])->name('admins.index');
                 Route::put('/tenants/{tenant}/admins/{admin}', [TenantAdminController::class, 'update'])->name('admins.update');
                 Route::controller(TenantController::class)->group(function () {

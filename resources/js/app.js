@@ -4,6 +4,7 @@ import collapse from '@alpinejs/collapse';
 import { installConfirmations } from './confirmations';
 import tenantDomain from './tenant-domain';
 import tradeLines from './trade-lines';
+import tradePayment from './trade-payment';
 import materialPicker from './material-picker';
 import materialTree from './material-tree';
 import recordTabs from './record-tabs';
@@ -11,10 +12,23 @@ import partnerCash from './partner-cash';
 import dashboardSearch from './dashboard-search';
 import { installPrinting } from './printing';
 
+const appSetupCodes = document.querySelectorAll('[data-app-setup-qr]');
+if (appSetupCodes.length > 0) {
+    import('qrcode').then(({ default: qrCode }) => {
+        for (const canvas of appSetupCodes) {
+            qrCode.toCanvas(canvas, canvas.dataset.appSetupQr, { width: 160 })
+                .catch(() => { canvas.hidden = true; });
+        }
+    }).catch(() => {
+        for (const canvas of appSetupCodes) canvas.hidden = true;
+    });
+}
+
 window.Alpine = Alpine;
 Alpine.plugin(collapse);
 Alpine.data('tenantDomain', tenantDomain);
 Alpine.data('tradeLines', tradeLines);
+Alpine.data('tradePayment', tradePayment);
 Alpine.data('materialPicker', materialPicker);
 Alpine.data('materialTree', materialTree);
 Alpine.data('recordTabs', recordTabs);
