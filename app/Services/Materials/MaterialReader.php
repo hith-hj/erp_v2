@@ -43,6 +43,26 @@ final class MaterialReader
         return Material::query()->with(['parent', 'defaultUnitMapping.defaultUnit'])->whereKey($material)->firstOrFail();
     }
 
+    public function tree(array $filters): array
+    {
+        $this->databases->require();
+
+        $nodes = Material::query()->orderBy('name')->orderBy('id')
+            ->get(['id', 'name', 'parent_id', 'is_active'])->keyBy('id');
+        $parents = $nodes->mapWithKeys(fn (Material $node) => [
+            $node->id => $nodes->has($node->parent_id ?? '') ? $node->parent_id : '',
+        ]);
+        $expanded = [];
+        for ($branch = $filters['branch'] ?? ''; $nodes->has($branch) && ! isset($expanded[$branch]); $branch = $parents[$branch]) {
+            $expanded[$branch] = true;
+        }
+
+        $branches = $nodes->groupBy(fn (Material $node) => $parents[$node->id]);
+        $search = $filters['search'] ?? '';
+
+        return compact('branches', 'expanded', 'search') + ['materialCount' => $nodes->count()];
+    }
+
     /**
      * The open operational database, for the screens that name it.
      */

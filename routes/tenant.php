@@ -292,6 +292,8 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                     // never reached, because the parameter matches first and
                     // "create" would be looked up as a material id.
                     Route::get('/materials/{material}', 'show')->name('show')->can('materials.browse');
+                    Route::get('/materials/{material}/move', 'moveForm')->name('move-form')->can('materials.update');
+                    Route::patch('/materials/{material}/move', 'move')->name('move')->can('materials.update');
                     Route::post('/materials', 'store')->name('store')->can('materials.create');
                     Route::put('/materials/{material}', 'update')->name('update')->can('materials.update');
                     Route::delete('/materials/{material}', 'destroy')->name('destroy')->can('materials.delete');

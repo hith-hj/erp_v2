@@ -18,6 +18,8 @@ final class MaterialIndexRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'view' => ['nullable', Rule::in(['list', 'tree'])],
+            'branch' => ['nullable', 'ulid'],
             'search' => ['nullable', 'string', 'max:255'],
             'sort' => ['nullable', Rule::in(['name', 'created_at'])],
             'direction' => ['nullable', Rule::in(['asc', 'desc'])],

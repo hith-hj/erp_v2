@@ -13,13 +13,21 @@
     {{-- Matches `can:materials.create` on the create/store routes, so the button
          is never offered to a user who would be denied the screen. --}}
     @if (tenant_can('materials.create'))
-        <x-ui.button :href="route('tenant.materials.create')" icon="plus-lg">{{ __('New material') }}</x-ui.button>
+        <x-ui.button :href="route('tenant.materials.create', $treeView ? ['view' => 'tree'] : [])" icon="plus-lg">{{ __('New material') }}</x-ui.button>
     @endif
 @endsection
 
 @section('content')
     <div class="space-y-5">
-        <x-ui.resource-header :title="__('Materials')" :description="__('Your material catalogue, quantity units and production classifications.')" icon="boxes" :eyebrow="__('Operations')"><x-ui.badge tone="neutral">{{ number_format($materials->total()) }} {{ __('Materials') }}</x-ui.badge></x-ui.resource-header>
+        <x-ui.resource-header :title="__('Materials')" :description="__('Your material catalogue, quantity units and production classifications.')" icon="boxes" :eyebrow="__('Operations')"><x-ui.badge tone="neutral">{{ number_format($treeView ? $materialCount : $materials->total()) }} {{ __('Materials') }}</x-ui.badge></x-ui.resource-header>
+        @php($searchParams = request()->only('search'))
+        <x-ui.section-tabs :items="[
+            ['label' => __('List'), 'icon' => 'list-ul', 'url' => route('tenant.materials.index', $searchParams), 'active' => ! $treeView],
+            ['label' => __('Tree'), 'icon' => 'diagram-3', 'url' => route('tenant.materials.index', ['view' => 'tree'] + $searchParams), 'active' => $treeView],
+        ]" />
+        @if ($treeView)
+            @include('tenant.materials.tree')
+        @else
         <x-ui.table.toolbar />
         <x-ui.table>
             <x-slot:head>
@@ -64,5 +72,6 @@
         </x-ui.table>
 
         <x-ui.table.pagination :paginator="$materials" />
+        @endif
     </div>
 @endsection

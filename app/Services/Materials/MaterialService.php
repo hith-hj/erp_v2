@@ -9,6 +9,7 @@ use App\Actions\Materials\SaveMaterial;
 use App\Models\Operational\Material;
 use App\Models\Primary\User;
 use App\Services\Tenancy\OperationalAccess;
+use Illuminate\Support\Collection;
 
 final class MaterialService
 {
@@ -16,7 +17,11 @@ final class MaterialService
     {
         app(OperationalAccess::class)->authorize($actor, \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('materials.view') ? 'materials.view' : 'accounts.view');
 
-        return ['materials' => app(MaterialReader::class)->paginate($filters), 'operationalDatabase' => operationalDatabase()];
+        $reader = app(MaterialReader::class);
+        $treeView = ($filters['view'] ?? null) === 'tree';
+        $data = $treeView ? $reader->tree($filters) : ['materials' => $reader->paginate($filters)];
+
+        return $data + ['treeView' => $treeView, 'operationalDatabase' => operationalDatabase()];
     }
 
     public function form(User $actor, ?string $id = null, array $filters = []): array
@@ -24,23 +29,36 @@ final class MaterialService
         app(OperationalAccess::class)->authorize($actor, $id === null ? 'materials.create' : (\Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('materials.view') ? 'materials.view' : 'accounts.view'));
 
         $material = $id === null ? null : app(MaterialReader::class)->findOrFail($id);
+        $selectedParent = $id === null && isset($filters['parent_id'])
+            ? Material::query()->findOrFail($filters['parent_id'])
+            : $material?->parent;
         $parents = $id === null || \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('materials.update')
-            ? Material::query()->when($id !== null, fn ($query) => $query->whereKeyNot($id))
-                ->when(! empty($filters['parent_search']), fn ($query) => $query->where('name', 'like', '%'.$filters['parent_search'].'%'))
-                ->orderBy('name')->limit(50)->get(['id', 'name'])
+            ? $this->parentOptions($id, $selectedParent, $filters)
             : collect();
-        if ($material?->parent !== null && ! $parents->contains('id', $material->parent_id)) {
-            $parents->push($material->parent);
-        }
 
         return [
             'material' => $material,
             'parents' => $parents,
+            'selectedParent' => $selectedParent,
             'costAccounts' => $id !== null && \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('accounts.view')
                 ? app(\App\Services\Finance\FinanceService::class)->materialAccounts($actor, $id)
                 : null,
             'operationalDatabase' => operationalDatabase(),
         ];
+    }
+
+    public function moveForm(User $actor, string $id, array $filters): array
+    {
+        app(OperationalAccess::class)->authorize($actor, 'materials.update');
+        $material = app(MaterialReader::class)->findOrFail($id);
+        $parents = $this->parentOptions($id, $material->parent, $filters);
+
+        return compact('material', 'parents');
+    }
+
+    public function move(User $actor, string $id, array $input): Material
+    {
+        return app(SaveMaterial::class)->move($actor, $id, $input);
     }
 
     public function save(User $actor, array $data, ?string $id = null): Material
@@ -51,5 +69,17 @@ final class MaterialService
     public function archive(User $actor, string $id, int $version): void
     {
         app(DeleteMaterial::class)->handle($actor, $id, $version);
+    }
+
+    private function parentOptions(?string $id, ?Material $selected, array $filters): Collection
+    {
+        $parents = Material::query()->when($id !== null, fn ($query) => $query->whereKeyNot($id))
+            ->when(filled($filters['parent_search'] ?? null), fn ($query) => $query->where('name', 'like', '%'.$filters['parent_search'].'%'))
+            ->orderBy('name')->orderBy('id')->limit(50)->get(['id', 'name']);
+        if ($selected !== null && ! $selected->trashed() && ! $parents->contains('id', $selected->id)) {
+            $parents->push($selected);
+        }
+
+        return $parents;
     }
 }

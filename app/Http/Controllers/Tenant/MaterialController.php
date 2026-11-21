@@ -13,6 +13,7 @@ use App\Http\Requests\Tenant\UpdateMaterialRequest;
 use App\Services\Materials\MaterialInventory;
 use App\Services\Materials\MaterialService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 final class MaterialController extends Controller
@@ -46,9 +47,23 @@ final class MaterialController extends Controller
 
     public function store(StoreMaterialRequest $request): RedirectResponse
     {
-        $this->service->save($request->user('tenant'), $request->materialAttributes());
+        $material = $this->service->save($request->user('tenant'), $request->materialAttributes());
+        $location = $request->input('view') === 'tree' ? ['view' => 'tree', 'branch' => $material->parent_id] : [];
 
-        return redirect()->route('tenant.materials.index')->with('status', __('Material created.'));
+        return redirect()->route('tenant.materials.index', $location)->with('status', __('Material created.'));
+    }
+
+    public function moveForm(MaterialFormRequest $request, string $material): View
+    {
+        return view('tenant.materials.move', $this->service->moveForm($request->user('tenant'), $material, $request->validated()));
+    }
+
+    public function move(Request $request, string $material): RedirectResponse
+    {
+        $moved = $this->service->move($request->user('tenant'), $material, $request->only('parent_id', 'version'));
+
+        return redirect()->route('tenant.materials.index', ['view' => 'tree', 'branch' => $moved->parent_id])
+            ->with('status', __('Material moved.'));
     }
 
     public function update(UpdateMaterialRequest $request, string $material): RedirectResponse

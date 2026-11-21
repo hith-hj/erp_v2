@@ -19,4 +19,11 @@ final class MaterialRules
             ...($update ? ['version' => ['required', 'integer', 'min:0']] : []),
         ];
     }
+
+    public static function move(): array
+    {
+        $rules = self::record(true);
+
+        return ['parent_id' => ['present', ...$rules['parent_id']], 'version' => $rules['version']];
+    }
 }

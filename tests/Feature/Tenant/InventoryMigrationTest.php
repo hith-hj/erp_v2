@@ -168,6 +168,67 @@ it('extends materials with types parents and optimistic updates without permitti
     $this->delete($this->base.'/materials/'.$this->material->id, ['version' => $this->material->version])->assertSessionHasErrors('record');
 });
 
+it('browses material branches and reveals ancestors of a matching material', function () {
+    $root = $this->material;
+    $child = Material::create(['name' => 'Rolled sheets', 'parent_id' => $root->id]);
+    $leaf = Material::create(['name' => 'Thin gauge', 'parent_id' => $child->id]);
+    Material::create(['name' => 'Copper wire']);
+    $url = $this->base.'/materials';
+
+    $this->get($url)->assertOk()->assertSee('Copper wire')->assertSee('Rolled sheets');
+    $tree = $this->get($url.'?view=tree')->assertOk()
+        ->assertSee('aria-expanded="false"', false)->assertSee('aria-label="Expand Steel"', false)
+        ->assertSee('x-on:input="filter($event.target.value)"', false)
+        ->assertSee('type="button" x-on:click="toggleBranch(', false)
+        ->assertSee('Rolled sheets');
+    $tree->assertSee('id="material-children-'.$root->id.'" x-show="isOpen(', false);
+    $this->get($url.'?view=tree&branch='.$child->id)->assertOk()
+        ->assertSee('Collapse Steel')->assertSee('Collapse Rolled sheets')->assertSee('Thin gauge');
+    $this->get($url.'?view=tree&search=THIN')->assertOk()
+        ->assertSee('value="THIN"', false)
+        ->assertSee('data-material-id="'.$child->id.'" data-material-parent="'.$root->id.'"', false)
+        ->assertSee('data-material-id="'.$leaf->id.'" data-material-parent="'.$child->id.'"', false)
+        ->assertSee($url.'/'.$leaf->id);
+});
+
+it('creates children and moves branches while enforcing permissions and record versions', function () {
+    $root = $this->material;
+    $destination = Material::create(['name' => 'New parent']);
+    $url = $this->base.'/materials';
+    $tree = $url.'?view=tree';
+
+    $create = $url.'/create?parent_id='.$root->id.'&view=tree';
+    $this->get($create.'&parent_search=nothing')->assertOk()->assertSee('value="'.$root->id.'" selected', false);
+    $this->post($url, ['name' => 'Child assembly', 'parent_id' => $root->id, 'view' => 'tree'])
+        ->assertRedirect($tree.'&branch='.$root->id)->assertSessionHasNoErrors();
+
+    ($this->openStockContext)();
+    $child = Material::where('name', 'Child assembly')->sole();
+    $leaf = Material::create(['name' => 'Leaf', 'parent_id' => $child->id]);
+    $move = $url.'/'.$child->id.'/move';
+    $this->get($move)->assertOk()->assertSee('Move to root');
+    $this->from($move)->patch($move, ['parent_id' => $leaf->id, 'version' => $child->version])
+        ->assertRedirect($move)->assertSessionHasErrors('parent_id');
+    $this->patch($move, ['parent_id' => $destination->id, 'version' => $child->version, 'name' => 'Ignore this field'])
+        ->assertRedirect($tree.'&branch='.$destination->id)->assertSessionHasNoErrors();
+    $this->patch($move, ['parent_id' => '', 'version' => $child->version])->assertStatus(409);
+
+    ($this->openStockContext)();
+    expect($child->fresh()->parent_id)->toBe($destination->id)
+        ->and($child->fresh()->name)->toBe('Child assembly')
+        ->and($leaf->fresh()->parent_id)->toBe($child->id);
+    $this->patch($move, ['parent_id' => '', 'version' => $child->fresh()->version])->assertRedirect($tree);
+
+    ($this->openStockContext)();
+    expect($child->fresh()->parent_id)->toBeNull();
+    $this->user->roles()->detach();
+    $this->user->permissions()->attach(Permission::where('name', 'materials.view')->sole());
+    $this->user->unsetRelations();
+    $this->get($tree)->assertOk()->assertDontSee('Create child')->assertDontSee($move);
+    $this->get($move)->assertForbidden();
+    $this->patch($move, ['parent_id' => $root->id, 'version' => 1])->assertForbidden();
+});
+
 it('preserves sixteen fractional digits in normalized stock', function () {
     MaterialUnit::where('unit_id', $this->box->id)->firstOrFail()->update(['rate_to_default' => '0.00000001']);
     $this->post($this->base.'/stock', ($this->movement)(['quantity' => '0.00000001']))->assertSessionHasNoErrors();
