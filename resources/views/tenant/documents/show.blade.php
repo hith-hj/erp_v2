@@ -29,8 +29,8 @@
         <div><dt class="text-xs text-slate-500">{{ __('Currency') }}</dt><dd class="mt-1 font-medium">{{ $document->currency_code }}</dd></div>
     </dl>
     <div class="mt-6 grid gap-3 sm:grid-cols-2">
-        <div class="rounded-lg bg-slate-50 p-4 dark:bg-slate-800"><p class="text-xs text-slate-500">{{ __('Total') }}</p><p class="mt-1 break-all text-xl font-semibold tabular-nums">{{ display_decimal($document->total) }} <span class="text-sm font-normal text-slate-500">{{ $document->currency_code }}</span></p></div>
-        <div class="rounded-lg bg-primary/5 p-4 ring-1 ring-inset ring-primary/15"><p class="text-xs text-slate-500">{{ __('Outstanding') }}</p><p class="mt-1 break-all text-xl font-semibold tabular-nums">{{ display_decimal($bill?->outstanding ?? '—') }} <span class="text-sm font-normal text-slate-500">{{ $document->currency_code }}</span></p></div>
+        <div class="rounded-lg bg-slate-50 p-4 dark:bg-slate-800"><p class="text-xs text-slate-500">{{ __('Total') }}</p><p class="mt-1 break-all text-xl font-semibold tabular-nums">{{ display_money($document->total) }} <span class="text-sm font-normal text-slate-500">{{ $document->currency_code }}</span></p></div>
+        <div class="rounded-lg bg-primary/5 p-4 ring-1 ring-inset ring-primary/15"><p class="text-xs text-slate-500">{{ __('Outstanding') }}</p><p class="mt-1 break-all text-xl font-semibold tabular-nums">{{ display_money($bill?->outstanding ?? '—') }} <span class="text-sm font-normal text-slate-500">{{ $document->currency_code }}</span></p></div>
     </div>
     @if($document->note)<p class="mt-4 whitespace-pre-line text-sm text-slate-600 dark:text-slate-300">{{ $document->note }}</p>@endif
     <details class="mt-4 text-xs text-slate-500"><summary class="cursor-pointer">{{ __('Additional details') }}</summary><p class="mt-2">{{ __('Mark') }}: {{ $document->mark }} · {{ __('Level') }}: {{ $document->level }} · {{ __('Recorded discount (informational)') }}: {{ display_decimal($document->recorded_discount) }}</p></details>
@@ -38,7 +38,7 @@
 
 <h2 class="text-base font-semibold">{{ __('Materials') }}</h2>
 <x-ui.table><x-slot:head><tr><x-ui.table.heading>{{ __('Material') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Quantity') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Unit price') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Total') }}</x-ui.table.heading></tr></x-slot:head>
-@foreach($lines as $line)<x-ui.table.row><x-ui.table.cell>{{ $line->name }}</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($line->quantity) }} {{ $line->unit_code }}</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($line->unit_price) }}</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($line->total) }}</x-ui.table.cell></x-ui.table.row>
+@foreach($lines as $line)<x-ui.table.row><x-ui.table.cell>{{ $line->name }}</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($line->quantity) }} {{ $line->unit_code }}</x-ui.table.cell><x-ui.table.cell>{{ display_money($line->unit_price) }}</x-ui.table.cell><x-ui.table.cell>{{ display_money($line->total) }}</x-ui.table.cell></x-ui.table.row>
 @endforeach</x-ui.table>
 
 @php($returnedLines = $lines->filter(fn ($line) => \Brick\Math\BigDecimal::of($line->returned_quantity)->isGreaterThan(0)))
@@ -61,7 +61,7 @@
 @endif
 <x-ui.document-section :title="__('Payments and refunds')" :open="true">
 @foreach($settlements as $payment)
-<p dir="ltr">{{ $payment->kind }} · {{ display_decimal($payment->cashier_amount) }} × {{ display_decimal($payment->accepted_rate) }} = {{ display_decimal($payment->bill_amount) }} {{ $document->currency_code }}</p>
+<p dir="ltr">{{ $payment->kind }} · {{ display_money($payment->cashier_amount) }} × {{ display_decimal($payment->accepted_rate) }} = {{ display_money($payment->bill_amount) }} {{ $document->currency_code }}</p>
 @if(isset($reversed[$payment->id]))
 <p>{{ __('Reversed') }}: {{ $reversed[$payment->id] }}</p>
 @endif
@@ -88,7 +88,7 @@
 </x-ui.document-section>
 @endif
 <x-ui.document-section :open="true" :title="__('Returns and partner credits')">
-@foreach($returns as $return)<div class="rounded-lg border p-3"><p>{{ $return->reason }} · {{ __('Return total') }} {{ display_decimal($return->amount) }} · {{ __('Available credit') }} {{ display_decimal($credits[$return->id]) }} · {{ __('Credit reference') }} {{ $return->id }}</p>
+@foreach($returns as $return)<div class="rounded-lg border p-3"><p>{{ $return->reason }} · {{ __('Return total') }} {{ display_money($return->amount) }} · {{ __('Available credit') }} {{ display_money($credits[$return->id]) }} · {{ __('Credit reference') }} {{ $return->id }}</p>
 @if(tenant_can('documents.'.$document->kind.'.refund') && (string) $credits[$return->id] !== '0.00000000')<form method="POST" action="{{ route('tenant.documents.refund', $document->id) }}" class="grid gap-3 md:grid-cols-3">
 @csrf<input type="hidden" name="return_id" value="{{ $return->id }}"><input type="hidden" name="request_key" value="{{ (string) Illuminate\Support\Str::ulid() }}"><x-ui.select :id="'refund-cashier-'.$return->id" name="cashier_id" :label="__('Cashier')" :options="$cashiers"/><x-ui.input :id="'refund-amount-'.$return->id" name="amount" :label="__('Refund amount in cashier currency')"/><x-ui.input :id="'refund-rate-'.$return->id" name="rate" :label="__('Optional exchange rate override')"/><x-ui.input :id="'refund-reason-'.$return->id" name="reason" :label="__('Reason')"/><x-ui.button type="submit">{{ __('Refund credit') }}</x-ui.button></form>
 @endif</div>
@@ -108,7 +108,7 @@
 @endif
 <x-ui.document-section :open="true" :title="__('Credit applications')">
 @foreach($applications as $application)
-<p>{{ display_decimal($application->amount) }} {{ $document->currency_code }} · {{ $application->reason }} · {{ __('Credit reference') }} {{ $application->trade_return_id }} · <a href="{{ route('tenant.documents.show', $application->target_document_id) }}">{{ __('Target document') }}</a></p>
+<p>{{ display_money($application->amount) }} {{ $document->currency_code }} · {{ $application->reason }} · {{ __('Credit reference') }} {{ $application->trade_return_id }} · <a href="{{ route('tenant.documents.show', $application->target_document_id) }}">{{ __('Target document') }}</a></p>
 @endforeach
 {{ $applications->links() }}
 @if($applications->isEmpty())<p class="text-sm text-slate-500">{{ __('No credit applications yet.') }}</p>@endif

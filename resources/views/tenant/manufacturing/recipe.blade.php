@@ -19,7 +19,7 @@
     <x-ui.table>
         <x-slot:head><tr>@foreach(['Material','Source inventory','Quantity','Unit cost','Cost currency'] as $heading)<x-ui.table.heading>{{ __($heading) }}</x-ui.table.heading>@endforeach</tr></x-slot:head>
         @foreach($components as $ingredient)
-            <x-ui.table.row><x-ui.table.cell>{{ $ingredient->material_name }}</x-ui.table.cell><x-ui.table.cell>{{ $ingredient->inventory_name }}</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($ingredient->quantity) }} {{ $ingredient->unit_name }}</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($ingredient->unit_cost) }}</x-ui.table.cell><x-ui.table.cell>{{ $ingredient->currency_code }}</x-ui.table.cell></x-ui.table.row>
+            <x-ui.table.row><x-ui.table.cell>{{ $ingredient->material_name }}</x-ui.table.cell><x-ui.table.cell>{{ $ingredient->inventory_name }}</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($ingredient->quantity) }} {{ $ingredient->unit_name }}</x-ui.table.cell><x-ui.table.cell>{{ display_money($ingredient->unit_cost) }}</x-ui.table.cell><x-ui.table.cell>{{ $ingredient->currency_code }}</x-ui.table.cell></x-ui.table.row>
         @endforeach
     </x-ui.table>
 

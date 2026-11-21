@@ -135,6 +135,9 @@ it('settles across currencies with a suggested rate and optional override', func
     $second = $action->handle($this->user, $document->id, [...$input, 'rate' => '1.2', 'request_key' => (string) Str::ulid()]);
     expect($second->bill_amount)->toBe('12.00000000')->and(App\Models\Operational\TradeBill::sole()->outstanding)->toBe('77.00000000');
     expect($eur->fresh()->rate_to_default)->toBe('1.10000000');
+    App\Models\Primary\TenantSetting::create(['key' => 'money_decimal_places', 'value' => '2']);
+    $this->get($this->base.'/documents/'.$document->id)->assertOk()
+        ->assertSee('77.00 <span', false)->assertSee('1.000 PC');
 });
 
 it('rejects unknown approval operations before any database mutation', function () {

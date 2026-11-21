@@ -11,6 +11,7 @@ use App\Http\Requests\Tenant\UpdateAppearanceRequest;
 use App\Models\Primary\TenantSetting;
 use App\Services\Tenants\DashboardSearch;
 use App\Services\Tenants\TenantContextPresenter;
+use App\Support\MoneyDisplay;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -72,6 +73,7 @@ final class DashboardController extends Controller
         return view('tenant.settings', [
             'tenant' => tenant(),
             'settings' => TenantSetting::query()->orderBy('key')->get(),
+            'moneyDecimalPlaces' => MoneyDisplay::precision(),
             // A stored value is re-validated on the way out: a hand-edited row
             // must never reach the page's CSS.
             'primaryColor' => is_string($stored) && preg_match('/^#[0-9A-Fa-f]{6}$/', $stored) === 1
@@ -92,5 +94,19 @@ final class DashboardController extends Controller
         return redirect()
             ->route('tenant.settings')
             ->with('status', __('Appearance settings saved.'));
+    }
+
+    public function updateMoneySettings(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            MoneyDisplay::SETTING => ['required', 'integer', 'between:0,'.MoneyDisplay::MAX_PLACES],
+        ]);
+
+        TenantSetting::query()->updateOrCreate(
+            ['key' => MoneyDisplay::SETTING],
+            ['value' => (string) (int) $data[MoneyDisplay::SETTING]],
+        );
+
+        return redirect()->route('tenant.settings')->with('status', __('Money display settings saved.'));
     }
 }

@@ -22,7 +22,7 @@
                         @if ($resource === 'cashiers' && $record->is_default)<x-ui.badge tone="info">{{ __('Default') }}</x-ui.badge>@endif
                     </x-ui.table.cell>
                     <x-ui.table.cell>
-                        @if ($resource === 'accounts'){{ $record->accountType?->name }}@else<span dir="ltr" class="font-mono">@if (tenant_can('cashiers.view')){{ display_decimal($record->balance) }} @endif{{ $record->currency?->code }}</span>@endif
+                        @if ($resource === 'accounts'){{ $record->accountType?->name }}@else<span dir="ltr" class="font-mono">@if (tenant_can('cashiers.view')){{ display_money($record->balance) }} @endif{{ $record->currency?->code }}</span>@endif
                     </x-ui.table.cell>
                     <x-ui.table.cell><x-ui.badge :tone="$record->is_active ? 'success' : 'neutral'">{{ $record->is_active ? __('Active') : __('Inactive') }}</x-ui.badge></x-ui.table.cell>
                     <x-ui.table.cell><div class="flex flex-wrap gap-2">

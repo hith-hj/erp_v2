@@ -7,9 +7,12 @@ function decimal(value) {
     return BigInt(whole) * scale + BigInt(fraction.padEnd(8, '0'));
 }
 
-function format(value) {
-    const displayed = (value + 50000n) / 100000n;
-    return `${displayed / 1000n}.${String(displayed % 1000n).padStart(3, '0')}`;
+function format(value, places = 3) {
+    const displayScale = 10n ** BigInt(places);
+    const increment = scale / displayScale;
+    const displayed = (value + increment / 2n) / increment;
+    const whole = displayed / displayScale;
+    return places === 0 ? String(whole) : `${whole}.${String(displayed % displayScale).padStart(places, '0')}`;
 }
 
 export function lineAmount(row) {
@@ -38,7 +41,7 @@ export function availableQuantity(quantity, rate) {
     return format((stock + conversion / 2n) / conversion);
 }
 
-export default function tradeLines(initial, materialUnits, stock = null) {
+export default function tradeLines(initial, materialUnits, stock = null, moneyPlaces = 3) {
     return {
         rows: initial.length ? initial : [blank()], materialUnits, addCount: 5, gridColumns: 4,
         kind: stock?.kind ?? 'purchase', inventoryId: stock?.inventoryId ?? '',
@@ -109,8 +112,8 @@ export default function tradeLines(initial, materialUnits, stock = null) {
             const units = this.units(row);
             row.unit_id = (units.find(unit => unit.default)?.id ?? units[0]?.id) || '';
         },
-        lineTotal(row) { const amount = lineAmount(row); return amount === null ? '—' : format(amount); },
-        get total() { return format(this.rows.reduce((sum, row) => sum + (lineAmount(row) ?? 0n), 0n)); },
+        lineTotal(row) { const amount = lineAmount(row); return amount === null ? '—' : format(amount, moneyPlaces); },
+        get total() { return format(this.rows.reduce((sum, row) => sum + (lineAmount(row) ?? 0n), 0n), moneyPlaces); },
         add(count = 1) {
             const start = this.rows.length;
             const amount = Math.min(100 - start, Math.max(1, Math.min(30, Number(count) || 1)));

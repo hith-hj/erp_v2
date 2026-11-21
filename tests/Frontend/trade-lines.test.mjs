@@ -23,6 +23,13 @@ test('line totals round half up at eight places without floating point loss', ()
     assert.equal(table.lineTotal({quantity: '', unit_price: ''}), '—');
 });
 
+test('the money display setting controls draft totals from whole units through eight places', () => {
+    const rows = [{ quantity: '1', unit_price: '1.23500001' }];
+    assert.equal(tradeLines(rows, {}, null, 0).total, '1');
+    assert.equal(tradeLines(rows, {}, null, 2).lineTotal(rows[0]), '1.24');
+    assert.equal(tradeLines(rows, {}, null, 8).total, '1.23500001');
+});
+
 test('material change selects its default unit and rows stay within limits', () => {
     const table = tradeLines([], { m: [{ id: 'u1' }, { id: 'u2', default: true }] });
     table.$nextTick = callback => callback();
