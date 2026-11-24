@@ -25,7 +25,9 @@ it('provides help without business permissions or operational database queries',
     });
     $this->actingAs($this->user, 'tenant')->get($this->url)
         ->assertOk()->assertSee('User manual')->assertSee('Create purchases and sales')
-        ->assertViewHas('sections', fn ($sections) => $sections->count() === 10);
+        ->assertSee('Set up the Admin, Sales and Customers apps')
+        ->assertSee('Publish customer products and process app orders')
+        ->assertViewHas('sections', fn ($sections) => $sections->count() === 12);
     expect($queries)->toBe([]);
 });
 

@@ -11,6 +11,28 @@ return [
     'contents' => 'In this guide',
     'empty' => 'No matching topics. Try a module name or clear the search.',
     'sections' => [
+        'apps-setup' => [
+            'title' => 'Set up the Admin, Sales and Customers apps',
+            'intro' => 'App access depends on the tenant’s app grant, the user’s permissions and access to the selected operational database.',
+            'steps' => [
+                'Ask your central administrator to enable the apps you need under Tenants → your tenant → App access. Each app is enabled separately.',
+                'In the tenant workspace, select the operational database and grant app users access to it. Use a tenant admin account for the Admin app and give Sales users permission to create sale documents.',
+                'For each Customers app user, open Users → select the user → Customers app. Link the user to an active customer in the selected operational database.',
+                'Open Dashboard → App setup and scan the QR for your app. The app verifies the tenant and app type before sign-in. For an API trial before the mobile client is available, use the matching Postman collection supplied by your administrator.',
+                'Sign in with your own tenant account. Sign in again when your session expires. If the QR is missing, check the app grant. If access is denied, ask your administrator to check your role, database access and customer link where applicable.',
+            ],
+        ],
+        'apps-ordering' => [
+            'title' => 'Publish customer products and process app orders',
+            'intro' => 'Sales and Customers submissions appear as sale drafts in the web workspace. The Admin app supports read-only access to available records and reports.',
+            'steps' => [
+                'Set an active default inventory and a default currency in the selected operational database. Open each material and configure its default unit and any extra units customers can order.',
+                'Open Materials → select a material → Customer prices. Enter a price per orderable unit in the default currency. Clear a price to remove that unit from the catalogue. Staff need Customer prices → Edit to change prices and Materials → View to navigate to the tab.',
+                'In Customers, search the catalogue, choose a product and unit, enter the quantity and submit. The system applies the linked buyer, default inventory, default currency and the current catalogue price. If the default currency changes, set prices in the new currency.',
+                'In Sales, choose the customer, inventory and currency, then enter the materials, units, quantities and prices. Sales and Customers users can reopen the sale documents they created.',
+                'In the web workspace, open Purchases and sales, select the draft, review the details and save it to post the sale. Use the web workflow for approvals, payments and returns. If an app submission times out, check the document list or retry the existing submission to avoid creating a second draft.',
+            ],
+        ],
         'getting-started' => [
             'title' => 'Start with your workspace',
             'intro' => 'Business records belong to an operational database. Always check the selected database before entering data.',
