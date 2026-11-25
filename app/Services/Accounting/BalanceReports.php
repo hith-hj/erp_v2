@@ -73,7 +73,7 @@ final class BalanceReports
             $totals = [];
             $add = function ($row, string $field, string $amount) use (&$totals): void {
                 $key = $row->partner_id.'|'.$row->currency_id;
-                $totals[$key] ??= ['partner_id' => $row->partner_id, 'currency_id' => $row->currency_id, 'currency' => $row->currency_code, 'outstanding' => '0', 'credit' => '0', 'advance' => '0'];
+                $totals[$key] ??= ['partner_id' => $row->partner_id, 'currency_id' => $row->currency_id, 'currency' => $row->currency_code, 'outstanding' => '0', 'credit' => '0', 'advance' => '0', 'direct_received' => '0', 'direct_paid' => '0'];
                 $totals[$key][$field] = (string) BigDecimal::of($totals[$key][$field])->plus($amount)->toScale(8);
             };
             $db = DB::connection('operational');
@@ -104,6 +104,8 @@ final class BalanceReports
             foreach (app(PartnerBalances::class)->unallocated($names->keys()->all(), $end) as $advance) {
                 if ($advance['role'] === $kind) {
                     $add((object) $advance, 'advance', $advance['net']);
+                    $add((object) $advance, 'direct_received', $advance['received']);
+                    $add((object) $advance, 'direct_paid', $advance['paid']);
                 }
             }
             foreach ($totals as $key => $total) {
@@ -111,6 +113,7 @@ final class BalanceReports
                 $owed = BigDecimal::of($total[$kind === 'customer' ? 'outstanding' : 'credit'])->plus($advance->isNegative() ? $advance->negated() : '0');
                 $owe = BigDecimal::of($total[$kind === 'vendor' ? 'outstanding' : 'credit'])->plus($advance->isPositive() ? $advance : '0');
                 $rows[$key] = ['name' => $names[$total['partner_id']], 'currency_id' => $total['currency_id'], 'currency' => $total['currency'],
+                    'direct_received' => (string) BigDecimal::of($total['direct_received'])->toScale(8), 'direct_paid' => (string) BigDecimal::of($total['direct_paid'])->toScale(8),
                     'owed_to_us' => (string) $owed->toScale(8), 'we_owe' => (string) $owe->toScale(8), 'balance' => (string) $owed->minus($owe)->toScale(8)];
             }
         }

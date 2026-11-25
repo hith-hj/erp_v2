@@ -1286,5 +1286,13 @@
     "Price this customer request before posting it.": "Price this customer request before posting it.",
     "Select an available unit for this product.": "Select an available unit for this product.",
     "The material must be active.": "The material must be active.",
-    "Archive related price cards before archiving this currency or unit.": "Archive related price cards before archiving this currency or unit."
+    "Archive related price cards before archiving this currency or unit.": "Archive related price cards before archiving this currency or unit.",
+    "Balance charts": "Balance charts",
+    "Charts reflect the displayed rows and filters. Each currency has its own scale.": "Charts reflect the displayed rows and filters. Each currency has its own scale.",
+    "Negative balances extend left of zero.": "Negative balances extend left of zero.",
+    "Negative balances extend below zero.": "Negative balances extend below zero.",
+    "Direct cash movements": "Direct cash movements",
+    "Direct receipts": "Direct receipts",
+    "Direct payments": "Direct payments",
+    "Partner balances include direct receipts and payments outside trade documents, with reversals through the cutoff. Customer and vendor accounts remain separate.": "Partner balances include direct receipts and payments outside trade documents, with reversals through the cutoff. Customer and vendor accounts remain separate."
 }

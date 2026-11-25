@@ -115,6 +115,24 @@ it('keeps partner role and currency balances separate and renders the linked his
     $this->get($this->base.'/partners/'.$this->partner->id.'?role=invalid')->assertSessionHasErrors('role');
 });
 
+it('includes partners with only direct cash movements and dates their reversals correctly', function () {
+    $day = now()->toImmutable()->subDays(3)->startOfDay();
+    $this->travelTo($day);
+    app(PostPartnerCash::class)->handle($this->user, ($this->entry)(['amount' => '100']));
+    $this->travelTo($day->addDay());
+    $payment = app(PostPartnerCash::class)->handle($this->user, ($this->entry)(['kind' => 'payment', 'amount' => '25']));
+    $this->travelTo($day->addDays(2));
+    app(PostPartnerCash::class)->handle($this->user, ['reason' => 'Undo payment', 'request_key' => (string) Str::ulid()], $payment->id);
+    $reports = app(App\Services\Accounting\BalanceReports::class);
+    $before = array_values($reports->build($this->user, ['kind' => 'customer', 'cutoff' => $day->addDay()->toDateString()])['rows'])[0];
+    $after = array_values($reports->build($this->user, ['kind' => 'customer'])['rows'])[0];
+    expect(App\Models\Operational\TradeBill::count())->toBe(0)
+        ->and($before['direct_received'])->toBe('100.00000000')->and($before['direct_paid'])->toBe('25.00000000')
+        ->and($before['we_owe'])->toBe('75.00000000')->and($after['we_owe'])->toBe('100.00000000')
+        ->and($after['direct_paid'])->toBe('0.00000000');
+    $this->get($this->base.'/balance-reports?kind=customer')->assertOk()->assertSee('Finance partner')->assertSee('Direct cash movements');
+});
+
 it('requires financial and cash capabilities independently of contact access', function () {
     $role = Role::create(['name' => 'contacts', 'label' => 'Contacts']);
     $role->permissions()->attach(Permission::where('name', 'partners.view')->sole());

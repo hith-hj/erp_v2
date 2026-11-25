@@ -1350,5 +1350,13 @@
     "Price this customer request before posting it.": "يجب تسعير طلب الزبون من الإدارة قبل ترحيله.",
     "Select an available unit for this product.": "اختر وحدة متاحة لهذه المادة.",
     "The material must be active.": "يجب أن تكون المادة مفعلة.",
-    "Archive related price cards before archiving this currency or unit.": "أرشف بطاقات الأسعار المرتبطة قبل أرشفة هذه العملة أو الوحدة."
+    "Archive related price cards before archiving this currency or unit.": "أرشف بطاقات الأسعار المرتبطة قبل أرشفة هذه العملة أو الوحدة.",
+    "Balance charts": "الرسوم البيانية للأرصدة",
+    "Charts reflect the displayed rows and filters. Each currency has its own scale.": "الرسوم حسب الصفوف المعروضة والفلاتر الحالية، ولكل عملة مقياس مستقل.",
+    "Negative balances extend left of zero.": "الأرصدة السالبة تظهر يسار خط الصفر.",
+    "Negative balances extend below zero.": "الأرصدة السالبة تظهر أسفل خط الصفر.",
+    "Direct cash movements": "الحركات النقدية المباشرة",
+    "Direct receipts": "المقبوضات المباشرة",
+    "Direct payments": "المدفوعات المباشرة",
+    "Partner balances include direct receipts and payments outside trade documents, with reversals through the cutoff. Customer and vendor accounts remain separate.": "تشمل أرصدة الشركاء القبض والدفع المباشر خارج المستندات التجارية وعكسها حتى تاريخ التقرير، مع فصل حساب الزبون عن حساب المورد."
 }

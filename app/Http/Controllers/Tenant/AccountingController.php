@@ -18,10 +18,10 @@ final class AccountingController extends Controller
         $export = $request->routeIs('tenant.balance-reports.export');
         $data = $reports->build($request->user('tenant'), $request->validated(), $export);
         if ($export) {
-            return \App\Support\CsvDownload::make('balances.csv', ['Name', 'Currency', 'Owed to us', 'We owe', 'Balance', 'Cutoff'],
+            return \App\Support\CsvDownload::make('balances.csv', ['Name', 'Currency', 'Owed to us', 'We owe', 'Balance', 'Cutoff', 'Direct receipts', 'Direct payments'],
                 (function () use ($data) {
                     foreach ($data['rows'] as $row) {
-                        yield [$row['name'], $row['currency'], $row['owed_to_us'], $row['we_owe'], $row['balance'], $data['cutoff']];
+                        yield [$row['name'], $row['currency'], $row['owed_to_us'], $row['we_owe'], $row['balance'], $data['cutoff'], $row['direct_received'] ?? '', $row['direct_paid'] ?? ''];
                     }
                 })());
         }
