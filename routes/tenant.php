@@ -185,7 +185,7 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                     Route::{$verb}($path, [App\Http\Controllers\Tenant\ManufacturingController::class, $method])
                         ->defaults('manufacturingAbility', $ability)->name('manufacturing.'.$name)->can('manufacturing.'.$ability);
                 }
-                foreach (['accounts', 'cashiers'] as $resource) {
+                foreach (['cashiers'] as $resource) {
                     foreach ([
                         ['get', '', 'index', 'index', 'view'],
                         ['get', '/create', 'form', 'create', 'create'],
@@ -304,6 +304,7 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                     // never reached, because the parameter matches first and
                     // "create" would be looked up as a material id.
                     Route::get('/materials/{material}', 'show')->name('show')->can('materials.browse');
+                    Route::post('/materials/{material}/expenses', 'allocateExpense')->name('expenses.store')->can('materials.view')->can('accounting.allocate');
                     Route::get('/materials/{material}/move', 'moveForm')->name('move-form')->can('materials.update');
                     Route::patch('/materials/{material}/move', 'move')->name('move')->can('materials.update');
                     Route::post('/materials', 'store')->name('store')->can('materials.create');

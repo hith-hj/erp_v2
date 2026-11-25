@@ -18,7 +18,6 @@ final class AdminCatalogueController
         'inventories' => [Operational\Inventory::class, 'inventories.view', ['name', 'is_active', 'default_slot']],
         'stock-balances' => [Operational\StockBalance::class, 'inventories.view', ['inventory_id', 'material_id', 'quantity']],
         'stock-movements' => [Operational\StockMovement::class, 'stock.view', ['inventory_id', 'destination_id', 'material_id', 'kind', 'quantity', 'default_unit_id', 'reason']],
-        'accounts' => [Operational\Account::class, 'accounts.view', ['material_id', 'account_type_id', 'is_active']],
         'cashiers' => [Operational\Cashier::class, 'cashiers.view', ['name', 'currency_id', 'is_active']],
         'cash-postings' => [Operational\CashPosting::class, 'cash-postings.view', ['cashier_id', 'destination_id', 'currency_id', 'kind', 'amount']],
         'recipes' => [Operational\ManufacturingRecipe::class, 'manufacturing.view', ['name', 'material_id', 'unit_id', 'output_quantity']],

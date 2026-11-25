@@ -6,9 +6,7 @@ use App\Actions\Accounting\PostAccountingEntry;
 use App\Actions\Accounting\SaveBudgetReport;
 use App\Actions\Accounting\SaveCapital;
 use App\Actions\Finance\PostCash;
-use App\Models\Operational\Account;
 use App\Models\Operational\AccountingEntry;
-use App\Models\Operational\AccountType;
 use App\Models\Operational\BudgetReport;
 use App\Models\Operational\Capital;
 use App\Models\Operational\Cashier;
@@ -50,7 +48,6 @@ beforeEach(function () {
     $this->cashier = Cashier::create(['name' => 'Main safe', 'currency_id' => $this->currency->id, 'is_active' => true]);
     $this->expense = Expense::create(['name' => 'Labor']);
     $this->material = Material::create(['name' => 'Steel']);
-    $this->account = Account::create(['material_id' => $this->material->id, 'account_type_id' => AccountType::create(['name' => 'Manufacturing'])->id, 'is_active' => true]);
     $this->capital = app(SaveCapital::class)->handle($this->user, ['name' => 'Owner capital', 'version' => 0]);
     $this->entry = fn (array $overrides = []): array => array_replace([
         'kind' => 'capital-contribution', 'currency_id' => $this->currency->id, 'cashier_id' => $this->cashier->id,
@@ -190,7 +187,7 @@ it('saves period profit and loss from posting dates returns and net expenses wit
     app(PostAccountingEntry::class)->handle($this->user, ($this->entry)(array_replace($euroEntry,
         ['kind' => 'expense-receipt', 'expense_id' => $this->expense->id, 'amount' => '1.5'])));
     app(PostAccountingEntry::class)->handle($this->user, ['kind' => 'allocation', 'expense_id' => $this->expense->id,
-        'account_id' => $this->account->id, 'currency_id' => $this->currency->id, 'amount' => '90', 'reason' => 'Classification', 'request_key' => (string) Str::ulid()]);
+        'material_id' => $this->material->id, 'currency_id' => $this->currency->id, 'amount' => '90', 'reason' => 'Classification', 'request_key' => (string) Str::ulid()]);
     $input = ($this->budget)(['period_start' => now()->toDateString(), 'opening_inventory_value' => '100', 'inventory_value' => '195',
         'rates' => [$this->currency->id => '1', $eur->id => '2']]);
     $report = app(SaveBudgetReport::class)->handle($this->user, $input);
@@ -334,17 +331,53 @@ it('does not invent warehouse costs and enforces independent reporting access', 
 it('shows exact material cost allocations by currency and subtracts reversals', function () {
     $eur = Currency::create(['name' => 'Euro', 'code' => 'EUR', 'rate_to_default' => '2']);
     $allocate = fn (string $currency, string $amount) => app(PostAccountingEntry::class)->handle($this->user, [
-        'kind' => 'allocation', 'expense_id' => $this->expense->id, 'account_id' => $this->account->id,
+        'kind' => 'allocation', 'expense_id' => $this->expense->id, 'material_id' => $this->material->id,
         'currency_id' => $currency, 'amount' => $amount, 'reason' => 'Material costs', 'request_key' => (string) Str::ulid(),
     ]);
     $allocate($this->currency->id, '12.00000001');
     $reversed = $allocate($this->currency->id, '3');
     $allocate($eur->id, '7.25');
     app(PostAccountingEntry::class)->handle($this->user, ['reason' => 'Undo allocation', 'request_key' => (string) Str::ulid()], $reversed->id);
-    $accounts = app(App\Services\Finance\FinanceService::class)->materialAccounts($this->user, $this->material->id);
-    expect($accounts->first()->currency_balances[$this->currency->id]['amount'])->toBe('12.00000001')
-        ->and($accounts->first()->currency_balances[$eur->id]['amount'])->toBe('7.25000000');
+    $costs = app(App\Services\Accounting\MaterialCosts::class)->summary($this->user, $this->material->id);
+    expect($costs[0]['currencies'][$this->currency->id]['amount'])->toBe('12.00000001')
+        ->and($costs[0]['currencies'][$eur->id]['amount'])->toBe('7.25000000');
     $this->get($this->base.'/materials/'.$this->material->id.'?tab=costs')->assertOk()->assertSee('12.000')->assertSee('EUR');
+});
+
+it('allocates directly to a material and category without cost account setup', function () {
+    $this->get($this->base.'/accounting/create?kind=allocation&material_id='.$this->material->id)
+        ->assertOk()->assertSee('Steel')->assertSee('Labor')->assertDontSee('name="account_id"', false);
+    ($this->openContext)();
+    $payload = ['kind' => 'allocation', 'material_id' => $this->material->id, 'expense_id' => $this->expense->id,
+        'currency_id' => $this->currency->id, 'amount' => '4.125', 'reason' => 'Transport', 'request_key' => (string) Str::ulid()];
+    $entry = app(PostAccountingEntry::class)->handle($this->user, $payload);
+    expect($entry->material_id)->toBe($this->material->id)->and($entry->expense_id)->toBe($this->expense->id)
+        ->and($entry->cash_posting_id)->toBeNull()->and(CashPosting::count())->toBe(0);
+    $this->get($this->base.'/accounts')->assertNotFound();
+    $this->get($this->base.'/account-types')->assertNotFound();
+    ($this->openContext)();
+    $this->material->update(['is_active' => false]);
+    expect(fn () => app(PostAccountingEntry::class)->handle($this->user, array_replace($payload, ['request_key' => (string) Str::ulid()])))
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class);
+});
+
+it('posts an expense from the material page and returns to its costs tab', function () {
+    $url = $this->base.'/materials/'.$this->material->id;
+    $this->get($url.'?tab=costs')->assertOk()->assertSee($url.'/expenses', false)->assertSee('name="expense_id"', false);
+    $payload = ['expense_id' => $this->expense->id, 'currency_id' => $this->currency->id,
+        'amount' => '8.125', 'reason' => 'Delivery', 'request_key' => (string) Str::ulid(), '_material_tab' => 'costs',
+        'material_id' => (string) Str::ulid(), 'kind' => 'expense-payment'];
+    $this->post($url.'/expenses', $payload)->assertRedirect($url.'?tab=costs')->assertSessionHasNoErrors();
+    $this->post($url.'/expenses', $payload)->assertRedirect($url.'?tab=costs')->assertSessionHasNoErrors();
+    ($this->openContext)();
+    expect(AccountingEntry::count())->toBe(1)->and(AccountingEntry::sole()->material_id)->toBe($this->material->id)
+        ->and(AccountingEntry::sole()->kind)->toBe('allocation')->and(CashPosting::count())->toBe(0);
+    $this->get($url.'?tab=costs')->assertOk()->assertSee('8.125');
+    $this->from($url.'?tab=costs')->post($url.'/expenses', array_replace($payload, ['amount' => '-1']))
+        ->assertRedirect($url.'?tab=costs')->assertSessionHasErrors('amount');
+    $this->get($url.'?tab=costs')->assertOk()->assertSee('name="expense_id"', false);
+    $this->user->roles()->detach();
+    $this->post($url.'/expenses', $payload)->assertForbidden();
 });
 
 it('lists all material inventory pairs with exact current stock and zero filters', function () {
@@ -378,7 +411,7 @@ it('posts exact capital expense and allocation entries without changing producti
     app(PostAccountingEntry::class)->handle($this->user, ($this->entry)(['kind' => 'expense-payment', 'expense_id' => $this->expense->id, 'amount' => '10.12345678']));
     app(PostAccountingEntry::class)->handle($this->user, ($this->entry)(['kind' => 'expense-receipt', 'expense_id' => $this->expense->id, 'amount' => '1']));
     $allocation = app(PostAccountingEntry::class)->handle($this->user, [
-        'kind' => 'allocation', 'expense_id' => $this->expense->id, 'account_id' => $this->account->id,
+        'kind' => 'allocation', 'expense_id' => $this->expense->id, 'material_id' => $this->material->id,
         'currency_id' => $this->currency->id, 'amount' => '7.00000001', 'reason' => 'Cost classification', 'request_key' => (string) Str::ulid(),
     ]);
     expect($this->cashier->fresh()->balance)->toBe('91')->and(CashPosting::count())->toBe(3)
@@ -405,7 +438,7 @@ it('reverses linked cash and allocations exactly once and blocks standalone reve
 
 it('reverses allocations without cash and rejects reversing a spent capital contribution', function () {
     $allocation = app(PostAccountingEntry::class)->handle($this->user, ['kind' => 'allocation', 'expense_id' => $this->expense->id,
-        'account_id' => $this->account->id, 'currency_id' => $this->currency->id, 'amount' => '3.00000001',
+        'material_id' => $this->material->id, 'currency_id' => $this->currency->id, 'amount' => '3.00000001',
         'reason' => 'Allocation', 'request_key' => (string) Str::ulid()]);
     $reversal = app(PostAccountingEntry::class)->handle($this->user, ['reason' => 'Undo', 'request_key' => (string) Str::ulid()], $allocation->id);
     expect($reversal->cash_posting_id)->toBeNull()->and(CashPosting::count())->toBe(0);
@@ -446,11 +479,11 @@ it('rejects invalid amounts mismatched currencies and forged accounting targets'
 
 it('protects accounting references and capital versions', function () {
     app(PostAccountingEntry::class)->handle($this->user, [
-        'kind' => 'allocation', 'expense_id' => $this->expense->id, 'account_id' => $this->account->id,
+        'kind' => 'allocation', 'expense_id' => $this->expense->id, 'material_id' => $this->material->id,
         'currency_id' => $this->currency->id, 'amount' => '1', 'reason' => 'Allocate', 'request_key' => (string) Str::ulid(),
     ]);
     $this->delete($this->base.'/expenses/'.$this->expense->id, ['version' => 1])->assertSessionHasErrors('record');
-    $this->delete($this->base.'/accounts/'.$this->account->id, ['version' => 1])->assertSessionHasErrors('record');
+    $this->delete($this->base.'/materials/'.$this->material->id, ['version' => 1])->assertSessionHasErrors('record');
     $this->put($this->base.'/capital', ['name' => 'New name', 'version' => 1, 'amount' => '999'])->assertRedirect()->assertSessionHasNoErrors();
     $this->put($this->base.'/capital', ['name' => 'Stale', 'version' => 1])->assertStatus(409);
     ($this->openContext)();

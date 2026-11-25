@@ -8,11 +8,22 @@
         <p class="text-red-600">{{ __('Configure capital before recording contributions or withdrawals.') }}</p>
     @endif
     <x-ui.card :title="__('Entry details')">
+        @if (!str_starts_with($kind, 'capital-') && $expenses->isEmpty())
+            <div role="status" class="mb-4 space-y-2 rounded-lg border border-amber-300 p-3 text-sm dark:border-amber-700">
+                <p>{{ request()->filled('search') ? __('No expense categories match your search. Clear the search or add a category.') : __('No expense categories exist in this operational database. Add a category before posting an expense entry.') }}</p>
+                @if (request()->filled('search'))
+                    <x-ui.button :href="route('tenant.accounting.create', ['kind' => $kind])" variant="secondary">{{ __('Clear') }}</x-ui.button>
+                @endif
+                @if (tenant_can('expenses.create'))
+                    <x-ui.button :href="route('tenant.expenses.create')" variant="secondary" icon="plus-lg">{{ __('Add expense category') }}</x-ui.button>
+                @endif
+            </div>
+        @endif
         <form method="POST" action="{{ route('tenant.accounting.store') }}" class="space-y-4">
             @csrf<input type="hidden" name="kind" value="{{ $kind }}"><input type="hidden" name="request_key" value="{{ old('request_key', (string) \Illuminate\Support\Str::ulid()) }}">
             @if(!str_starts_with($kind, 'capital-'))<x-ui.select name="expense_id" :label="__('Expense category')" :options="$expenses" :placeholder="__('Select')" required />@endif
             @if($kind === 'allocation')
-                <x-ui.select name="account_id" :label="__('Material cost account')" :options="$accounts" :placeholder="__('Select')" required />
+                <x-ui.select name="material_id" :label="__('Material')" :options="$materials" :value="request('material_id')" :placeholder="__('Select')" required />
             @else
                 <x-ui.select name="cashier_id" :label="__('Cashier')" :options="$cashiers->mapWithKeys(fn ($c) => [$c->id => $c->name.' · '.$c->currency->code])" :placeholder="__('Select')" required />
             @endif

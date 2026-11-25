@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Actions\ReferenceData\SaveReferenceRecord;
 use App\Enums\ReferenceResource;
-use App\Models\Operational\AccountType;
 use App\Models\Operational\Currency;
 use App\Models\Operational\Partner;
 use App\Models\Operational\PartnerType;
@@ -59,7 +58,6 @@ it('supports reference CRUD with optimistic edits and archived code reservation'
     }
 })->with([
     ['units', Unit::class, ['name' => 'Kilogram', 'code' => 'KG']],
-    ['account-types', AccountType::class, ['name' => 'Operating']],
     ['expenses', App\Models\Operational\Expense::class, ['name' => 'Electricity']],
     ['partner-types', PartnerType::class, ['name' => 'Customer', 'code' => 'CUSTOMER']],
     ['currencies', Currency::class, ['name' => 'Dollar', 'code' => 'USD', 'rate_to_default' => '1']],
@@ -92,7 +90,7 @@ it('separates expense catalogue permissions and protects direct calls', function
     ($this->openReferenceContext)();
     $expense = App\Models\Operational\Expense::create(['name' => 'Rent']);
     $this->user->roles()->detach();
-    $this->user->permissions()->sync([Permission::where('name', 'account-types.*')->sole()->id]);
+    $this->user->permissions()->sync([Permission::where('name', 'units.*')->sole()->id]);
     $this->get($this->base.'/expenses')->assertForbidden();
     ($this->openReferenceContext)();
     expect(fn () => app(SaveReferenceRecord::class)->handle($this->user, ReferenceResource::EXPENSES, ['name' => 'Wages']))
@@ -222,7 +220,7 @@ it('creates batches atomically and preserves the batch form', function (string $
     $this->post($this->base.'/'.$resource.'/create-batch', ['rows' => $duplicates])->assertSessionHasErrors();
     ($this->openReferenceContext)();
     expect($class::count())->toBe(2);
-})->with(['units', 'account-types', 'partner-types', 'expenses']);
+})->with(['units', 'partner-types', 'expenses']);
 
 it('rolls back a partially written direct batch when a later row fails validation', function () {
     ($this->openReferenceContext)();

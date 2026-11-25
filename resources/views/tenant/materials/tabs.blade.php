@@ -11,7 +11,7 @@
     foreach ([
         'distribution' => ['inventories.view', 'Inventory distribution', 'boxes'],
         'movements' => ['stock.view', 'Stock movements', 'arrow-left-right'],
-        'costs' => ['accounts.view', 'Material cost accounts', 'journal-bookmark'],
+        'costs' => ['accounting.view', 'Material expense allocations', 'journal-bookmark'],
         'edit' => ['materials.update', 'Edit material', 'pencil'],
         'maintenance' => ['materials.delete', 'Record maintenance', 'gear'],
     ] as $key => [$permission, $label, $icon]) {

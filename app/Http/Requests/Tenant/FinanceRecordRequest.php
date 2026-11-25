@@ -17,6 +17,6 @@ final class FinanceRecordRequest extends FormRequest
 
     public function rules(): array
     {
-        return $this->route('financeResource') === 'accounts' ? FinanceRules::account($this->route('record')) : FinanceRules::cashier($this->route('record'));
+        return FinanceRules::cashier($this->route('record'));
     }
 }

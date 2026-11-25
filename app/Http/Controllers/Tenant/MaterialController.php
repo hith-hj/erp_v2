@@ -20,6 +20,14 @@ final class MaterialController extends Controller
 {
     public function __construct(private MaterialService $service) {}
 
+    public function allocateExpense(\App\Http\Requests\Tenant\MaterialExpenseRequest $request, string $material): RedirectResponse
+    {
+        app(\App\Services\Accounting\MaterialCosts::class)->allocate($request->user('tenant'), $material, $request->validated());
+
+        return redirect()->route('tenant.materials.show', ['material' => $material, 'tab' => 'costs'])
+            ->with('status', __('Accounting operation completed.'));
+    }
+
     public function index(MaterialIndexRequest $request): View
     {
         return view('tenant.materials.index', $this->service->index($request->user('tenant'), $request->validated()));

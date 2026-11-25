@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        foreach (['currencies', 'units', 'account_types', 'partner_types', 'partners', 'partner_details'] as $name) {
+        foreach (['currencies', 'units', 'partner_types', 'partners', 'partner_details'] as $name) {
             Schema::create($name, function (Blueprint $table) use ($name): void {
                 $table->ulid('id')->primary();
                 if ($name !== 'partner_details') {
@@ -62,7 +62,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        foreach (['partner_partner_type', 'partner_details', 'partners', 'partner_types', 'account_types', 'units', 'currencies'] as $table) {
+        foreach (['partner_partner_type', 'partner_details', 'partners', 'partner_types', 'units', 'currencies'] as $table) {
             Schema::dropIfExists($table);
         }
     }

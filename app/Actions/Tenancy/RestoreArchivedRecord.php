@@ -29,7 +29,6 @@ final class RestoreArchivedRecord
             }
             $dependencies = match (true) {
                 $record instanceof Models\Material => [[Models\Material::class, $record->parent_id]],
-                $record instanceof Models\Account => [[Models\Material::class, $record->material_id], [Models\AccountType::class, $record->account_type_id]],
                 $record instanceof Models\Cashier => [[Models\Currency::class, $record->currency_id]],
                 $record instanceof Models\StockBalance => [[Models\Material::class, $record->material_id], [Models\Inventory::class, $record->inventory_id]],
                 default => [],

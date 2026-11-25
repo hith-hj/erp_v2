@@ -1252,5 +1252,9 @@
     "Manual total for current page": "Manual total for current page",
     "Recalculate": "Recalculate",
     "Enter default-unit prices in the selected currency. Values update instantly for this page only; nothing is saved. Changing currency clears entered prices.": "Enter default-unit prices in the selected currency. Values update instantly for this page only; nothing is saved. Changing currency clears entered prices.",
-    "Manual total is incomplete. Check prices, currency and multiplier.": "Manual total is incomplete. Check prices, currency and multiplier."
+    "Manual total is incomplete. Check prices, currency and multiplier.": "Manual total is incomplete. Check prices, currency and multiplier.",
+    "No expense categories match your search. Clear the search or add a category.": "No expense categories match your search. Clear the search or add a category.",
+    "No expense categories exist in this operational database. Add a category before posting an expense entry.": "No expense categories exist in this operational database. Add a category before posting an expense entry.",
+    "Add expense category": "Add expense category",
+    "Material expense allocations": "Material expense allocations"
 }

@@ -3,7 +3,8 @@
 @section('actions')
     @if(tenant_can('accounting.export'))<x-ui.button variant="secondary" :href="route('tenant.accounting.export', request()->only('from','to','expense_id','search'))">{{ __('Export CSV') }}</x-ui.button><x-ui.button variant="secondary" onclick="window.print()">{{ __('Print') }}</x-ui.button>@endif
     @foreach(\App\Services\Accounting\AccountingRules::KINDS as $kind => $ability)
-        @if(tenant_can('accounting.'.$ability) && ($kind === 'allocation' ? tenant_can('accounts.view') : tenant_can('cash-postings.'.(in_array($kind, ['expense-receipt','capital-contribution']) ? 'deposit' : 'withdrawal'))))
+        @continue($kind === 'allocation')
+        @if(tenant_can('accounting.'.$ability) && ($kind === 'allocation' ? tenant_can('materials.view') : tenant_can('cash-postings.'.(in_array($kind, ['expense-receipt','capital-contribution']) ? 'deposit' : 'withdrawal'))))
             <x-ui.button variant="secondary" :href="route('tenant.accounting.create', ['kind' => $kind])">{{ __(\App\Services\Accounting\AccountingRules::LABELS[$kind]) }}</x-ui.button>
         @endif
     @endforeach
@@ -26,7 +27,7 @@
                 <x-ui.table.row>
                     <x-ui.table.cell>{{ workspace_datetime($entry->created_at) }}<div class="text-xs">{{ __(\App\Services\Accounting\AccountingRules::LABELS[$entry->kind]) }}</div><div class="text-xs font-mono">{{ $entry->id }}</div></x-ui.table.cell>
                     <x-ui.table.cell>{{ $entry->expense?->name ?? $entry->capital?->name }}
-                        @if($entry->account)<div class="text-xs">{{ $entry->account->material->name }} · {{ $entry->account->accountType->name }}</div>@endif
+                        @if($entry->material)<div class="text-xs">{{ $entry->material->name }}</div>@endif
                         @if($entry->cashPosting)<div class="text-xs">{{ $entry->cashPosting->cashier->name }}</div>@endif
                     </x-ui.table.cell>
                     <x-ui.table.cell>{{ display_money($entry->amount) }} {{ $entry->currency_code }}</x-ui.table.cell>

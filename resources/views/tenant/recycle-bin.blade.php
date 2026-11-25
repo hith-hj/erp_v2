@@ -22,8 +22,7 @@
             @forelse ($records as $record)
                 <x-ui.table.row>
                     <x-ui.table.cell>
-                        @if ($resource === 'accounts'){{ $record->material?->name }} / {{ $record->accountType?->name }}
-                        @elseif ($resource === 'assignments'){{ $record->inventory?->name }} / {{ $record->material?->name }}
+                        @if ($resource === 'assignments'){{ $record->inventory?->name }} / {{ $record->material?->name }}
                         @else{{ $record->getAttribute($resources[$resource][3]) ?: $record->id }}@endif
                         <div class="text-xs text-muted">{{ $record->id }}</div>
                     </x-ui.table.cell>

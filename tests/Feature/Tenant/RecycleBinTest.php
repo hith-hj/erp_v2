@@ -102,14 +102,12 @@ it('protects HTTP restoration and validates its submitted version', function () 
 
 it('restores inventory and financial cards and checks assignment dependencies', function () {
     $material = Material::create(['name' => 'Material']);
-    $type = App\Models\Operational\AccountType::create(['name' => 'Cost']);
     $currency = App\Models\Operational\Currency::create(['name' => 'Dollar', 'code' => 'USD', 'rate_to_default' => '1']);
     $inventory = App\Models\Operational\Inventory::create(['name' => 'Warehouse']);
     $cashier = App\Models\Operational\Cashier::create(['name' => 'Cash', 'currency_id' => $currency->id]);
-    $account = App\Models\Operational\Account::create(['material_id' => $material->id, 'account_type_id' => $type->id]);
     $assignment = App\Models\Operational\StockBalance::create(['material_id' => $material->id, 'inventory_id' => $inventory->id, 'quantity' => '0']);
     $bin = app(RecycleBin::class);
-    foreach (['inventories' => $inventory, 'cashiers' => $cashier, 'accounts' => $account, 'assignments' => $assignment] as $resource => $record) {
+    foreach (['inventories' => $inventory, 'cashiers' => $cashier, 'assignments' => $assignment] as $resource => $record) {
         $record->delete();
         $bin->restore($this->admin, $resource, $record->id, (int) $record->version);
         expect($record->fresh()->trashed())->toBeFalse();

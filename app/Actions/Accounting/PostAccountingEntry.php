@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Actions\Accounting;
 
 use App\Actions\Finance\PostCash;
-use App\Models\Operational\Account;
 use App\Models\Operational\AccountingEntry;
 use App\Models\Operational\Capital;
 use App\Models\Operational\Cashier;
 use App\Models\Operational\CashPosting;
 use App\Models\Operational\Currency;
 use App\Models\Operational\Expense;
+use App\Models\Operational\Material;
 use App\Models\Primary\User;
 use App\Services\Accounting\AccountingRules;
 use App\Services\Finance\TradeRetry;
@@ -46,7 +46,7 @@ final class PostAccountingEntry
                 $cash = $original->cash_posting_id === null ? null : $this->reverseCash($actor, $original, $data, $fingerprint);
 
                 return AccountingEntry::create([
-                    ...$original->only(['expense_id', 'account_id', 'capital_id', 'currency_id', 'currency_code', 'rate_base_id', 'currency_rate', 'amount']),
+                    ...$original->only(['expense_id', 'material_id', 'capital_id', 'currency_id', 'currency_code', 'rate_base_id', 'currency_rate', 'amount']),
                     'kind' => 'reversal', 'cash_posting_id' => $cash?->id, 'reverses_id' => $original->id,
                     'reason' => $data['reason'], 'request_key' => $data['request_key'], 'fingerprint' => $fingerprint, 'created_by_user_id' => $actor->id,
                 ]);
@@ -55,8 +55,8 @@ final class PostAccountingEntry
             $allocation = $data['kind'] === 'allocation';
             $capitalKind = str_starts_with($data['kind'], 'capital-');
             if ($allocation) {
-                app(OperationalAccess::class)->authorize($actor, 'accounts.view');
-                $account = Account::query()->where('is_active', true)->lockForUpdate()->findOrFail($data['account_id']);
+                app(OperationalAccess::class)->authorize($actor, 'materials.view');
+                $material = Material::query()->where('is_active', true)->lockForUpdate()->findOrFail($data['material_id']);
             }
             // Same currency lock order as trade settlement / currency maintenance.
             $currencies = Currency::query()->orderBy('id')->lockForUpdate()->get();
@@ -83,7 +83,7 @@ final class PostAccountingEntry
             ]);
 
             return AccountingEntry::create([
-                'kind' => $data['kind'], 'expense_id' => $expense?->id, 'account_id' => $allocation ? $account->id : null,
+                'kind' => $data['kind'], 'expense_id' => $expense?->id, 'material_id' => $allocation ? $material->id : null,
                 'capital_id' => $capital?->id, 'currency_id' => $currency->id, 'currency_code' => $currency->code,
                 'rate_base_id' => $base->id, 'currency_rate' => $currency->rate_to_default,
                 'amount' => (string) BigDecimal::of($data['amount'])->toScale(8), 'cash_posting_id' => $cash?->id,

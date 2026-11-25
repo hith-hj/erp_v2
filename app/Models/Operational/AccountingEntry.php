@@ -10,7 +10,7 @@ use LogicException;
 
 final class AccountingEntry extends OperationalModel
 {
-    protected $fillable = ['kind', 'expense_id', 'account_id', 'capital_id', 'currency_id', 'currency_code',
+    protected $fillable = ['kind', 'expense_id', 'material_id', 'capital_id', 'currency_id', 'currency_code',
         'rate_base_id', 'currency_rate', 'amount', 'cash_posting_id', 'reverses_id', 'reason', 'request_key', 'fingerprint', 'created_by_user_id'];
 
     protected static function boot(): void
@@ -26,9 +26,9 @@ final class AccountingEntry extends OperationalModel
         return $this->belongsTo(Expense::class)->withTrashed();
     }
 
-    public function account(): BelongsTo
+    public function material(): BelongsTo
     {
-        return $this->belongsTo(Account::class)->withTrashed();
+        return $this->belongsTo(Material::class)->withTrashed();
     }
 
     public function capital(): BelongsTo

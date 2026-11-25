@@ -18,16 +18,6 @@ final class FinanceRules
         ];
     }
 
-    public static function account(?string $id = null): array
-    {
-        return [
-            'material_id' => ['required', 'ulid'],
-            'account_type_id' => ['required', 'ulid'],
-            'is_active' => ['required', 'boolean'],
-            ...($id === null ? [] : ['version' => ['required', 'integer', 'min:1']]),
-        ];
-    }
-
     public static function reversal(): array
     {
         return [

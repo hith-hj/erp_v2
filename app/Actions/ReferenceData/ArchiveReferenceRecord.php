@@ -28,9 +28,6 @@ final class ArchiveReferenceRecord
             if ($record instanceof Currency && \App\Models\Operational\Cashier::withTrashed()->where('currency_id', $id)->exists()) {
                 throw ValidationException::withMessages(['record' => __('A currency used by cashiers cannot be archived.')]);
             }
-            if ($record instanceof \App\Models\Operational\AccountType && \App\Models\Operational\Account::withTrashed()->where('account_type_id', $id)->exists()) {
-                throw ValidationException::withMessages(['record' => __('An account type used by material accounts cannot be archived.')]);
-            }
             if ($record instanceof Currency && $record->is_default) {
                 throw ValidationException::withMessages(['record' => __('The default currency cannot be archived.')]);
             }

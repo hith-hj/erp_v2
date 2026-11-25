@@ -10,14 +10,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('accounts', function (Blueprint $table): void {
-            $table->ulid('id')->primary();
-            $table->foreignUlid('material_id')->constrained('materials')->restrictOnDelete();
-            $table->foreignUlid('account_type_id')->constrained('account_types')->restrictOnDelete();
-            $table->boolean('is_active')->default(true)->index();
-            $table->unique(['material_id', 'account_type_id']);
-            $this->metadata($table);
-        });
         Schema::create('cashiers', function (Blueprint $table): void {
             $table->ulid('id')->primary();
             $table->string('name')->unique();
@@ -49,7 +41,6 @@ return new class extends Migration
     {
         Schema::dropIfExists('cash_postings');
         Schema::dropIfExists('cashiers');
-        Schema::dropIfExists('accounts');
     }
 
     private function metadata(Blueprint $table): void

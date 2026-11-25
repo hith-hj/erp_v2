@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services\Reporting;
 
 use App\Enums\ReferenceResource;
-use App\Models\Operational\Account;
 use App\Models\Operational\Cashier;
 use App\Models\Operational\Inventory;
 use App\Models\Operational\Material;
@@ -18,7 +17,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class CatalogueExport
 {
-    public const RESOURCES = ['materials', 'inventories', 'cashiers', 'accounts', 'currencies', 'units', 'partners', 'partner-types', 'account-types', 'expenses'];
+    public const RESOURCES = ['materials', 'inventories', 'cashiers', 'currencies', 'units', 'partners', 'partner-types', 'expenses'];
 
     public static function rules(): array
     {
@@ -50,24 +49,20 @@ final class CatalogueExport
         $reference = ReferenceResource::tryFrom($resource);
         $model = $reference?->model() ?? match ($resource) {
             'materials' => Material::class, 'inventories' => Inventory::class,
-            'cashiers' => Cashier::class, 'accounts' => Account::class,
+            'cashiers' => Cashier::class,
         };
         $query = $model::query();
-        if ($resource === 'accounts') {
-            $query->with(['material', 'accountType'])->when($filters['search'] ?? null,
-                fn ($q, $search) => $q->where(fn ($q) => $q->whereHas('material', fn ($m) => $m->where('name', 'like', '%'.$search.'%'))
-                    ->orWhereHas('accountType', fn ($t) => $t->where('name', 'like', '%'.$search.'%'))));
-        } else {
-            $query->when($filters['search'] ?? null, fn ($q, $search) => $q->where(function ($q) use ($search, $reference): void {
-                $q->where('name', 'like', '%'.$search.'%');
-                if ($q->getModel() instanceof Material) {
-                    $q->orWhere('description', 'like', '%'.$search.'%');
-                }
-                if ($reference?->hasCode()) {
-                    $q->orWhere('code', 'like', '%'.$search.'%');
-                }
-            }));
-        }
+
+        $query->when($filters['search'] ?? null, fn ($q, $search) => $q->where(function ($q) use ($search, $reference): void {
+            $q->where('name', 'like', '%'.$search.'%');
+            if ($q->getModel() instanceof Material) {
+                $q->orWhere('description', 'like', '%'.$search.'%');
+            }
+            if ($reference?->hasCode()) {
+                $q->orWhere('code', 'like', '%'.$search.'%');
+            }
+        }));
+
         if ($resource === 'materials') {
             $query->with(['parent', 'defaultUnitMapping.defaultUnit']);
         } elseif ($resource === 'cashiers') {
@@ -81,7 +76,6 @@ final class CatalogueExport
             'materials' => ['Description', 'Type', 'Parent', 'Default unit', 'Active'],
             'inventories' => ['Active', 'Default'],
             'cashiers' => ['Currency', 'Active', 'Default'],
-            'accounts' => ['Account type', 'Active'],
             'currencies' => ['Code', 'Rate', 'Default'],
             'partners' => ['Code', 'Active', 'Types', 'First name', 'Last name', 'Email', 'Phone', 'Address', 'Tax number', 'Notes'],
             default => $reference?->hasCode() ? ['Code'] : [],
@@ -92,7 +86,6 @@ final class CatalogueExport
                     'materials' => [$row->description, $row->type, $row->parent?->name, $row->defaultUnitMapping?->defaultUnit?->code, (int) $row->is_active],
                     'inventories' => [(int) $row->is_active, (int) $row->is_default],
                     'cashiers' => [$row->currency?->code, (int) $row->is_active, (int) $row->is_default],
-                    'accounts' => [$row->accountType?->name, (int) $row->is_active],
                     'currencies' => [$row->code, $row->rate_to_default, (int) $row->is_default],
                     'partners' => [$row->code, (int) $row->is_active, $row->types->pluck('code')->sort()->join('|'),
                         $row->details?->first_name, $row->details?->last_name, $row->details?->email, $row->details?->phone,
@@ -100,7 +93,7 @@ final class CatalogueExport
                     'units', 'partner-types' => [$row->code],
                     default => [],
                 };
-                yield [$row->id, $resource === 'accounts' ? $row->material?->name : $row->name, ...$values, $row->created_at?->toDateTimeString()];
+                yield [$row->id, $row->name, ...$values, $row->created_at?->toDateTimeString()];
             }
         })();
 

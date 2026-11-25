@@ -1316,5 +1316,9 @@
     "Manual total for current page": "الإجمالي اليدوي للصفحة الحالية",
     "Recalculate": "إعادة الحساب",
     "Enter default-unit prices in the selected currency. Values update instantly for this page only; nothing is saved. Changing currency clears entered prices.": "أدخل أسعار الوحدة الافتراضية بالعملة المختارة. تتحدث قيم الصفحة الحالية فوراً دون حفظ. تغيير العملة يمسح الأسعار المدخلة.",
-    "Manual total is incomplete. Check prices, currency and multiplier.": "الإجمالي اليدوي غير مكتمل. تحقق من الأسعار والعملة ومعامل التقييم."
+    "Manual total is incomplete. Check prices, currency and multiplier.": "الإجمالي اليدوي غير مكتمل. تحقق من الأسعار والعملة ومعامل التقييم.",
+    "No expense categories match your search. Clear the search or add a category.": "لا توجد فئات مصاريف مطابقة للبحث. امسح البحث أو أضف فئة.",
+    "No expense categories exist in this operational database. Add a category before posting an expense entry.": "لا توجد فئات مصاريف في قاعدة التشغيل الحالية. أضف فئة قبل تسجيل قيد مصروف.",
+    "Add expense category": "إضافة فئة مصروف",
+    "Material expense allocations": "توزيعات مصاريف المادة"
 }

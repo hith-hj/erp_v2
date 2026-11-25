@@ -15,7 +15,7 @@ final class MaterialService
 {
     public function index(User $actor, array $filters = []): array
     {
-        app(OperationalAccess::class)->authorize($actor, \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('materials.view') ? 'materials.view' : 'accounts.view');
+        app(OperationalAccess::class)->authorize($actor, 'materials.view');
 
         $reader = app(MaterialReader::class);
         $treeView = ($filters['view'] ?? null) === 'tree';
@@ -26,7 +26,7 @@ final class MaterialService
 
     public function form(User $actor, ?string $id = null, array $filters = []): array
     {
-        app(OperationalAccess::class)->authorize($actor, $id === null ? 'materials.create' : (\Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('materials.view') ? 'materials.view' : 'accounts.view'));
+        app(OperationalAccess::class)->authorize($actor, $id === null ? 'materials.create' : ('materials.view'));
 
         $material = $id === null ? null : app(MaterialReader::class)->findOrFail($id);
         $selectedParent = $id === null && isset($filters['parent_id'])
@@ -36,13 +36,15 @@ final class MaterialService
             ? $this->parentOptions($id, $selectedParent, $filters)
             : collect();
 
-        return [
+        $allocationChoices = $id !== null && \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('accounting.allocate')
+            ? app(\App\Services\Accounting\MaterialCosts::class)->choices($actor) : [];
+
+        return $allocationChoices + [
             'material' => $material,
             'parents' => $parents,
             'selectedParent' => $selectedParent,
-            'costAccounts' => $id !== null && \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('accounts.view')
-                ? app(\App\Services\Finance\FinanceService::class)->materialAccounts($actor, $id)
-                : null,
+            'materialCosts' => $id !== null && \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('accounting.view')
+                ? app(\App\Services\Accounting\MaterialCosts::class)->summary($actor, $id) : null,
             'operationalDatabase' => operationalDatabase(),
         ];
     }

@@ -23,7 +23,6 @@ final class RecycleBin
             'materials' => [Models\Material::class, __('Materials'), 'materials', 'name', true],
             'inventories' => [Models\Inventory::class, __('Inventories'), 'inventories', 'name', true],
             'cashiers' => [Models\Cashier::class, __('Cashiers'), 'cashiers', 'name', true],
-            'accounts' => [Models\Account::class, __('Material cost accounts'), 'accounts', 'id', true],
             'assignments' => [Models\StockBalance::class, __('Inventory assignments'), 'inventories', 'id', true],
             'documents' => [Models\TradeDocument::class, __('Purchases and sales'), 'documents', 'reference', false],
             'recipes' => [Models\ManufacturingRecipe::class, __('Recipes'), 'manufacturing', 'name', false],
@@ -47,7 +46,6 @@ final class RecycleBin
         [$model, , , $column] = $this->authorize($actor, $resource);
 
         return $model::onlyTrashed()
-            ->when($resource === 'accounts', fn ($query) => $query->with(['material', 'accountType']))
             ->when($resource === 'assignments', fn ($query) => $query->with(['material', 'inventory']))
             ->when($search !== '', fn ($query) => $query->where($column, 'like', '%'.$search.'%'))
             ->orderByDesc('deleted_at')->orderByDesc('id')->paginate(25)->withQueryString();

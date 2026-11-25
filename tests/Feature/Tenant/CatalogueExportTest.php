@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Models\Operational\Account;
-use App\Models\Operational\AccountType;
 use App\Models\Operational\Cashier;
 use App\Models\Operational\Currency;
 use App\Models\Operational\Inventory;
@@ -40,7 +38,6 @@ beforeEach(function () {
     $this->currency = Currency::create(['name' => 'Dollar', 'code' => 'USD', 'rate_to_default' => '1.12345678']);
     Inventory::create(['name' => 'Warehouse', 'is_active' => true]);
     Cashier::create(['name' => 'Safe', 'currency_id' => $this->currency->id, 'is_active' => true]);
-    Account::create(['material_id' => $this->material->id, 'account_type_id' => AccountType::create(['name' => 'Labor'])->id, 'is_active' => true]);
     Unit::create(['name' => 'Piece', 'code' => 'PC']);
     Partner::create(['name' => 'Supplier', 'code' => 'SUP', 'is_active' => true]);
 });

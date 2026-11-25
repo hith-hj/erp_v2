@@ -52,7 +52,6 @@ final class RbacSeeder extends Seeder
             'customer-catalogue.*',
             'documents.*',
             'manufacturing.*',
-            'accounts.*',
             'cashiers.*',
             'cash-postings.*',
             'inventories.*',
@@ -61,7 +60,6 @@ final class RbacSeeder extends Seeder
             'units.*',
             'partners.*',
             'partner-types.*',
-            'account-types.*',
             'expenses.*',
             'databases.*',
             'settings.*',
@@ -73,7 +71,7 @@ final class RbacSeeder extends Seeder
             'units.view', 'units.create', 'units.update',
             'partners.view', 'partners.create', 'partners.update', 'partner-types.view',
             'currencies.view', 'inventories.view',
-            'accounts.view', 'account-types.view',
+
             'documents.view', 'documents.create', 'documents.update',
         ],
         'cash-manager' => [
@@ -107,8 +105,8 @@ final class RbacSeeder extends Seeder
         'accountant' => [
             'feedback.create',
             'accounting.view', 'accounting.allocate', 'accounting.export',
-            'accounts.view', 'expenses.view', 'expenses.create', 'expenses.update',
-            'account-types.view', 'currencies.view', 'cashiers.view', 'cash-postings.view',
+            'expenses.view', 'expenses.create', 'expenses.update',
+            'currencies.view', 'cashiers.view', 'cash-postings.view',
             'partners.view', 'partner-finance.view', 'documents.view', 'documents.check', 'documents.audit',
             'ledgers.view', 'ledgers.export', 'budgets.view', 'budgets.create', 'budgets.export',
             'inventories.view', 'materials.view', 'material-reports.view', 'material-reports.export',

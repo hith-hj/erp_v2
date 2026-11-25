@@ -1,5 +1,5 @@
 @extends('layouts.tenant')
-@php($title = $resource === 'accounts' ? __('Material cost accounts') : __('Cashiers'))
+@php($title = __('Cashiers'))
 @section('heading', $title)
 @section('actions')
     <x-ui.catalogue-export :resource="$resource" />
@@ -7,12 +7,12 @@
 @endsection
 @section('content')
     <div class="space-y-5">
-        <x-ui.resource-header :title="$title" :icon="$resource === 'accounts' ? 'journal-bookmark' : 'safe'" :eyebrow="__('Operations')" :description="$resource === 'accounts' ? __('Classify material costs for expenses and manufacturing.') : __('Open a cashier to review its balance and cash history.')" />
+        <x-ui.resource-header :title="$title" :icon="'safe'" :eyebrow="__('Operations')" :description="__('Open a cashier to review its balance and cash history.')" />
         <x-ui.table.toolbar />
         <x-ui.table>
             <x-slot:head><tr>
-                <x-ui.table.heading>{{ $resource === 'accounts' ? __('Material') : __('Name') }}</x-ui.table.heading>
-                <x-ui.table.heading>{{ $resource === 'accounts' ? __('Account type') : (tenant_can('cashiers.view') ? __('Balance') : __('Currency')) }}</x-ui.table.heading>
+                <x-ui.table.heading>{{ __('Name') }}</x-ui.table.heading>
+                <x-ui.table.heading>{{ tenant_can('cashiers.view') ? __('Balance') : __('Currency') }}</x-ui.table.heading>
                 <x-ui.table.heading>{{ __('Status') }}</x-ui.table.heading>
                 <x-ui.table.heading>{{ __('Actions') }}</x-ui.table.heading>
             </tr></x-slot:head>
@@ -22,15 +22,12 @@
                         @if ($resource === 'cashiers' && $record->is_default)<x-ui.badge tone="info">{{ __('Default') }}</x-ui.badge>@endif
                     </x-ui.table.cell>
                     <x-ui.table.cell>
-                        @if ($resource === 'accounts'){{ $record->accountType?->name }}@else<span dir="ltr" class="font-mono">@if (tenant_can('cashiers.view')){{ display_money($record->balance) }} @endif{{ $record->currency?->code }}</span>@endif
+                        <span dir="ltr" class="font-mono">@if (tenant_can('cashiers.view')){{ display_money($record->balance) }} @endif{{ $record->currency?->code }}</span>
                     </x-ui.table.cell>
                     <x-ui.table.cell><x-ui.badge :tone="$record->is_active ? 'success' : 'neutral'">{{ $record->is_active ? __('Active') : __('Inactive') }}</x-ui.badge></x-ui.table.cell>
                     <x-ui.table.cell><div class="flex flex-wrap gap-2">
                         @if (tenant_can($resource.'.update'))<x-ui.button :href="route('tenant.'.$resource.'.edit', $record->id)" variant="secondary" size="sm">{{ __('Edit') }}</x-ui.button>@endif
                         @if ($resource === 'cashiers')<x-ui.button :href="route('tenant.cashiers.show', $record->id)" variant="ghost" size="sm">{{ __('Open cashier') }}</x-ui.button>@endif
-                        @if ($resource === 'accounts' && tenant_can($resource.'.delete'))
-                            <form method="POST" action="{{ route('tenant.'.$resource.'.destroy', $record->id) }}" data-confirm="{{ __('Archive this record?') }}">@csrf @method('DELETE')<input type="hidden" name="version" value="{{ $record->version }}"><x-ui.button type="submit" variant="outline-danger" size="sm">{{ __('Archive') }}</x-ui.button></form>
-                        @endif
                     </div></x-ui.table.cell>
                 </x-ui.table.row>
             @empty

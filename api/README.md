@@ -28,4 +28,6 @@ Use `GET {api_base_url}/catalogue?search=...` with a Customers token. The respon
 
 To create an order draft, submit `request_key` and `lines` containing `material_id`, `quantity`, and an optional `unit_id`. The server takes the buyer from the customer account and uses the active default inventory, default currency, and current catalogue price. It uses the material's default unit when `unit_id` is omitted. Repeat requests with the same key and payload return the original draft at its recorded price.
 
-The Admin catalogue currently exposes materials, material units, inventories, balances, stock movements, accounts, cashiers, cash postings, recipes, production runs, budgets, currencies, partners, units, partner types, account types, and expense categories. It also offers accounting activity, cash ledger, material statistics, and per-material inventory distribution.
+The Admin catalogue currently exposes materials, material units, inventories, balances, stock movements, cashiers, cash postings, recipes, production runs, budgets, currencies, partners, units, partner types, and expense categories. It also offers accounting activity, cash ledger, material statistics, and per-material inventory distribution.
+
+Accounting allocations accept material_id and expense_id directly. Material cost accounts and account-type catalogue endpoints have been removed; no compatibility aliases are provided.

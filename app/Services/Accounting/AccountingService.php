@@ -7,13 +7,13 @@ namespace App\Services\Accounting;
 use App\Actions\Accounting\PostAccountingEntry;
 use App\Actions\Accounting\SaveBudgetReport;
 use App\Actions\Accounting\SaveCapital;
-use App\Models\Operational\Account;
 use App\Models\Operational\AccountingEntry;
 use App\Models\Operational\BudgetReport;
 use App\Models\Operational\Capital;
 use App\Models\Operational\Cashier;
 use App\Models\Operational\Currency;
 use App\Models\Operational\Expense;
+use App\Models\Operational\Material;
 use App\Models\Primary\User;
 use App\Services\Tenancy\OperationalAccess;
 use App\Support\WorkspaceTime;
@@ -48,7 +48,7 @@ final class AccountingService
     {
         app(OperationalAccess::class)->authorize($actor, 'accounting.view');
         $filters = Validator::make($input, AccountingRules::filters())->validate();
-        $entries = $this->entries($filters)->with(['expense', 'capital', 'account.material', 'account.accountType', 'reversal', 'original', 'cashPosting.cashier'])
+        $entries = $this->entries($filters)->with(['expense', 'capital', 'material', 'reversal', 'original', 'cashPosting.cashier'])
             ->orderByDesc('id')->paginate(25)->withQueryString();
         $summary = [];
         // One paged list and one exact, bounded-memory stream; no per-row queries.
@@ -89,7 +89,7 @@ final class AccountingService
         abort_unless(isset(AccountingRules::KINDS[$kind]), 404);
         app(OperationalAccess::class)->authorize($actor, 'accounting.'.AccountingRules::KINDS[$kind]);
         if ($kind === 'allocation') {
-            app(OperationalAccess::class)->authorize($actor, 'accounts.view');
+            app(OperationalAccess::class)->authorize($actor, 'materials.view');
         } else {
             app(OperationalAccess::class)->authorize($actor, 'cash-postings.'.(in_array($kind, ['capital-contribution', 'expense-receipt'], true) ? 'deposit' : 'withdrawal'));
         }
@@ -97,13 +97,16 @@ final class AccountingService
         $search = $filters['search'] ?? null;
         $expenses = str_starts_with($kind, 'capital-') ? collect() : Expense::query()
             ->when($search, fn ($q) => $q->where('name', 'like', '%'.$search.'%'))->orderBy('name')->limit(100)->pluck('name', 'id');
-        $accounts = $kind !== 'allocation' ? collect() : Account::query()->where('is_active', true)->with(['material', 'accountType'])
-            ->when($search, fn ($q) => $q->whereHas('material', fn ($q) => $q->where('name', 'like', '%'.$search.'%')))
-            ->orderBy('id')->limit(100)->get()->mapWithKeys(fn ($a) => [$a->id => $a->material->name.' · '.$a->accountType->name]);
+        $materials = $kind !== 'allocation' ? collect() : Material::query()->where('is_active', true)
+            ->when($search, fn ($q) => $q->where('name', 'like', '%'.$search.'%'))->orderBy('name')->limit(100)->pluck('name', 'id');
+        if ($kind === 'allocation' && ! empty($filters['material_id'])) {
+            $selected = Material::query()->where('is_active', true)->findOrFail($filters['material_id']);
+            $materials->put($selected->id, $selected->name);
+        }
         $cashiers = $kind === 'allocation' ? collect() : Cashier::query()->where('is_active', true)->with('currency')
             ->when($search, fn ($q) => $q->where('name', 'like', '%'.$search.'%'))->orderBy('name')->limit(100)->get();
 
-        return compact('kind', 'expenses', 'accounts', 'cashiers') + ['currencies' => Currency::query()->orderBy('name')->limit(100)->get(),
+        return compact('kind', 'expenses', 'materials', 'cashiers') + ['currencies' => Currency::query()->orderBy('name')->limit(100)->get(),
             'capital' => Capital::query()->where('slot', 1)->first()];
     }
 
@@ -240,6 +243,7 @@ final class AccountingService
     private function entries(array $filters): Builder
     {
         return AccountingEntry::query()
+            ->when($filters['material_id'] ?? null, fn ($q, $id) => $q->where('accounting_entries.material_id', $id))
             ->when($filters['expense_id'] ?? null, fn ($q, $id) => $q->where('accounting_entries.expense_id', $id))
             ->when($filters['from'] ?? null, fn ($q, $date) => $q->where('accounting_entries.created_at', '>=', WorkspaceTime::start($date)))
             ->when($filters['to'] ?? null, fn ($q, $date) => $q->where('accounting_entries.created_at', '<=', WorkspaceTime::end($date)))

@@ -20,7 +20,7 @@ return new class extends Migration
             $table->ulid('id')->primary();
             $table->string('kind', 24)->index();
             $table->foreignUlid('expense_id')->nullable()->constrained('expenses')->restrictOnDelete();
-            $table->foreignUlid('account_id')->nullable()->constrained('accounts')->restrictOnDelete();
+            $table->foreignUlid('material_id')->nullable()->constrained('materials')->restrictOnDelete();
             $table->foreignUlid('capital_id')->nullable()->constrained('capitals')->restrictOnDelete();
             $table->foreignUlid('currency_id')->constrained('currencies')->restrictOnDelete();
             $table->string('currency_code', 32);
@@ -35,6 +35,7 @@ return new class extends Migration
             $table->string('fingerprint', 64);
             $this->metadata($table);
             $table->index(['expense_id', 'created_at']);
+            $table->index(['material_id', 'created_at']);
             $table->index(['capital_id', 'created_at']);
             $table->index(['currency_id', 'created_at']);
         });

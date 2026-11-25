@@ -18,7 +18,7 @@ final class AdminReportController
     {
         $data = $accounting->index($request->user('tenant'), $request->query());
         $data['entries']->through(fn ($entry) => $entry->only([
-            'id', 'kind', 'expense_id', 'account_id', 'capital_id', 'currency_id',
+            'id', 'kind', 'expense_id', 'material_id', 'capital_id', 'currency_id',
             'currency_code', 'currency_rate', 'amount', 'cash_posting_id', 'reverses_id', 'reason', 'created_at',
         ]));
 

@@ -3,10 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\Finance\PostCash;
-use App\Actions\Finance\SaveAccount;
 use App\Actions\Finance\SaveCashier;
-use App\Models\Operational\Account;
-use App\Models\Operational\AccountType;
 use App\Models\Operational\Cashier;
 use App\Models\Operational\CashPosting;
 use App\Models\Operational\Currency;
@@ -39,7 +36,6 @@ beforeEach(function () {
     $this->source = Cashier::create(['name' => 'Main safe', 'currency_id' => $this->currency->id, 'is_active' => true]);
     $this->destination = Cashier::create(['name' => 'Branch safe', 'currency_id' => $this->currency->id, 'is_active' => true]);
     $this->material = Material::create(['name' => 'Steel']);
-    $this->type = AccountType::create(['name' => 'Labor']);
     $this->posting = fn (array $overrides = []): array => array_replace([
         'kind' => 'deposit', 'cashier_id' => $this->source->id,
         'amount' => '10.12345678', 'reason' => 'Opening balance', 'request_key' => (string) Str::ulid(),
@@ -48,10 +44,10 @@ beforeEach(function () {
 });
 
 it('renders the tenant finance screens and sidebar links', function () {
-    foreach (['/accounts/create?material_id='.$this->material->id, '/cashiers', '/cashiers/create', '/cashiers/'.$this->source->id.'/edit', '/cashiers/'.$this->source->id, '/cash-postings/create', '/cash-postings/create?kind=transfer'] as $path) {
+    foreach (['/cashiers', '/cashiers/create', '/cashiers/'.$this->source->id.'/edit', '/cashiers/'.$this->source->id, '/cash-postings/create', '/cash-postings/create?kind=transfer'] as $path) {
         $this->get($this->base.$path)->assertOk();
     }
-    $this->get($this->base.'/cashiers')->assertDontSee('Material cost accounts')->assertSee('Open cashier')->assertSee('Main safe');
+    $this->get($this->base.'/cashiers')->assertDontSee('Material expense allocations')->assertSee('Open cashier')->assertSee('Main safe');
 });
 
 it('preselects default cashiers and currencies while honoring an explicit cashier', function () {
@@ -171,19 +167,6 @@ it('retains cash history and freezes a cashier currency', function () {
     $this->delete($this->base.'/currencies/'.$this->currency->id, ['version' => $this->currency->version])->assertSessionHasErrors('record');
 });
 
-it('creates stable material cost classifications and prevents duplicate or orphan identities', function () {
-    $payload = ['material_id' => $this->material->id, 'account_type_id' => $this->type->id, 'is_active' => true];
-    $this->post($this->base.'/accounts', $payload)->assertSessionHasNoErrors();
-    $this->post($this->base.'/accounts', $payload)->assertSessionHasErrors('account_type_id');
-    ($this->openCashContext)();
-    $account = Account::sole();
-    $this->get($this->base.'/accounts/'.$account->id.'/edit')->assertOk()->assertSee('Steel');
-    $this->delete($this->base.'/materials/'.$this->material->id, ['version' => $this->material->version])->assertSessionHasErrors('record');
-    $this->delete($this->base.'/account-types/'.$this->type->id, ['version' => $this->type->version])->assertSessionHasErrors('record');
-    $this->put($this->base.'/accounts/'.$account->id, array_replace($payload, ['is_active' => false, 'version' => $account->version]))->assertSessionHasNoErrors();
-    $this->put($this->base.'/accounts/'.$account->id, $payload + ['version' => $account->version])->assertStatus(409);
-});
-
 it('rejects identifiers from another database and revoked database access', function () {
     create_operational_database($this->tenant, ['is_default' => false]);
     $currency = Currency::create(['name' => 'Foreign', 'code' => 'FOR', 'rate_to_default' => '1']);
@@ -194,7 +177,6 @@ it('rejects identifiers from another database and revoked database access', func
     App\Models\Primary\UserDatabaseAccess::where('user_id', $this->user->id)->delete();
     expect(fn () => app(PostCash::class)->handle($this->user, ($this->posting)()))->toThrow(Symfony\Component\HttpKernel\Exception\HttpException::class);
     expect(fn () => app(SaveCashier::class)->handle($this->user, ['name' => 'Denied', 'currency_id' => $this->currency->id, 'is_active' => true]))->toThrow(Symfony\Component\HttpKernel\Exception\HttpException::class);
-    expect(fn () => app(SaveAccount::class)->handle($this->user, ['material_id' => $this->material->id, 'account_type_id' => $this->type->id, 'is_active' => true]))->toThrow(Symfony\Component\HttpKernel\Exception\HttpException::class);
 });
 
 it('copies cashiers with their complete immutable posting history', function () {
@@ -208,28 +190,14 @@ it('copies cashiers with their complete immutable posting history', function () 
         ->and(CashPosting::where('reverses_id', $deposit->id)->count())->toBe(1)->and(Currency::count())->toBe(1);
 });
 
-it('preserves account classifications when renamed and copies their prerequisites', function () {
-    $account = app(SaveAccount::class)->handle($this->user, ['material_id' => $this->material->id, 'account_type_id' => $this->type->id, 'is_active' => true]);
-    $this->type->update(['name' => 'Assembly labor']);
-    $this->get($this->base.'/materials/'.$this->material->id.'?tab=costs')->assertOk()->assertSee('Assembly labor');
-    $this->post($this->base.'/databases', ['name' => 'Account snapshot', 'driver' => 'sqlite', 'copy_source' => $this->database->id,
-        'copy_mode' => 'include', 'copy_tables' => ['accounts']])->assertSessionHasNoErrors();
-    $database = $this->tenant->operationalDatabases()->where('name', 'Account snapshot')->sole();
-    app(TenantConnectionManager::class)->initialize($database);
-    expect(Account::sole()->account_type_id)->toBe($this->type->id)->and(Account::sole()->id)->toBe($account->id)
-        ->and(Material::count())->toBe(1)->and(AccountType::sole()->name)->toBe('Assembly labor');
-});
-
 it('keeps read access separate from cashier and account mutations', function () {
     $role = Role::create(['name' => 'Finance reader']);
-    $role->permissions()->sync(Permission::whereIn('name', ['accounts.view', 'cashiers.view'])->pluck('id'));
+    $role->permissions()->sync(Permission::whereIn('name', ['materials.view', 'cashiers.view'])->pluck('id'));
     $this->user->roles()->sync([$role->id]);
     $this->get($this->base.'/materials/'.$this->material->id)->assertOk()->assertDontSee('Add cost account');
     $this->get($this->base.'/cashiers')->assertOk()->assertDontSee('New record');
-    $this->post($this->base.'/accounts', ['material_id' => $this->material->id, 'account_type_id' => $this->type->id, 'is_active' => true])->assertForbidden();
     $this->patch($this->base.'/cashiers/'.$this->source->id.'/set-default', ['version' => $this->source->version])->assertForbidden();
     ($this->openCashContext)();
-    expect(fn () => app(SaveAccount::class)->handle($this->user, ['material_id' => $this->material->id, 'account_type_id' => $this->type->id, 'is_active' => true]))->toThrow(Illuminate\Auth\Access\AuthorizationException::class);
     expect(fn () => app(SaveCashier::class)->handle($this->user, ['name' => 'Denied', 'currency_id' => $this->currency->id, 'is_active' => true]))->toThrow(Illuminate\Auth\Access\AuthorizationException::class);
 });
 
@@ -291,55 +259,17 @@ it('keeps cashier balance and cash history permissions independent', function ()
     $this->get($this->base.'/cashiers/'.$this->source->id)->assertOk()->assertSee('Available balance')->assertDontSee('Search posting reasons');
 });
 
-it('manages cost accounts through their material and scopes the list to that material', function () {
-    $other = Material::create(['name' => 'Other material']);
-    $otherType = AccountType::create(['name' => 'Unrelated costs']);
-    app(SaveAccount::class)->handle($this->user, ['material_id' => $other->id, 'account_type_id' => $otherType->id, 'is_active' => true]);
-    $payload = ['material_id' => $this->material->id, 'account_type_id' => $this->type->id, 'is_active' => true];
-    $target = $this->base.'/materials/'.$this->material->id.'?tab=costs';
-    $this->post($this->base.'/accounts', $payload)->assertRedirect($target)->assertSessionHasNoErrors();
-    ($this->openCashContext)();
-    $account = Account::where('material_id', $this->material->id)->sole();
-    $this->get($this->base.'/materials/'.$this->material->id.'?tab=costs&material_id='.$other->id)
-        ->assertOk()->assertSee('Labor')->assertDontSee('Unrelated costs');
-    $this->get($this->base.'/accounts')->assertRedirect($this->base.'/materials');
-    $this->get($this->base.'/accounts/create')->assertRedirect($this->base.'/materials');
-    $this->get($this->base.'/accounts/create?material_id='.$this->material->id)
-        ->assertOk()->assertSee('name="material_id" value="'.$this->material->id.'"', false)->assertDontSee('Find materials');
-    $this->put($this->base.'/accounts/'.$account->id, $payload + ['version' => $account->version])->assertRedirect($target);
-    ($this->openCashContext)();
-    $this->delete($this->base.'/accounts/'.$account->id, ['version' => $account->fresh()->version])->assertRedirect($target);
-});
-
 it('separates material details configuration and maintenance into linked tabs', function () {
     $url = $this->base.'/materials/'.$this->material->id;
     $this->get($url)->assertOk()->assertSee('Material details')
-        ->assertDontSee('Save changes')->assertDontSee('No cost accounts for this material.')->assertDontSee('Archive material');
-    $this->get($url.'?tab=costs')->assertOk()->assertSee('No cost accounts for this material.')->assertDontSee('Save changes');
+        ->assertDontSee('Save changes')->assertDontSee('No expense allocations recorded.')->assertDontSee('Archive material');
+    $this->get($url.'?tab=costs')->assertOk()->assertSee('No expense allocations recorded.')->assertDontSee('Save changes');
     $this->get($url.'?tab=edit')->assertOk()->assertSee('Save changes')->assertSee('Find parent materials')->assertDontSee('Archive material');
     $this->get($url.'?parent_search=Steel')->assertOk()->assertSee('Save changes');
     $this->get($url.'?tab=maintenance')->assertOk()->assertSee('Archive material')->assertDontSee('Save changes');
     $this->get($url.'?tab=unknown')->assertOk()->assertSee('Material details')->assertDontSee('Save changes');
-    $this->get($url.'/units')->assertOk()->assertSee('Record maintenance')->assertSee('Material cost accounts');
+    $this->get($url.'/units')->assertOk()->assertSee('Record maintenance')->assertSee('Material expense allocations');
     $this->from($url.'?tab=edit')->put($url, ['name' => '', 'version' => 1, '_material_tab' => 'edit'])
         ->assertRedirect($url.'?tab=edit')->assertSessionHasErrors('name');
     $this->get($url.'?tab=edit')->assertOk()->assertSee('Save changes');
-});
-
-it('keeps material viewing and cost-account permissions independent', function () {
-    app(SaveAccount::class)->handle($this->user, ['material_id' => $this->material->id, 'account_type_id' => $this->type->id, 'is_active' => true]);
-    $role = Role::create(['name' => 'Material workspace reader']);
-    $role->permissions()->attach(Permission::where('name', 'materials.view')->sole());
-    $this->user->roles()->sync([$role->id]);
-    $this->get($this->base.'/materials/'.$this->material->id)->assertOk()->assertDontSee('Material cost accounts');
-    $this->get($this->base.'/materials/'.$this->material->id.'?tab=costs')->assertOk()->assertDontSee('Labor');
-    $this->get($this->base.'/materials/'.$this->material->id.'?tab=edit')->assertOk()->assertDontSee('Save changes');
-    $this->get($this->base.'/materials/'.$this->material->id.'?tab=maintenance')->assertOk()->assertDontSee('Archive material');
-    ($this->openCashContext)();
-    $role->permissions()->sync([Permission::where('name', 'accounts.view')->sole()->id]);
-    $this->actingAs($this->user->fresh(), 'tenant');
-    $this->get($this->base.'/materials')->assertOk()->assertSee('Steel');
-    $this->get($this->base.'/materials/'.$this->material->id.'?tab=costs')->assertOk()->assertSee('Labor')
-        ->assertDontSee('Add cost account')->assertDontSee('Edit material')->assertDontSee('Archive material');
-    $this->get($this->base.'/accounts/create?material_id='.$this->material->id)->assertForbidden();
 });

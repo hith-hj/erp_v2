@@ -43,7 +43,7 @@ final class AccountingRules
         return [
             'kind' => ['required', Rule::in(array_keys(self::KINDS))],
             'expense_id' => ['nullable', 'required_if:kind,allocation,expense-payment,expense-receipt', 'prohibited_if:kind,capital-contribution,capital-withdrawal', 'ulid'],
-            'account_id' => ['nullable', 'required_if:kind,allocation', 'prohibited_unless:kind,allocation', 'ulid'],
+            'material_id' => ['nullable', 'required_if:kind,allocation', 'prohibited_unless:kind,allocation', 'ulid'],
             'cashier_id' => ['nullable', 'required_unless:kind,allocation', 'prohibited_if:kind,allocation', 'ulid'],
             'currency_id' => ['required', 'ulid'], 'amount' => self::amount(), ...self::reversal(),
         ];
@@ -52,7 +52,7 @@ final class AccountingRules
     public static function filters(): array
     {
         return ['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
-            'expense_id' => ['nullable', 'ulid'], 'cashier_id' => ['nullable', 'ulid'],
+            'material_id' => ['nullable', 'ulid'], 'expense_id' => ['nullable', 'ulid'], 'cashier_id' => ['nullable', 'ulid'],
             'search' => ['nullable', 'string', 'max:100'], 'page' => ['nullable', 'integer', 'min:1']];
     }
 

@@ -10,7 +10,7 @@
         $allowedTabs = ['overview'];
         if (isset($balances)) $allowedTabs[] = 'distribution';
         if (isset($movements)) $allowedTabs[] = 'movements';
-        foreach (['costs' => 'accounts.view', 'edit' => 'materials.update', 'maintenance' => 'materials.delete'] as $key => $permission) {
+        foreach (['costs' => 'accounting.view', 'edit' => 'materials.update', 'maintenance' => 'materials.delete'] as $key => $permission) {
             if (tenant_can($permission)) $allowedTabs[] = $key;
         }
         $requestedTab = $errors->any() ? old('_material_tab', 'edit') : request('tab', request('parent_search') !== null ? 'edit' : (request('cost_page') !== null ? 'costs' : 'overview'));
@@ -38,8 +38,8 @@
             @include('tenant.materials.distribution')
         @elseif ($activeMaterialTab === 'movements')
             @include('tenant.materials.movements')
-        @elseif ($activeMaterialTab === 'costs' && $costAccounts !== null)
-            @include('tenant.materials.cost-accounts')
+        @elseif ($activeMaterialTab === 'costs' && $materialCosts !== null)
+            @include('tenant.materials.expense-allocations')
         @elseif ($activeMaterialTab === 'edit')
             <x-ui.card :title="__('Edit material')" class="max-w-3xl">
                 @include('tenant.materials.parent-search')

@@ -21,8 +21,8 @@ final class DeleteMaterial
             $record = Material::query()->lockForUpdate()->findOrFail($id);
             app(\App\Services\Finance\TradeReferenceGuard::class)->archive($record);
             app(\App\Services\Manufacturing\ManufacturingReferenceGuard::class)->archive($record);
-            if (\App\Models\Operational\Account::withTrashed()->where('material_id', $id)->exists()
-                || Material::withTrashed()->where('parent_id', $id)->exists()
+            app(\App\Services\Accounting\AccountingReferenceGuard::class)->archive($record);
+            if (Material::withTrashed()->where('parent_id', $id)->exists()
                 || StockMovement::query()->where('material_id', $id)->exists()
                 || StockBalance::withTrashed()->where('material_id', $id)->where('quantity', '!=', '0')->exists()) {
                 throw ValidationException::withMessages(['record' => __('Materials with child records or stock history cannot be archived.')]);
