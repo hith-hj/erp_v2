@@ -13,7 +13,7 @@
             type="button"
             @click="isSubOpen = !isSubOpen"
             :aria-expanded="isSubOpen.toString()"
-            title="{{ $item['label'] }}"
+            title="{{ __($item['label']) }}"
             class="flex w-full items-center gap-1 rounded-lg px-[var(--nav-indent)] py-2 text-sm font-medium transition
                 [html[data-sidebar=icons]_&]:hidden
                 {{ $isSubmenuActive
@@ -25,7 +25,7 @@
 
         {{-- Nested links remain directly accessible in the rail. --}}
         <ul
-            x-show="isSubOpen || iconsOnly"
+            x-show="isSubOpen || (iconsOnly && !mobileNav)"
             x-collapse
             x-cloak
             class="relative mt-1 space-y-1 [html[data-sidebar=icons]_&]:mt-0">
@@ -42,7 +42,8 @@
     @else
         {{-- Regular single item link. --}}
         <a href="{{ $item['url'] ?? '#' }}"
-           title="{{ $item['label'] }}"
+           title="{{ __($item['label']) }}"
+           aria-label="{{ __($item['label']) }}"
            @if ($isActive) aria-current="page" @endif
            class="flex items-center gap-1 rounded-md px-[var(--nav-indent)] py-2 text-sm font-medium transition [html[data-sidebar=icons]_&]:justify-center [html[data-sidebar=icons]_&]:px-0
                {{ $isActive

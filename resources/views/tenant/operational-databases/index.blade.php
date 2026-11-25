@@ -55,7 +55,7 @@
                         <x-ui.button :href="route('tenant.operational-databases.show', $operationalDatabase)" variant="secondary" size="sm">{{ __('database-details.details') }}</x-ui.button>
                         @can('databases.select')
                         @if (! $operationalDatabase->is_default && $operationalDatabase->status === \App\Enums\DatabaseStatus::ACTIVE)
-                        <form method="POST" action="{{ route('tenant.operational-databases.select') }}" data-confirm="{{ __('Activate this database for the entire workspace? All users with access will use it on their next request.') }}">
+                        <form method="POST" action="{{ route('tenant.operational-databases.select') }}" data-confirm="{{ __('Switch the workspace to :name? All users with access will use this database on their next request.', ['name' => $operationalDatabase->name]) }}">
                             @csrf
                             <input type="hidden" name="database" value="{{ $operationalDatabase->id }}">
                             <x-ui.button type="submit" size="sm">{{ __('database-details.activate') }}</x-ui.button>

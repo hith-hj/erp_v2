@@ -2,10 +2,10 @@
 @section('heading', $recipe->name)
 @section('subtitle', __('Recipe'))
 @section('actions')
-    <x-ui.button variant="ghost" :href="route('tenant.manufacturing.index')">← {{ __('Manufacturing') }}</x-ui.button>
+    <x-ui.button size="sm" variant="ghost" :href="route('tenant.manufacturing.index', ['tab' => 'recipes'])">{{ __('Recipes') }}</x-ui.button>
 @endsection
 @section('content')
-<div class="mx-auto max-w-7xl space-y-5 pb-8">
+<div class="space-y-3">
     @php
         $recordSections = ['details' => ['Record details', 'info-circle'], 'components' => ['Components', 'boxes']];
         if (tenant_can('manufacturing.delete-recipe')) $recordSections['maintenance'] = ['Record maintenance', 'gear'];
@@ -16,10 +16,10 @@
 
 </x-ui.record-panel>
 <x-ui.record-panel name="components">
-    <x-ui.table>
-        <x-slot:head><tr>@foreach(['Material','Source inventory','Quantity','Unit cost','Cost currency'] as $heading)<x-ui.table.heading>{{ __($heading) }}</x-ui.table.heading>@endforeach</tr></x-slot:head>
+    <x-ui.table stacked :label="__('Components')">
+        <x-slot:head><tr role="row">@foreach(['Material','Source inventory','Quantity','Unit cost','Cost currency'] as $heading)<x-ui.table.heading>{{ __($heading) }}</x-ui.table.heading>@endforeach</tr></x-slot:head>
         @foreach($components as $ingredient)
-            <x-ui.table.row><x-ui.table.cell>{{ $ingredient->material_name }}</x-ui.table.cell><x-ui.table.cell>{{ $ingredient->inventory_name }}</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($ingredient->quantity) }} {{ $ingredient->unit_name }}</x-ui.table.cell><x-ui.table.cell>{{ display_money($ingredient->unit_cost) }}</x-ui.table.cell><x-ui.table.cell>{{ $ingredient->currency_code }}</x-ui.table.cell></x-ui.table.row>
+            <x-ui.table.row><x-ui.table.cell mobile-wide>{{ $ingredient->material_name }}</x-ui.table.cell><x-ui.table.cell :mobile-label="__('Source inventory')">{{ $ingredient->inventory_name }}</x-ui.table.cell><x-ui.table.cell :mobile-label="__('Quantity')"><bdi>{{ display_decimal($ingredient->quantity) }} {{ $ingredient->unit_name }}</bdi></x-ui.table.cell><x-ui.table.cell :mobile-label="__('Unit cost')"><bdi>{{ display_money($ingredient->unit_cost) }}</bdi></x-ui.table.cell><x-ui.table.cell :mobile-label="__('Cost currency')"><bdi>{{ $ingredient->currency_code }}</bdi></x-ui.table.cell></x-ui.table.row>
         @endforeach
     </x-ui.table>
 

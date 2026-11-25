@@ -32,6 +32,27 @@ test('arrow navigation respects table boundaries and RTL visual direction', () =
     assert.equal(gridDestination('ArrowRight', 0, 5, 3, false, 6), null);
 });
 
+test('stacked editors preserve native arrow and select keys while Enter adds rows from inputs', (t) => {
+    const previous = globalThis.getComputedStyle;
+    globalThis.getComputedStyle = () => ({ display: 'block', direction: 'rtl' });
+    t.after(() => { globalThis.getComputedStyle = previous; });
+    const editor = tradeLines([], {});
+    editor.$refs = { lines: {} };
+    editor.$nextTick = callback => callback();
+    editor.focus = () => {};
+    let prevented = 0;
+    const event = (key, tagName) => ({
+        key, target: { tagName, matches: () => true, dataset: { row: '0', column: '3' } },
+        preventDefault() { prevented++; },
+    });
+    editor.navigate(event('ArrowLeft', 'INPUT'));
+    editor.navigate(event('Enter', 'SELECT'));
+    assert.equal(prevented, 0);
+    editor.navigate(event('Enter', 'INPUT'));
+    assert.equal(prevented, 1);
+    assert.equal(editor.rows.length, 2);
+});
+
 test('line totals round half up at eight places without floating point loss', () => {
     assert.equal(lineAmount({ quantity: '0.00000001', unit_price: '0.5' }), 1n);
     assert.equal(lineAmount({ quantity: '9999999999999999', unit_price: '1' }), 999999999999999900000000n);

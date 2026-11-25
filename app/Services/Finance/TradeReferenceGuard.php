@@ -22,6 +22,9 @@ final class TradeReferenceGuard
             $record instanceof Inventory => 'inventory_id', default => null,
         };
         $used = $column !== null && TradeDocument::withTrashed()->where($column, $record->id)->exists();
+        if ($record instanceof Partner || $record instanceof Inventory) {
+            $used = $used || \App\Models\Operational\CustomerRequest::withTrashed()->where($column, $record->id)->exists();
+        }
         if ($record instanceof Partner) {
             $used = $used || \App\Models\Operational\PartnerCashEntry::withTrashed()->where('partner_id', $record->id)->exists();
         }
@@ -30,7 +33,8 @@ final class TradeReferenceGuard
             $used = $used || \App\Models\Operational\PartnerCashEntry::withTrashed()->where(fn ($q) => $q->where('currency_id', $record->id)->orWhere('base_currency_id', $record->id))->exists();
         }
         if ($record instanceof Material) {
-            $used = TradeLine::withTrashed()->where('material_id', $record->id)->exists();
+            $used = TradeLine::withTrashed()->where('material_id', $record->id)->exists()
+                || \App\Models\Operational\CustomerRequestLine::withTrashed()->where('material_id', $record->id)->exists();
         }
         if ($used) {
             throw ValidationException::withMessages(['record' => __('Records referenced by trade documents cannot be archived.')]);

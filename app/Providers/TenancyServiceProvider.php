@@ -182,6 +182,8 @@ final class TenancyServiceProvider extends ServiceProvider
      */
     private function registerAuthorization(): void
     {
+        Gate::define('notifications.view', fn ($user): bool => $user instanceof PrimaryUser && $user->is_active && ! $user->trashed());
+        Gate::define('customer-orders.review', fn ($user): bool => $user instanceof PrimaryUser && $user->is_active && ! $user->trashed() && $user->hasPermission('customer-orders.review'));
         foreach (['customer-app.view', 'customer-app.create'] as $ability) {
             Gate::define($ability, fn ($user): bool => $user instanceof PrimaryUser
                 && $user->is_active && ! $user->trashed()

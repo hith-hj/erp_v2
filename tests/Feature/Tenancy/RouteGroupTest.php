@@ -12,6 +12,7 @@ use App\Http\Middleware\EnsureCentralHost;
 use App\Http\Middleware\EnsureTenantUserActive;
 use App\Http\Middleware\IdentifyTenant;
 use App\Http\Middleware\InitializePrimaryDatabase;
+use App\Http\Middleware\SetTenantLocale;
 use App\Providers\CentralRouteServiceProvider;
 use App\Providers\TenantRouteServiceProvider;
 use Illuminate\Auth\Middleware\Authenticate;
@@ -35,6 +36,7 @@ it('defines the canonical tenant middleware chain', function () {
         'tenant-host',
         'tenant-identify',
         'tenant-primary-database',
+        SetTenantLocale::class,
         'scoped-cache',
         'scoped-queue',
         'scoped-storage',

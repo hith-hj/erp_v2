@@ -49,6 +49,22 @@
     {
       "key": "material_id",
       "value": ""
+    },
+    {
+      "key": "request_id",
+      "value": ""
+    },
+    {
+      "key": "request_line_id",
+      "value": ""
+    },
+    {
+      "key": "currency_id",
+      "value": ""
+    },
+    {
+      "key": "notification_id",
+      "value": ""
     }
   ],
   "item": [
@@ -209,6 +225,113 @@
       "request": {
         "method": "DELETE",
         "url": "{{api_base_url}}/session",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "List customer requests",
+      "request": {
+        "method": "GET",
+        "url": "{{api_base_url}}/requests?status=submitted",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "View customer request",
+      "request": {
+        "method": "GET",
+        "url": "{{api_base_url}}/requests/{{request_id}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Accept and post customer sale",
+      "request": {
+        "method": "POST",
+        "url": "{{api_base_url}}/requests/{{request_id}}/review",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"decision\": \"accept\",\n  \"currency_id\": \"{{currency_id}}\",\n  \"lines\": [\n    {\n      \"id\": \"{{request_line_id}}\",\n      \"unit_price\": \"10\"\n    }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "Reject customer request",
+      "request": {
+        "method": "POST",
+        "url": "{{api_base_url}}/requests/{{request_id}}/review",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"decision\": \"reject\",\n  \"reason\": \"Unavailable\"\n}"
+        }
+      }
+    },
+    {
+      "name": "List notifications",
+      "request": {
+        "method": "GET",
+        "url": "{{api_base_url}}/notifications?filter=unread",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Read notification",
+      "request": {
+        "method": "PATCH",
+        "url": "{{api_base_url}}/notifications/{{notification_id}}/read",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Read all notifications",
+      "request": {
+        "method": "PATCH",
+        "url": "{{api_base_url}}/notifications/read-all",
         "header": [
           {
             "key": "Accept",

@@ -7,9 +7,6 @@
     @if ($selectedOperationalDatabase && tenant_can('materials.view'))
         <x-ui.button :href="route('tenant.materials.index', ['view' => 'tree'])" icon="diagram-3">{{ __('Materials tree') }}</x-ui.button>
     @endif
-    @can('databases.select')
-    <x-ui.button :href="route('tenant.operational-databases.index')" icon="database">{{ __('Choose operational database') }}</x-ui.button>
-    @endcan
 @endsection
 
 @section('content')

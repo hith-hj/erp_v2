@@ -7,7 +7,7 @@ function decimal(value) {
     return BigInt(whole) * scale + BigInt(fraction.padEnd(8, '0'));
 }
 
-function format(value, places = 3) {
+export function formatTradeAmount(value, places = 3) {
     const displayScale = 10n ** BigInt(places);
     const increment = scale / displayScale;
     const displayed = (value + increment / 2n) / increment;
@@ -38,7 +38,7 @@ function stockDecimal(value) {
 export function availableQuantity(quantity, rate) {
     const stock = stockDecimal(quantity), conversion = decimal(rate);
     if (stock === null || conversion === null || conversion <= 0n) return '—';
-    return format((stock + conversion / 2n) / conversion);
+    return formatTradeAmount((stock + conversion / 2n) / conversion);
 }
 
 export default function tradeLines(initial, materialUnits, stock = null, moneyPlaces = 3, priceCards = {}) {
@@ -118,8 +118,8 @@ export default function tradeLines(initial, materialUnits, stock = null, moneyPl
             const units = this.units(row);
             row.unit_id = (units.find(unit => unit.default)?.id ?? units[0]?.id) || '';
         },
-        lineTotal(row) { const amount = lineAmount(row); return amount === null ? '—' : format(amount, moneyPlaces); },
-        get total() { return format(this.rows.reduce((sum, row) => sum + (lineAmount(row) ?? 0n), 0n), moneyPlaces); },
+        lineTotal(row) { const amount = lineAmount(row); return amount === null ? '—' : formatTradeAmount(amount, moneyPlaces); },
+        get total() { return formatTradeAmount(this.rows.reduce((sum, row) => sum + (lineAmount(row) ?? 0n), 0n), moneyPlaces); },
         add(count = 1) {
             const start = this.rows.length;
             const amount = Math.min(100 - start, Math.max(1, Math.min(30, Number(count) || 1)));
@@ -139,6 +139,9 @@ export default function tradeLines(initial, materialUnits, stock = null, moneyPl
         navigate(event) {
             const field = event.target;
             if (!field.matches('[data-column]') || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+            const lineBody = this.$refs?.lines;
+            const stacked = lineBody && getComputedStyle(lineBody).display === 'block';
+            if (stacked && (event.key !== 'Enter' || field.tagName === 'SELECT')) return;
             // F2 restores native select/caret interaction; Escape returns to grid navigation.
             if (event.key === 'F2') { field.dataset.editing = 'true'; event.preventDefault(); return; }
             if (event.key === 'Escape') { delete field.dataset.editing; event.preventDefault(); return; }

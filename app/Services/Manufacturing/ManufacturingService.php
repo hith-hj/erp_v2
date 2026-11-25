@@ -16,6 +16,7 @@ use App\Models\Operational\ProductionRun;
 use App\Models\Operational\Unit;
 use App\Models\Primary\User;
 use App\Services\Tenancy\OperationalAccess;
+use Illuminate\Database\Eloquent\Builder;
 
 final class ManufacturingService
 {
@@ -23,8 +24,21 @@ final class ManufacturingService
     {
         app(OperationalAccess::class)->authorize($actor, 'manufacturing.view');
 
-        return ['runs' => ProductionRun::query()->with('recipe')->when($filters['search'] ?? null, fn ($q, $search) => $q->where('reference', 'like', '%'.$search.'%'))->orderByDesc('id')->paginate(25)->withQueryString(),
-            'recipes' => ManufacturingRecipe::query()->with('material')->orderBy('name')->paginate(25, ['*'], 'recipes_page')];
+        $tab = $filters['tab'] ?? (isset($filters['recipes_page']) ? 'recipes' : 'runs');
+        $filters = array_intersect_key($filters, array_flip($tab === 'runs' ? ['search', 'status'] : ['search']));
+        if ($tab === 'recipes') {
+            $records = ManufacturingRecipe::query()->with(['material', 'unit'])
+                ->when(filled($filters['search'] ?? null), function (Builder $query) use ($filters): void {
+                    $pattern = '%'.$filters['search'].'%';
+                    $query->where(fn ($match) => $match->where('name', 'like', $pattern)
+                        ->orWhereHas('material', fn ($material) => $material->where('name', 'like', $pattern)));
+                })
+                ->orderBy('name')->orderBy('id')->paginate(25, ['*'], 'recipes_page');
+        } else {
+            $records = $this->filteredRuns($filters)->orderByDesc('id')->paginate(25);
+        }
+
+        return ['tab' => $tab, 'filters' => $filters, 'records' => $records->appends(['tab' => $tab, ...$filters])];
     }
 
     public function form(User $actor, bool $recipe): array
@@ -75,14 +89,13 @@ final class ManufacturingService
         return response()->streamDownload(function () use ($filters): void {
             $stream = fopen('php://output', 'wb');
             fputcsv($stream, ['ID', 'Reference', 'Recipe', 'Quantity', 'Currency', 'Total cost', 'Unit cost', 'Status'], ',', '"', '');
-            ProductionRun::query()->with('recipe')->when($filters['search'] ?? null, fn ($q, $search) => $q->where('reference', 'like', '%'.$search.'%'))
-                ->chunkById(200, function ($runs) use ($stream): void {
-                    foreach ($runs as $run) {
-                        $values = [$run->id, $run->reference ?? '', $run->recipe->name, $run->quantity, $run->currency_code, $run->total_cost, $run->unit_cost, $run->status];
-                        $values = array_map(fn ($value) => preg_match('/^[\s]*[=+@-]/u', $value) ? "'".$value : $value, $values);
-                        fputcsv($stream, $values, ',', '"', '');
-                    }
-                });
+            $this->filteredRuns($filters)->chunkById(200, function ($runs) use ($stream): void {
+                foreach ($runs as $run) {
+                    $values = [$run->id, $run->reference ?? '', $run->recipe->name, $run->quantity, $run->currency_code, $run->total_cost, $run->unit_cost, $run->status];
+                    $values = array_map(fn ($value) => preg_match('/^[\s]*[=+@-]/u', $value) ? "'".$value : $value, $values);
+                    fputcsv($stream, $values, ',', '"', '');
+                }
+            });
             fclose($stream);
         }, 'production.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
@@ -100,5 +113,16 @@ final class ManufacturingService
     public function archiveRecipe(User $actor, string $id, int $version): void
     {
         app(\App\Actions\Manufacturing\ArchiveManufacturingRecipe::class)->handle($actor, $id, $version);
+    }
+
+    private function filteredRuns(array $filters): Builder
+    {
+        return ProductionRun::query()->with('recipe')
+            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->when(filled($filters['search'] ?? null), function (Builder $query) use ($filters): void {
+                $pattern = '%'.$filters['search'].'%';
+                $query->where(fn ($match) => $match->where('reference', 'like', $pattern)
+                    ->orWhereHas('recipe', fn ($recipe) => $recipe->where('name', 'like', $pattern)));
+            });
     }
 }

@@ -2,11 +2,11 @@
 @section('heading', $run->reference ?: __('Production'))
 @section('subtitle', $run->recipe->name.' · '.__(ucfirst($run->status)))
 @section('actions')
-    <x-ui.button variant="ghost" :href="route('tenant.manufacturing.index')">← {{ __('Manufacturing') }}</x-ui.button>
+    <x-ui.button size="sm" variant="ghost" :href="route('tenant.manufacturing.index')">{{ __('Manufacturing') }}</x-ui.button>
     @if(tenant_can('manufacturing.export'))<x-ui.button variant="secondary" onclick="window.print()">{{ __('Print') }}</x-ui.button>@endif
 @endsection
 @section('content')
-<div class="mx-auto max-w-7xl space-y-5 pb-8">
+<div class="space-y-3">
     @php
         $recordSections = ['details' => ['Record details', 'info-circle'], 'lines' => ['Consumption and output', 'boxes'], 'costs' => ['Cost snapshots', 'currency-exchange']];
         if (($run->status === 'posted' && tenant_can('manufacturing.reverse')) || ($run->status === 'draft' && tenant_can('manufacturing.delete'))) $recordSections['maintenance'] = ['Record maintenance', 'gear'];
@@ -31,10 +31,10 @@
 </x-ui.record-panel>
 <x-ui.record-panel name="lines">
     <h2 class="font-semibold">{{ __('Consumption and output') }}</h2>
-    <x-ui.table>
-        <x-slot:head><tr>@foreach(['Type','Material','Inventory','Quantity','Total cost'] as $heading)<x-ui.table.heading>{{ __($heading) }}</x-ui.table.heading>@endforeach</tr></x-slot:head>
+    <x-ui.table stacked :label="__('Consumption and output')">
+        <x-slot:head><tr role="row">@foreach(['Material','Type','Inventory','Quantity','Total cost'] as $heading)<x-ui.table.heading>{{ __($heading) }}</x-ui.table.heading>@endforeach</tr></x-slot:head>
         @foreach($lines as $line)
-            <x-ui.table.row><x-ui.table.cell>{{ $line->kind === 'output' ? __('Output') : __('Consumption') }}</x-ui.table.cell><x-ui.table.cell>{{ $line->material->name }}</x-ui.table.cell><x-ui.table.cell>{{ $line->inventory->name }}</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($line->quantity) }} {{ $line->unit->name }}</x-ui.table.cell><x-ui.table.cell>{{ $line->kind === 'output' ? '—' : display_money($line->total_cost).' '.$run->currency_code }}</x-ui.table.cell></x-ui.table.row>
+            <x-ui.table.row><x-ui.table.cell mobile-wide>{{ $line->material->name }}</x-ui.table.cell><x-ui.table.cell :mobile-label="__('Type')">{{ $line->kind === 'output' ? __('Output') : __('Consumption') }}</x-ui.table.cell><x-ui.table.cell :mobile-label="__('Inventory')">{{ $line->inventory->name }}</x-ui.table.cell><x-ui.table.cell :mobile-label="__('Quantity')"><bdi>{{ display_decimal($line->quantity) }} {{ $line->unit->name }}</bdi></x-ui.table.cell><x-ui.table.cell :mobile-label="__('Total cost')"><bdi>{{ $line->kind === 'output' ? '—' : display_money($line->total_cost).' '.$run->currency_code }}</bdi></x-ui.table.cell></x-ui.table.row>
         @endforeach
     </x-ui.table>
 

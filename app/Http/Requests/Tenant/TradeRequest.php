@@ -33,7 +33,14 @@ final class TradeRequest extends FormRequest
     {
         return [
             'kind' => ['nullable', Rule::in(['purchase', 'sale'])],
+            'source' => ['nullable', Rule::in(['system', 'sales-app', 'customer-request', 'unknown'])],
             'search' => ['nullable', 'string', 'max:100'], 'page' => ['nullable', 'integer', 'min:1'],
+            ...($this->routeIs('tenant.documents.index', 'tenant.documents.export') ? [
+                'status' => ['nullable', Rule::in(['draft', 'saved', 'checked', 'audited'])],
+                'partner' => ['nullable', 'string', 'max:100'],
+                'from' => ['nullable', 'date_format:Y-m-d'],
+                'to' => ['nullable', 'date_format:Y-m-d', ...($this->filled('from') ? ['after_or_equal:from'] : [])],
+            ] : []),
             'partner_id' => ['nullable', 'ulid'], 'inventory_id' => ['nullable', 'ulid'], 'currency_id' => ['nullable', 'ulid'],
             'reference' => ['nullable', 'string', 'max:100'],
             'note' => ['nullable', 'string', 'max:5000'], 'mark' => ['nullable', 'integer', 'between:-32768,32767'], 'level' => ['nullable', 'integer', 'between:-32768,32767'],

@@ -67,6 +67,12 @@
 
 
     $dbChip = $context === 'tenant' ? operationalDatabase() : null;
+    if ($context === 'tenant' && $user && $dbChip === null) {
+        $candidate = $selectedOperationalDatabase ?? tenant()?->defaultOperationalDatabase();
+        if ($candidate && \Illuminate\Support\Facades\Gate::forUser($user)->allows('access', $candidate)) {
+            $dbChip = $candidate;
+        }
+    }
 
     // Account drop-down entries. Passed to `partials.user-menu`, which also
     // works standalone with its own defaults.
@@ -114,7 +120,7 @@
                     root.classList.add('dark');
                 }
                 var sidebar = localStorage.getItem('erp.sidebar');
-                if (sidebar === 'icons' || sidebar === 'labels') {
+                if (sidebar === 'icons' && window.matchMedia('(min-width: 64rem)').matches) {
                     root.setAttribute('data-sidebar', sidebar);
                 }
             } catch (e) {
@@ -130,16 +136,19 @@
     @if ($user !== null)
         {{-- Authenticated shell: side-nav + top-nav + page header + footer. --}}
         <div class="min-h-screen">
+            <a href="#workspace-content" x-bind:inert="drawerOpen"
+               class="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-fg">{{ __('Skip to content') }}</a>
             @include('partials.sidenav')
 
             {{-- Fixed column: its width and its off-canvas slide both read
                  `--sidebar-offset` / `--drawer-off` (partials.styles); the
                  `not(.is-open)` variant keeps the drawer hidden until
                  `appShell.drawerOpen` turns it on below `lg`. --}}
-            <div class="app-content-column ms-[var(--sidebar-offset)] flex min-h-screen min-w-0 flex-col ">
+            <div class="app-content-column ms-[var(--sidebar-offset)] flex min-h-screen min-w-0 flex-col"
+                 x-bind:inert="drawerOpen">
                 @include('partials.topnav')
 
-                <main class="{{ $context === 'tenant' ? 'tenant-workspace' : '' }} flex-1 min-w-0 px-4 pt-6 pb-8 sm:px-6 lg:px-8">
+                <main id="workspace-content" tabindex="-1" class="{{ $context === 'tenant' ? 'tenant-workspace' : '' }} flex-1 min-w-0 px-4 pt-6 pb-8 sm:px-6 lg:px-8">
                     <header class="mb-6 flex flex-wrap items-start justify-between gap-3">
                         <div class="min-w-0">
                             @php
@@ -183,7 +192,7 @@
             {{-- Drawer scrim: driven by `appShell.drawerOpen`. --}}
             <div id="app-overlay" aria-hidden="true" x-on:click="closeDrawer()"
                  :class="drawerOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'"
-                 class="fixed inset-0 z-35 bg-slate-900/55 "></div>
+                 class="fixed inset-0 z-35 bg-slate-900/55 lg:hidden"></div>
         </div>
     @else
         {{-- Guest shell (login): minimal brand bar around the page content. --}}

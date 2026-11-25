@@ -63,6 +63,10 @@ dialog::backdrop { background: rgb(15 23 42 / .6); }
 .tenant-workspace .ui-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem; }
 .tenant-workspace .ui-toolbar-search { flex: 1 1 12rem; min-width: 0; }
 .tenant-workspace .ui-toolbar-size { width: 7rem; }
+.tenant-workspace .ui-toolbar-embedded { align-items: center; padding: .5rem; }
+.tenant-workspace .ui-toolbar-embedded .ui-toolbar-search { flex: 1 1 0; }
+.ui-toolbar-embedded :is(input, select) { min-width: 0; }
+.ui-toolbar-embedded input[type="date"] { max-width: 100%; }
 .tenant-workspace .ui-metric { padding: .75rem; border-radius: .5rem; }
 .tenant-workspace .ui-metric > p { margin-top: .25rem; font-size: .875rem; line-height: 1.25rem; }
 .tenant-workspace :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select) {
@@ -133,7 +137,7 @@ dialog::backdrop { background: rgb(15 23 42 / .6); }
     body:has(.tenant-workspace) { --sidebar-offset: 0px; background: white !important; color: black !important; }
     body:has(.tenant-workspace) :is(#app-sidebar, #app-topnav, #app-overlay, footer, [data-page-actions]) { display: none !important; }
     .tenant-workspace :is(form, button, [role="tablist"], nav[role="navigation"]) { display: none !important; }
-    .tenant-workspace .ui-table { overflow: visible !important; box-shadow: none !important; }
+    .tenant-workspace :is(.ui-table, .ui-table-scroll) { overflow: visible !important; box-shadow: none !important; }
     .tenant-workspace :is(.ui-table, .ui-card) { background: white !important; color: black !important; }
     .tenant-workspace .ui-table thead { display: table-header-group; }
     .tenant-workspace .ui-table tr { break-inside: avoid; }
@@ -152,4 +156,85 @@ dialog::backdrop { background: rgb(15 23 42 / .6); }
     .tenant-workspace { padding: .75rem; }
     .tenant-workspace .ui-table :is(th, td) { padding: .5rem; }
     .tenant-workspace form.grid { gap: .625rem; }
+}
+
+@media screen and (width < 64rem) {
+    .ui-table-stacked .ui-table-scroll { overflow: visible; }
+    .ui-table-stacked :is(table, tbody) { display: block; }
+    .ui-table-stacked thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    .ui-table-stacked tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .5rem .75rem;
+        padding: .625rem .75rem;
+    }
+    .tenant-workspace .ui-table-stacked tbody td {
+        min-width: 0;
+        padding: 0;
+        text-align: start;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .ui-table-stacked .ui-table-wide-cell { grid-column: 1 / -1; }
+    .ui-table-stacked .ui-table-title-with-status { grid-area: 1 / 1; }
+    .ui-table-stacked .ui-table-status { grid-area: 1 / 2; justify-self: end; text-align: end; }
+    .ui-table-stacked .ui-cell-label {
+        display: block;
+        color: var(--color-slate-600);
+        font-size: .75rem;
+        line-height: 1.25;
+    }
+    .dark .ui-table-stacked .ui-cell-label { color: var(--color-slate-300); }
+}
+
+@media screen and (width < 80rem) {
+    .ui-line-editor { overflow: visible; }
+    .ui-line-editor :is(table, tbody) { display: block; min-width: 0; }
+    .ui-line-editor :is(thead, .ui-line-number) {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    .ui-line-editor tbody tr {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .5rem .625rem;
+        padding: .625rem .75rem;
+    }
+    .ui-line-editor tbody td {
+        min-width: 0;
+        padding: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .ui-line-editor .ui-line-wide { grid-column: 1 / -1; }
+    .ui-line-editor .ui-line-stock { grid-column: 1 / -1; order: 1; }
+    .ui-line-editor .ui-line-label {
+        display: block;
+        margin-block-end: .25rem;
+        color: var(--color-slate-600);
+        font-size: .75rem;
+        line-height: 1.25;
+    }
+    .dark .ui-line-editor .ui-line-label { color: var(--color-slate-300); }
+    .ui-line-editor .ui-line-material .ui-line-label { padding-inline-end: 2.25rem; }
+    .ui-line-editor .ui-line-remove { position: absolute; inset-block-start: .125rem; inset-inline-end: .375rem; }
+    .ui-line-editor .ui-line-price-control { height: auto; min-width: 0; flex-direction: column; }
+    .ui-line-editor .ui-line-price-control select {
+        width: 100%;
+        border-inline-end: 0;
+        border-block-end: 1px solid var(--color-slate-300);
+    }
+    .dark .ui-line-editor .ui-line-price-control select { border-block-end-color: var(--color-slate-700); }
+    .ui-line-editor :is(input, select) { min-width: 0; }
+    .ui-line-editor input:not([type="hidden"]), .ui-line-editor select { font-size: 1rem; }
 }

@@ -2,7 +2,7 @@
   "info": {
     "name": "ERP Sales App API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Sales lines accept a manual unit_price or an active price_card_id matching material, unit and document currency. The server snapshots the selected card price."
+    "description": "POST /documents atomically posts a saved sale and stock/bill effects. Requires sale create/save and stock withdrawal. Reuse identical request keys for retries. GET /catalogue refreshes availability in default units."
   },
   "auth": {
     "type": "bearer",
@@ -61,6 +61,14 @@
     },
     {
       "key": "partner_id",
+      "value": ""
+    },
+    {
+      "key": "search",
+      "value": ""
+    },
+    {
+      "key": "notification_id",
       "value": ""
     }
   ],
@@ -140,7 +148,7 @@
       }
     },
     {
-      "name": "Create sale draft",
+      "name": "Create and post sale",
       "request": {
         "method": "POST",
         "url": "{{api_base_url}}/documents",
@@ -165,6 +173,58 @@
       "request": {
         "method": "DELETE",
         "url": "{{api_base_url}}/session",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Refresh sale catalogue and availability",
+      "request": {
+        "method": "GET",
+        "url": "{{api_base_url}}/catalogue?inventory_id={{inventory_id}}&search={{search}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "List notifications",
+      "request": {
+        "method": "GET",
+        "url": "{{api_base_url}}/notifications?filter=unread",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Read notification",
+      "request": {
+        "method": "PATCH",
+        "url": "{{api_base_url}}/notifications/{{notification_id}}/read",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Read all notifications",
+      "request": {
+        "method": "PATCH",
+        "url": "{{api_base_url}}/notifications/read-all",
         "header": [
           {
             "key": "Accept",

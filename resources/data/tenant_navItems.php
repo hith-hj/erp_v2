@@ -13,6 +13,7 @@ return [
                 'route' => 'tenant.dashboard',
                 'routes' => ['tenant.dashboard'],
             ],
+            ['label' => 'Notifications', 'url' => route('tenant.notifications.index'), 'icon' => 'bi-bell', 'route' => 'tenant.notifications.index', 'routes' => ['tenant.notifications.*']],
             [
                 'label' => 'Databases',
                 'icon' => 'bi-database',
@@ -97,6 +98,14 @@ return [
                 'url' => route('tenant.documents.index'),
                 'icon' => 'bi-receipt',
                 'route' => 'tenant.documents.index',
+                'routes' => ['tenant.documents.*'],
+            ],
+            [
+                'label' => 'Customer requests',
+                'url' => route('tenant.customer-orders.index'),
+                'icon' => 'bi-clipboard-check',
+                'route' => 'tenant.customer-orders.index',
+                'routes' => ['tenant.customer-orders.*'],
             ],
             [
                 'label' => 'Materials',

@@ -69,6 +69,10 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                 'scoped-cache', 'scoped-queue', 'scoped-storage',
             ])->group(function (): void {
                 Route::get('/dashboard/search', [DashboardController::class, 'search'])->name('dashboard.search');
+                Route::get('/notifications', [App\Http\Controllers\Tenant\NotificationController::class, 'index'])->name('notifications.index')->can('notifications.view');
+                Route::get('/notifications/unread-count', [App\Http\Controllers\Tenant\NotificationController::class, 'unreadCount'])->name('notifications.unread-count')->can('notifications.view');
+                Route::patch('/notifications/read-all', [App\Http\Controllers\Tenant\NotificationController::class, 'read'])->name('notifications.read-all')->can('notifications.view');
+                Route::patch('/notifications/{notification}/read', [App\Http\Controllers\Tenant\NotificationController::class, 'read'])->whereUlid('notification')->name('notifications.read')->can('notifications.view');
                 Route::get('/recycle-bin', [App\Http\Controllers\Tenant\RecycleBinController::class, 'index'])
                     ->name('recycle-bin.index')->can('access-archived-data');
                 Route::post('/recycle-bin/{resource}/{record}/restore', [App\Http\Controllers\Tenant\RecycleBinController::class, 'restore'])
@@ -160,6 +164,12 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                 }
                 Route::get('/balance-reports', [App\Http\Controllers\Tenant\AccountingController::class, 'balances'])->name('balance-reports.index')->can('balance-reports.view');
                 Route::get('/balance-reports/export', [App\Http\Controllers\Tenant\AccountingController::class, 'balances'])->name('balance-reports.export')->can('balance-reports.view');
+                Route::controller(App\Http\Controllers\Tenant\CustomerRequestController::class)->prefix('customer-orders')->name('customer-orders.')->can('customer-orders.review')->group(function (): void {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('/{order}', 'show')->whereUlid('order')->name('show');
+                    Route::get('/{order}/availability', 'availability')->whereUlid('order')->name('availability');
+                    Route::post('/{order}/review', 'review')->whereUlid('order')->name('review');
+                });
                 foreach ([
                     ['get', '/documents', 'index', 'index', 'view'],
                     ['get', '/documents/create', 'form', 'create', 'create'],

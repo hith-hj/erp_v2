@@ -7,7 +7,7 @@ export function installConfirmations(root) {
 
     root.addEventListener('submit', (event) => {
         const form = event.target;
-        if (!form.matches('form[data-confirm]')) return;
+        if (event.defaultPrevented || !form.matches('form[data-confirm]')) return;
         if (approved.delete(form)) return;
 
         event.preventDefault();

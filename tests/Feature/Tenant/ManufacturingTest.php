@@ -221,6 +221,23 @@ it('streams safe cost exports and rejects forged snapshot attributes', function 
     expect(fn () => $run->update(['total_cost' => '1']))->toThrow(LogicException::class);
 });
 
+it('keeps recipe and production searches separate and exports only matching runs', function () {
+    ($this->stock)();
+    $posted = $this->service->create($this->user, [...$this->draftData, 'reference' => 'POSTED-RUN']);
+    $this->service->change($this->user, $posted->id, 'post', ['version' => 1]);
+    $this->service->create($this->user, [...$this->draftData, 'reference' => 'DRAFT-RUN', 'request_key' => (string) Str::ulid()]);
+
+    $this->get($this->base.'/manufacturing?tab=runs&status=posted&search=Bread')->assertOk()
+        ->assertSee('POSTED-RUN')->assertDontSee('DRAFT-RUN')->assertSee('ui-table-stacked', false);
+    $this->get($this->base.'/manufacturing?tab=recipes&search=Bread')->assertOk()
+        ->assertSee('Bread recipe')->assertDontSee('POSTED-RUN')->assertDontSee('Export matching CSV');
+    $this->get($this->base.'/manufacturing?recipes_page=1')->assertOk()->assertViewHas('tab', 'recipes');
+    $this->get($this->base.'/manufacturing?tab=recipes&search=missing')->assertOk()->assertSee('No results match these filters.');
+    $response = $this->get($this->base.'/manufacturing/export?status=posted&search=Bread')->assertOk();
+    expect($response->streamedContent())->toContain('POSTED-RUN')->not->toContain('DRAFT-RUN');
+    $this->get($this->base.'/manufacturing/recipes/create')->assertOk()->assertSee('ui-line-editor', false);
+});
+
 it('keeps production detail queries stable as the component count grows', function () {
     $run = $this->service->create($this->user, $this->draftData);
     $connection = Illuminate\Support\Facades\DB::connection('operational');

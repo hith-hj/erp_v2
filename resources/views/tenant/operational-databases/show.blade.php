@@ -38,7 +38,7 @@
                                 <x-ui.button type="submit" variant="secondary">{{ __('database-details.deactivate') }}</x-ui.button>
                             </form>
                         @else
-                            <form method="POST" action="{{ route('tenant.operational-databases.select') }}" data-confirm="{{ __('Activate this database for the entire workspace? All users with access will use it on their next request.') }}">
+                            <form method="POST" action="{{ route('tenant.operational-databases.select') }}" data-confirm="{{ __('Switch the workspace to :name? All users with access will use this database on their next request.', ['name' => $database->name]) }}">
                                 @csrf
                                 <input type="hidden" name="database" value="{{ $database->id }}">
                                 <x-ui.button type="submit">{{ __('database-details.activate') }}</x-ui.button>

@@ -13,6 +13,8 @@ use App\Models\Operational\TradeDocument;
 use App\Models\Operational\TradeReturn;
 use App\Models\Operational\TradeSettlement;
 use App\Models\Primary\User;
+use App\Support\WorkspaceTime;
+use Illuminate\Database\Eloquent\Builder;
 use InvalidArgumentException;
 
 final class TradeDocumentService
@@ -72,11 +74,12 @@ final class TradeDocumentService
     public function index(User $actor, array $filters): array
     {
         app(\App\Services\Tenancy\OperationalAccess::class)->authorize($actor, 'documents.view');
-        $records = app(TradeDocumentAccess::class)->scope(TradeDocument::query(), $actor)->leftJoin('trade_bills', 'trade_bills.trade_document_id', '=', 'trade_documents.id')->select('trade_documents.*', 'trade_bills.outstanding')->when($filters['kind'] ?? null, fn ($q, $kind) => $q->where('kind', $kind))
-            ->when($filters['search'] ?? null, fn ($q, $search) => $q->where('reference', 'like', '%'.$search.'%'))
-            ->orderByDesc('trade_documents.id')->paginate(25)->withQueryString();
+        $filters = array_intersect_key($filters, array_flip(['kind', 'source', 'status', 'search', 'partner', 'from', 'to']));
+        $records = $this->filteredDocuments($actor, $filters, 'view')->with('partner:id,name')
+            ->leftJoin('trade_bills', 'trade_bills.trade_document_id', '=', 'trade_documents.id')
+            ->select('trade_documents.*', 'trade_bills.outstanding')->orderByDesc('trade_documents.id')->paginate(25)->appends($filters);
 
-        return compact('records') + ['documentKinds' => app(TradeDocumentAccess::class)->kinds($actor)];
+        return compact('records', 'filters') + ['documentKinds' => app(TradeDocumentAccess::class)->kinds($actor)];
     }
 
     public function form(User $actor, ?string $id, array $filters): array
@@ -103,6 +106,9 @@ final class TradeDocumentService
         foreach (['partners' => \App\Models\Operational\Partner::class, 'inventories' => \App\Models\Operational\Inventory::class,
             'currencies' => \App\Models\Operational\Currency::class, 'materials' => \App\Models\Operational\Material::class, 'units' => \App\Models\Operational\Unit::class] as $key => $class) {
             $query = $class::query()->when($filters['search'] ?? null, fn ($q, $search) => $q->where('name', 'like', '%'.$search.'%'));
+            if ($key === 'inventories') {
+                $query->where('is_active', true);
+            }
             if ($key === 'materials' && $kind === 'sale') {
                 $query->where('is_active', true)->whereIn('id', \App\Models\Operational\StockBalance::query()->where('inventory_id', $inventoryId)
                     ->where('quantity', 'not like', '-%')->whereRaw('CAST(quantity AS DECIMAL(40,16)) > 0')->select('material_id'));
@@ -186,26 +192,39 @@ final class TradeDocumentService
             ->select('trade_credit_applications.*', 'trade_bills.trade_document_id as target_document_id')->orderByDesc('trade_credit_applications.id')->paginate(25, ['*'], 'credits_page');
         $reversed = \App\Models\Operational\TradeSettlementReversal::query()->whereIn('trade_settlement_id', $settlements->pluck('id'))->pluck('reason', 'trade_settlement_id');
 
-        return compact('document', 'lines', 'bill', 'returns', 'settlements', 'cashiers', 'cashierRates', 'credits', 'partner', 'inventory', 'applications', 'reversed');
+        $customerRequestId = \App\Models\Operational\CustomerRequest::query()->where('trade_document_id', $id)->value('id');
+
+        return compact('customerRequestId', 'document', 'lines', 'bill', 'returns', 'settlements', 'cashiers', 'cashierRates', 'credits', 'partner', 'inventory', 'applications', 'reversed');
     }
 
     public function export(User $actor, array $filters): \Symfony\Component\HttpFoundation\StreamedResponse
     {
         app(\App\Services\Tenancy\OperationalAccess::class)->authorize($actor, 'documents.export');
+        $query = $this->filteredDocuments($actor, $filters, 'export');
 
-        return response()->streamDownload(function () use ($filters, $actor): void {
+        return response()->streamDownload(function () use ($query): void {
             $stream = fopen('php://output', 'wb');
-            fputcsv($stream, ['ID', 'Reference', 'Type', 'Status', 'Currency', 'Original total', 'Created at'], ',', '"', '');
-            app(TradeDocumentAccess::class)->scope(TradeDocument::query(), $actor, 'export')->when($filters['kind'] ?? null, fn ($q, $kind) => $q->where('kind', $kind))
-                ->when($filters['search'] ?? null, fn ($q, $search) => $q->where('reference', 'like', '%'.$search.'%'))
-                ->chunkById(200, function ($records) use ($stream): void {
-                    foreach ($records as $record) {
-                        $values = [$record->id, $record->reference ?? '', $record->kind, $record->status, $record->currency_code, $record->total, (string) $record->created_at];
-                        $values = array_map(fn ($value) => preg_match('/^[\s]*[=+@-]/u', $value) ? "'".$value : $value, $values);
-                        fputcsv($stream, $values, ',', '"', '');
-                    }
-                });
+            fputcsv($stream, ['ID', 'Reference', 'Type', 'Source', 'Status', 'Currency', 'Original total', 'Created at'], ',', '"', '');
+            $query->chunkById(200, function ($records) use ($stream): void {
+                foreach ($records as $record) {
+                    $values = [$record->id, $record->reference ?? '', $record->kind, $record->source, $record->status, $record->currency_code, $record->total, (string) $record->created_at];
+                    $values = array_map(fn ($value) => preg_match('/^[\s]*[=+@-]/u', $value) ? "'".$value : $value, $values);
+                    fputcsv($stream, $values, ',', '"', '');
+                }
+            });
             fclose($stream);
         }, 'trade-documents.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    private function filteredDocuments(User $actor, array $filters, string $ability): Builder
+    {
+        return app(TradeDocumentAccess::class)->scope(TradeDocument::query(), $actor, $ability)
+            ->when($filters['kind'] ?? null, fn ($query, $kind) => $query->where('trade_documents.kind', $kind))
+            ->when($filters['source'] ?? null, fn ($query, $source) => $query->where('trade_documents.source', $source))
+            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('trade_documents.status', $status))
+            ->when(filled($filters['search'] ?? null), fn ($query) => $query->where('trade_documents.reference', 'like', '%'.$filters['search'].'%'))
+            ->when(filled($filters['partner'] ?? null), fn ($query) => $query->whereHas('partner', fn ($partner) => $partner->where('name', 'like', '%'.$filters['partner'].'%')))
+            ->when($filters['from'] ?? null, fn ($query, $from) => $query->where('trade_documents.created_at', '>=', WorkspaceTime::start($from)))
+            ->when($filters['to'] ?? null, fn ($query, $to) => $query->where('trade_documents.created_at', '<=', WorkspaceTime::end($to)));
     }
 }

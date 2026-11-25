@@ -33,14 +33,22 @@
     };
 @endphp
 
-<aside id="app-sidebar" x-bind:class="drawerOpen ? 'is-open' : ''"
+<aside id="app-sidebar" x-ref="sidebar" x-bind:class="drawerOpen ? 'is-open' : ''"
+       x-bind:inert="mobileNav && !drawerOpen"
+       x-bind:role="drawerOpen ? 'dialog' : null" x-bind:aria-modal="drawerOpen ? 'true' : null"
+       x-on:keydown.tab="keepDrawerFocus($event)"
        x-on:pointerenter="previewSidebar($event)" x-on:pointerleave="endSidebarPreview()"
-       class="fixed inset-y-0 start-0 z-40 flex w-[var(--sidebar-offset)] flex-col overflow-hidden border-e border-slate-200 bg-white transition-transform duration-200 ease-out max-lg:w-[var(--drawer-w)] max-lg:[&:not(.is-open)]:translate-x-[var(--drawer-off)] dark:border-slate-800 dark:bg-slate-900"
-       aria-label="Side navigation">
+       class="fixed inset-y-0 start-0 z-40 flex w-[var(--sidebar-offset)] flex-col overflow-hidden border-e border-slate-200 bg-white transition-transform duration-200 ease-out motion-reduce:transition-none max-lg:w-[var(--drawer-w)] max-lg:[&:not(.is-open)]:invisible max-lg:[&:not(.is-open)]:translate-x-[var(--drawer-off)] dark:border-slate-800 dark:bg-slate-900"
+       aria-label="{{ __('Side navigation') }}">
     {{-- Brand mark: the icon is the only element that survives in the rail. --}}
     <div class="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 px-1 dark:border-slate-800">
+        <button type="button" x-ref="drawerClose" x-on:click="closeDrawer()" aria-label="{{ __('Close navigation') }}"
+                class="grid size-9 shrink-0 place-items-center rounded-md text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
         <a href="{{ $brand['url'] }}"
            title="{{ $brand['name'] }}"
+           aria-label="{{ $brand['name'] }}"
            class="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-primary text-primary-fg [html[data-sidebar=icons]_&]:mx-auto">
             <i class="bi {{ $brand['icon'] }}" aria-hidden="true"></i>
         </a>
@@ -49,7 +57,7 @@
         </a>
     </div>
 
-    <nav class="flex-1 overflow-y-auto p-1 pb-6" aria-label="Primary">
+    <nav class="flex-1 overflow-y-auto p-1 pb-6" aria-label="{{ __('Primary navigation') }}">
         @foreach ($navGroups as $group)
             @if (isset($group['url']) || isset($group['route']))
                 <ul class="mb-2 space-y-1">
@@ -82,7 +90,7 @@
                         type="button"
                         x-on:click="isGroupOpen = ! isGroupOpen"
                         :aria-expanded="isGroupOpen.toString()"
-                        title="{{ $group['label'] }}"
+                        title="{{ __($group['label']) }}"
                         class="mb-1 flex w-full items-center gap-2 px-2 [html[data-sidebar=icons]_&]:hidden">
                         <span class="text-sm font-semibold text-slate-600 dark:text-slate-300">
                             {{ __($group['label']) }}
@@ -93,7 +101,7 @@
     
                 {{-- Always rendered: in the rail the group is pinned open, since collapsing
                      it would hide the icons that the rail depends on. --}}
-                <ul x-show="isGroupOpen || iconsOnly"
+                <ul x-show="isGroupOpen || (iconsOnly && !mobileNav)"
                     x-collapse
                     x-cloak
                     class="space-y-1">
@@ -111,11 +119,12 @@
     </nav>
         
 
-    <div class="h-[var(--shell-footer-h)] shrink-0 border-t border-slate-200 dark:border-slate-800">
+    <div class="hidden h-[var(--shell-footer-h)] shrink-0 border-t border-slate-200 dark:border-slate-800 lg:block">
         <button type="button"
                 id="sidebar-style-toggle"
                 x-on:click="toggleSidebarStyle()"
                 x-bind:title="sidebarStyleTitle"
+                x-bind:aria-label="sidebarStyleTitle"
                 class="flex h-full w-full items-center gap-1 px-3 text-sm font-medium text-slate-500 transition hover:bg-slate-100 [html[data-sidebar=icons]_&]:justify-center [html[data-sidebar=icons]_&]:px-0 dark:text-slate-400 dark:hover:bg-slate-800">
             <i class="bi bi-layout-sidebar w-5 shrink-0 text-center text-base" aria-hidden="true"></i>
             <span class="truncate [html[data-sidebar=icons]_&]:hidden" id="sidebar-style-label" x-text="sidebarStyleLabel">{{ __('Hide') }}</span>

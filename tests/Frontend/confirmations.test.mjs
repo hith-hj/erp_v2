@@ -63,3 +63,9 @@ test('does not submit forms removed while the dialog is open', () => {
     f.handlers.accept();
     assert.equal(f.count(), 0);
 });
+
+test('does not open for a submission already blocked by the form', () => {
+    const f = fixture();
+    f.handlers.submit({ target: f.form, defaultPrevented: true });
+    assert.equal(f.dialog.open, false);
+});

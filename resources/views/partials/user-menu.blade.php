@@ -58,13 +58,16 @@
 @if ($user !== null)
     <div id="user-menu" data-user-menu="{{ $name ?? 'primary' }}"
          x-on:click.outside="menuOpen = false"
+         x-on:focusout="if (!$el.contains($event.relatedTarget)) menuOpen = false"
+         x-on:keydown.escape.stop="if (menuOpen) { menuOpen = false; $refs.accountToggle.focus() }"
          class="relative">
         <button type="button"
                 data-user-menu-toggle
                 id="user-menu-toggle"
-                aria-haspopup="menu"
+                x-ref="accountToggle"
+                aria-controls="user-menu-links"
                 x-bind:aria-expanded="menuOpen ? 'true' : 'false'"
-                aria-label="{{ $label ?? 'Account menu' }}"
+                aria-label="{{ $accountMenuLabel ?? __('Account menu') }}"
                 x-on:click.stop="toggleMenu()"
                 class="group flex h-9 items-center gap-[.4rem] rounded-full transition-colors duration-150">
             <span class="grid h-8 min-w-8 place-items-center rounded-full bg-primary px-[.2rem] text-[.72rem] font-semibold tracking-[.03em] text-primary-fg">{{ $initials }}</span>
@@ -74,7 +77,7 @@
             @endif
         </button>
 
-        <div x-show="menuOpen"
+        <div id="user-menu-links" x-show="menuOpen"
              x-cloak
              x-transition:enter="transition ease-out duration-100"
              x-transition:enter-start="transform opacity-0 scale-95"
@@ -82,8 +85,7 @@
              x-transition:leave="transition ease-in duration-75"
              x-transition:leave-start="transform opacity-100 scale-100"
              x-transition:leave-end="transform opacity-0 scale-95"
-             class="absolute end-0 top-[calc(100%+.5rem)] z-[60] min-w-56 origin-top-right rounded-[.625rem] border border-slate-200 bg-white p-1 shadow-[0_10px_15px_-3px_rgb(0_0_0/.1),0_4px_6px_-4px_rgb(0_0_0/.1)] dark:border-slate-800 dark:bg-slate-900"
-             role="menu">
+             class="absolute end-0 top-[calc(100%+.5rem)] z-[60] min-w-56 rounded-[.625rem] border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-800 dark:bg-slate-900">
             @if ($showIdentity ?? true)
                 <div class="border-b border-slate-100 px-3.5 py-2.5 dark:border-slate-800">
                     <p class="truncate text-sm font-semibold">{{ $user->name }}</p>
@@ -96,8 +98,8 @@
                     @if (! empty($item['items']))
                         <div x-data="{ expanded: false }"
                              x-effect="if (!menuOpen) expanded = false"
-                             x-on:keydown.escape.stop="expanded = false; $refs.submenuToggle.focus()">
-                            <button type="button" role="menuitem" aria-haspopup="menu"
+                             x-on:keydown.escape="if (expanded) { $event.stopPropagation(); expanded = false; $refs.submenuToggle.focus() }">
+                            <button type="button"
                                     x-ref="submenuToggle"
                                     x-bind:aria-expanded="expanded ? 'true' : 'false'"
                                     aria-controls="user-submenu-{{ $loop->index }}"
@@ -107,17 +109,17 @@
                                 <span>{{ $item['label'] }}</span>
                                 <i class="bi bi-chevron-down ms-auto text-xs transition-transform" x-bind:class="{ 'rotate-180': expanded }" aria-hidden="true"></i>
                             </button>
-                            <div id="user-submenu-{{ $loop->index }}" role="menu" aria-label="{{ $item['label'] }}"
+                            <div id="user-submenu-{{ $loop->index }}"
                                  x-show="expanded" x-cloak class="ms-4 border-s border-slate-200 ps-1 dark:border-slate-700">
                                 @foreach ($item['items'] as $child)
-                                    <a href="{{ $child['url'] }}" role="menuitem" class="{{ $menuItemClass($child) }}">
+                                    <a href="{{ $child['url'] }}" class="{{ $menuItemClass($child) }}">
                                         <i class="bi {{ $child['icon'] ?? 'bi-dot' }}" aria-hidden="true"></i> {{ $child['label'] }}
                                     </a>
                                 @endforeach
                             </div>
                         </div>
                     @elseif (! empty($item['url']))
-                        <a href="{{ $item['url'] }}" role="menuitem" class="{{ $menuItemClass($item) }}">
+                        <a href="{{ $item['url'] }}" class="{{ $menuItemClass($item) }}">
                             <i class="bi {{ $item['icon'] ?? 'bi-dot' }}" aria-hidden="true"></i> {{ $item['label'] }}
                         </a>
                     @elseif (! empty($item['action']))
@@ -126,7 +128,7 @@
                             @isset($item['method'])
                                 @method($item['method'])
                             @endisset
-                            <button type="submit" role="menuitem" class="{{ $menuItemClass($item) }}">
+                            <button type="submit" class="{{ $menuItemClass($item) }}">
                                 <i class="bi {{ $item['icon'] ?? 'bi-dot' }}" aria-hidden="true"></i> {{ $item['label'] }}
                             </button>
                         </form>

@@ -34,7 +34,10 @@ it('allows employees to connect but denies database selection and management', f
     $this->get($this->probe)->assertOk()->assertJsonPath('resolved_operational_database', $this->default->id);
     $this->get('http://acme.localhost/dashboard')->assertOk()->assertSee('Current operations')
         ->assertDontSee('Other operations')->assertDontSee('Choose operational database')
-        ->assertDontSee('View all databases')->assertSee('Browse and maintain records in your selected database.');
+        ->assertDontSee('View all databases')->assertSee('Browse and maintain records in your selected database.')
+        ->assertSee('title="Active database: Current operations"', false)->assertSee('aria-label="Account menu"', false);
+    $this->get('http://acme.localhost/materials')->assertOk()->assertSee('title="Active database: Current operations"', false)
+        ->assertSee('x-bind:inert="mobileNav && !drawerOpen"', false);
     expect(Gate::forUser($this->user)->allows('databases.create'))->toBeFalse();
 });
 
@@ -47,6 +50,8 @@ it('ignores an old personal selection and follows changes to the workspace defau
 
 it('does not fall back to another grant when the active default is unavailable or not granted', function () {
     $this->user->databases()->where('tenant_database_id', $this->default->id)->delete();
+    $this->get('http://acme.localhost/dashboard')->assertOk()
+        ->assertSee('No accessible active database')->assertDontSee('Current operations');
     $this->get($this->probe)->assertForbidden()->assertSessionMissing(RequireOperationalDatabase::SESSION_KEY);
     grant_operational_database_access($this->user, $this->default);
     $this->default->update(['status' => DatabaseStatus::SUSPENDED]);

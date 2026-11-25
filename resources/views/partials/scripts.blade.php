@@ -21,7 +21,6 @@
         'ltr' => __('Switch to left-to-right layout'), 'rtl' => __('Switch to right-to-left layout'),
         'show' => __('Show'), 'hide' => __('Hide'),
         'expand' => __('Expand Side-nav'), 'minimize' => __('Minimize Side-nav'),
-        'noMatches' => __('No matching pages.'),
     ]) }};
 </script>
 <script>
@@ -30,10 +29,11 @@
             /* ------------------------------------------------------- state */
             dark: document.documentElement.classList.contains('dark'),
             rtl: document.documentElement.getAttribute('dir') === 'rtl',
-            iconsOnly: document.documentElement.getAttribute('data-sidebar') === 'icons',
+            iconsOnly: false,
             sidebarPreview: false,
 
             drawerOpen: false,
+            mobileNav: !window.matchMedia('(min-width: 64rem)').matches,
             menuOpen: false,
             languageOpen: false,
 
@@ -45,14 +45,24 @@
 
             /* ---------------------------------------------------- lifecycle */
             init() {
+                try {
+                    this.iconsOnly = localStorage.getItem('erp.sidebar') === 'icons';
+                } catch (e) {
+                    /* Storage can be unavailable in private contexts. */
+                }
                 // The drawer is off-canvas below `lg`; close it once the
                 // layout becomes permanent so it cannot be left stranded open.
                 this._onResize = () => {
-                    if (window.innerWidth >= 1024) {
-                        this.closeDrawer();
-                    } else {
+                    const focusedInSidebar = this.$refs.sidebar?.contains(document.activeElement);
+                    this.mobileNav = !window.matchMedia('(min-width: 64rem)').matches;
+                    if (this.mobileNav) {
                         this.endSidebarPreview();
+                        if (focusedInSidebar && !this.drawerOpen) this.$refs.drawerToggle.focus();
+                    } else if (this.drawerOpen) {
+                        this.closeDrawer(false);
+                        this.$nextTick(() => this.$refs.sidebar.querySelector('a[href]')?.focus());
                     }
+                    this.syncSidebarStyle();
                 };
 
                 window.addEventListener('resize', this._onResize);
@@ -109,8 +119,13 @@
             toggleSidebarStyle() {
                 this.iconsOnly = ! this.iconsOnly;
                 this.endSidebarPreview();
-                document.documentElement.setAttribute('data-sidebar', this.iconsOnly ? 'icons' : 'labels');
+                this.syncSidebarStyle();
                 this.pref('erp.sidebar', this.iconsOnly ? 'icons' : 'labels');
+            },
+
+            syncSidebarStyle() {
+                const rail = this.iconsOnly && !this.mobileNav && !this.sidebarPreview;
+                document.documentElement.setAttribute('data-sidebar', rail ? 'icons' : 'labels');
             },
 
             previewSidebar(event) {
@@ -124,18 +139,38 @@
                 if (!this.sidebarPreview) return;
                 this.sidebarPreview = false;
                 document.documentElement.removeAttribute('data-sidebar-preview');
-                document.documentElement.setAttribute('data-sidebar', this.iconsOnly ? 'icons' : 'labels');
+                this.syncSidebarStyle();
             },
 
             /* ------------------------------------------ off-canvas side-nav */
             toggleDrawer() {
-                this.drawerOpen = ! this.drawerOpen;
-                document.body.style.overflow = this.drawerOpen && window.innerWidth < 1024 ? 'hidden' : '';
+                if (this.drawerOpen) return this.closeDrawer();
+                this.closeSearch();
+                this.closeMenus();
+                this.drawerOpen = true;
+                document.body.style.overflow = 'hidden';
+                this.$nextTick(() => this.$refs.drawerClose.focus());
             },
 
-            closeDrawer() {
+            closeDrawer(restoreFocus = true) {
+                if (!this.drawerOpen) return;
                 this.drawerOpen = false;
                 document.body.style.overflow = '';
+                if (restoreFocus) this.$nextTick(() => this.$refs.drawerToggle.focus());
+            },
+
+            keepDrawerFocus(event) {
+                if (!this.drawerOpen) return;
+                const controls = [...this.$refs.sidebar.querySelectorAll('a[href], button:not(:disabled)')]
+                    .filter(control => control.getClientRects().length && getComputedStyle(control).visibility === 'visible');
+                const first = controls[0], last = controls.at(-1);
+                if (event.shiftKey && document.activeElement === first) {
+                    event.preventDefault();
+                    last.focus();
+                } else if (!event.shiftKey && document.activeElement === last) {
+                    event.preventDefault();
+                    first.focus();
+                }
             },
 
             /* --------------------------------------------------- user menu */
@@ -146,6 +181,16 @@
             closeMenus() {
                 this.menuOpen = false;
                 this.languageOpen = false;
+            },
+
+            async loadUnreadNotifications(url) {
+                try {
+                    const response = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+                    if (response.ok) return (await response.json()).unreadCount;
+                } catch (e) {
+                    // The inbox link remains available when the count cannot load.
+                }
+                return null;
             },
 
             /* ------------------------------------------------------ search */
@@ -170,8 +215,8 @@
                 return this.searchTerm.trim() !== '' && this.hits.length === 0;
             },
 
-            get resultsVisible() {
-                return this.searchOpen && this.searchTerm.trim() !== '';
+            get hasSearchHits() {
+                return this.searchOpen && this.hits.length > 0;
             },
 
             openSearch() {
@@ -184,6 +229,19 @@
                 this.searchActive = -1;
             },
 
+            toggleSearch() {
+                if (this.searchOpen) return this.closeSearch();
+                this.openSearch();
+                this.$nextTick(() => this.$refs.searchInput.focus());
+            },
+
+            dismissSearch() {
+                this.closeSearch();
+                if (this.$refs.searchToggle.getClientRects().length) {
+                    this.$refs.searchToggle.focus();
+                }
+            },
+
             moveSearch(step) {
                 const total = this.hits.length;
 
@@ -191,6 +249,7 @@
                     return;
                 }
 
+                this.searchOpen = true;
                 const next = this.searchActive + step;
 
                 this.searchActive = next >= total ? 0 : (next < 0 ? total - 1 : next);
@@ -205,15 +264,9 @@
             goToHit() {
                 const hit = this.hits[Math.max(this.searchActive, 0)];
 
-                if (hit) {
+                if (this.hasSearchHits && hit) {
                     window.location.href = hit.url;
                 }
-            },
-
-            clearSearch() {
-                this.searchTerm = '';
-                this.searchOpen = false;
-                this.searchActive = -1;
             },
 
             /* ------------------------------------------------ global escape */

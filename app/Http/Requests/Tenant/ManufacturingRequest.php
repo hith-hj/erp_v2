@@ -7,6 +7,7 @@ namespace App\Http\Requests\Tenant;
 use App\Services\Manufacturing\ManufacturingRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 final class ManufacturingRequest extends FormRequest
 {
@@ -18,7 +19,13 @@ final class ManufacturingRequest extends FormRequest
     public function rules(): array
     {
         if ($this->isMethod('GET')) {
-            return ['search' => ['nullable', 'string', 'max:100'], 'page' => ['nullable', 'integer', 'min:1'], 'recipes_page' => ['nullable', 'integer', 'min:1']];
+            return [
+                'search' => ['nullable', 'string', 'max:100'],
+                'status' => ['nullable', Rule::in(['draft', 'posted', 'reversed'])],
+                'tab' => ['nullable', Rule::in(['runs', 'recipes'])],
+                'page' => ['nullable', 'integer', 'min:1'],
+                'recipes_page' => ['nullable', 'integer', 'min:1'],
+            ];
         }
 
         return match ($this->route('manufacturingAbility')) {

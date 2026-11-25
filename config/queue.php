@@ -32,6 +32,14 @@ return [
     */
 
     'connections' => [
+        'inbox-delivery' => [
+            'driver' => 'database',
+            'connection' => 'central',
+            'table' => 'jobs',
+            'queue' => 'inbox-delivery',
+            'retry_after' => 90,
+            'after_commit' => false,
+        ],
 
         // Dedicated platform worker: never inherit a tenant's runtime connection.
         'operational-migrations' => [

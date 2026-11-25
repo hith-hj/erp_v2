@@ -1,53 +1,62 @@
 @extends('layouts.tenant')
+@php($postingMessage = __('Posting this invoice updates inventory and creates a payable or receivable for the partner.'))
 @section('heading', $document->reference ?: __('Trade document'))
-@section('subtitle', ($document->kind === 'purchase' ? __('Purchase') : __('Sale')).' · '.__(ucfirst($document->status)))
+@section('subtitle', ($document->kind === 'purchase' ? __('Purchase') : __('Sale')).' · '.($document->status === 'saved' ? __('Posted') : __(ucfirst($document->status))))
 @section('actions')
 <div class="flex flex-wrap items-center gap-3 print:hidden">
-<x-ui.button variant="ghost" :href="route('tenant.documents.index')">← {{ __('Purchases and sales') }}</x-ui.button>
+<x-ui.button variant="ghost" :href="route('tenant.documents.index')">{{ __('Purchases and sales') }}</x-ui.button>
 @if(tenant_can('documents.'.$document->kind.'.export'))
 <x-ui.button variant="secondary" type="button" onclick="window.print()">{{ __('Print') }}</x-ui.button>
 @endif
-@if($document->status === 'draft' && tenant_can('documents.'.$document->kind.'.update'))<x-ui.button :href="route('tenant.documents.edit', $document->id)">{{ __('Edit draft') }}</x-ui.button>
+@if($document->status === 'draft' && tenant_can('documents.'.$document->kind.'.update'))<x-ui.button variant="secondary" :href="route('tenant.documents.edit', $document->id)">{{ __('Edit draft') }}</x-ui.button>
 @endif
 @foreach(['save' => 'draft', 'check' => 'saved', 'audit' => 'checked', 'delete' => 'draft'] as $operation => $required)
-@if($document->status === $required && tenant_can('documents.'.$document->kind.'.'.$operation))<form method="POST" action="{{ route('tenant.documents.'.($operation === 'delete' ? 'destroy' : $operation), $document->id) }}" class="inline-block">
-@csrf @if($operation === 'delete') @method('DELETE') @endif<input type="hidden" name="version" value="{{ $document->version }}"><x-ui.button type="submit">{{ __(['save' => 'Save and post stock', 'check' => 'Check document', 'audit' => 'Audit document', 'delete' => 'Delete draft'][$operation]) }}</x-ui.button></form>
+@if($document->status === $required && tenant_can('documents.'.$document->kind.'.'.$operation))<form method="POST" action="{{ route('tenant.documents.'.($operation === 'delete' ? 'destroy' : $operation), $document->id) }}" class="inline-block" @if($operation === 'save') data-confirm="{{ $postingMessage }}" @endif>
+@csrf @if($operation === 'delete') @method('DELETE') @endif<input type="hidden" name="version" value="{{ $document->version }}"><x-ui.button type="submit" :variant="$operation === 'delete' ? 'ghost' : 'primary'">{{ __(['save' => 'Post invoice', 'check' => 'Check document', 'audit' => 'Audit document', 'delete' => 'Delete draft'][$operation]) }}</x-ui.button></form>
 @endif
 @endforeach
 </div>
 @endsection
 @section('content')
+@if ($document->status === 'draft')
+    <x-ui.alert type="info" class="mb-4">
+        {{ __('This invoice is a draft.') }}
+        @if(tenant_can('documents.'.$document->kind.'.save')){{ $postingMessage }}@endif
+    </x-ui.alert>
+@endif
 @if ($document->requires_pricing)<p role="status" class="mb-4 rounded-lg border border-amber-300 p-3 text-amber-700 dark:text-amber-300">{{ __('Price this customer request before posting it.') }}</p>@endif
-<div class="mx-auto max-w-7xl space-y-6 pb-8">
+<div class="space-y-3">
 
 <x-ui.record-tabs :sections="['details' => ['Record details', 'receipt'], 'payments' => ['Payments and refunds', 'wallet2'], 'returns' => ['Returns and partner credits', 'arrow-return-left'], 'credits' => ['Credit applications', 'journal-bookmark']]">
 <x-ui.record-panel name="details">
 <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-6">
     <p class="break-all text-xs text-slate-500">{{ __('Reference') }}: {{ $document->id }}</p>
-    <dl class="mt-4 grid gap-4 border-t border-slate-100 pt-5 dark:border-slate-800 sm:grid-cols-3">
+    <p class="mt-3 text-sm">{{ __('Invoice source') }}: <strong>{{ \App\Support\InvoiceSources::labels()[$document->source] ?? __('Unknown source') }}</strong></p>
+    @if($customerRequestId && tenant_can('customer-orders.review'))<a class="text-primary underline" href="{{ route('tenant.customer-orders.show', $customerRequestId) }}">{{ __('Customer request') }}</a>@endif
+    <dl class="mt-3 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 dark:border-slate-800 sm:grid-cols-3">
         <div><dt class="text-xs text-slate-500">{{ __('Partner') }}</dt><dd class="mt-1 font-medium">@if(tenant_can('partners.view') && !$partner->trashed())<a href="{{ route('tenant.partners.show', $partner->id) }}" target="_blank" rel="noopener noreferrer" class="text-accent underline decoration-dotted underline-offset-4 hover:decoration-solid">{{ $partner->name }}</a>@else{{ $partner->name }}@endif</dd></div>
         <div><dt class="text-xs text-slate-500">{{ __('Inventory') }}</dt><dd class="mt-1 font-medium">@if(tenant_can('inventories.browse') && !$inventory->trashed())<a href="{{ route('tenant.inventories.show', $inventory->id) }}" target="_blank" rel="noopener noreferrer" class="text-accent underline decoration-dotted underline-offset-4 hover:decoration-solid">{{ $inventory->name }}</a>@else{{ $inventory->name }}@endif</dd></div>
         <div><dt class="text-xs text-slate-500">{{ __('Currency') }}</dt><dd class="mt-1 font-medium">{{ $document->currency_code }}</dd></div>
     </dl>
-    <div class="mt-6 grid gap-3 sm:grid-cols-2">
-        <div class="rounded-lg bg-slate-50 p-4 dark:bg-slate-800"><p class="text-xs text-slate-500">{{ __('Total') }}</p><p class="mt-1 break-all text-xl font-semibold tabular-nums">{{ display_money($document->total) }} <span class="text-sm font-normal text-slate-500">{{ $document->currency_code }}</span></p></div>
-        <div class="rounded-lg bg-primary/5 p-4 ring-1 ring-inset ring-primary/15"><p class="text-xs text-slate-500">{{ __('Outstanding') }}</p><p class="mt-1 break-all text-xl font-semibold tabular-nums">{{ display_money($bill?->outstanding ?? '—') }} <span class="text-sm font-normal text-slate-500">{{ $document->currency_code }}</span></p></div>
+    <div class="mt-3 grid grid-cols-2 gap-2">
+        <div class="min-w-0 rounded-lg bg-slate-50 p-2 dark:bg-slate-800"><p class="text-xs text-slate-600 dark:text-slate-300">{{ __('Total') }}</p><p class="mt-1 wrap-anywhere font-semibold tabular-nums sm:text-lg"><bdi>{{ display_money($document->total) }} <span class="text-sm font-normal">{{ $document->currency_code }}</span></bdi></p></div>
+        <div class="min-w-0 rounded-lg bg-primary/5 p-2 ring-1 ring-inset ring-primary/15"><p class="text-xs text-slate-600 dark:text-slate-300">{{ __('Outstanding') }}</p><p class="mt-1 wrap-anywhere font-semibold tabular-nums sm:text-lg"><bdi>{{ display_money($bill?->outstanding ?? '—') }} <span class="text-sm font-normal">{{ $document->currency_code }}</span></bdi></p></div>
     </div>
     @if($document->note)<p class="mt-4 whitespace-pre-line text-sm text-slate-600 dark:text-slate-300">{{ $document->note }}</p>@endif
     <details class="mt-4 text-xs text-slate-500"><summary class="cursor-pointer">{{ __('Additional details') }}</summary><p class="mt-2">{{ __('Mark') }}: {{ $document->mark }} · {{ __('Level') }}: {{ $document->level }} · {{ __('Recorded discount (informational)') }}: {{ display_decimal($document->recorded_discount) }}</p></details>
 </section>
 
 <h2 class="text-base font-semibold">{{ __('Materials') }}</h2>
-<x-ui.table><x-slot:head><tr><x-ui.table.heading>{{ __('Material') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Quantity') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Unit price') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Total') }}</x-ui.table.heading></tr></x-slot:head>
-@foreach($lines as $line)<x-ui.table.row><x-ui.table.cell>{{ $line->name }}</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($line->quantity) }} {{ $line->unit_code }}</x-ui.table.cell><x-ui.table.cell>{{ display_money($line->unit_price) }}</x-ui.table.cell><x-ui.table.cell>{{ display_money($line->total) }}</x-ui.table.cell></x-ui.table.row>
+<x-ui.table stacked :label="__('Materials')"><x-slot:head><tr role="row"><x-ui.table.heading>{{ __('Material') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Quantity') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Unit price') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Total') }}</x-ui.table.heading></tr></x-slot:head>
+@foreach($lines as $line)<x-ui.table.row><x-ui.table.cell mobile-wide>{{ $line->name }}</x-ui.table.cell><x-ui.table.cell :mobile-label="__('Quantity')"><bdi>{{ display_decimal($line->quantity) }} {{ $line->unit_code }}</bdi></x-ui.table.cell><x-ui.table.cell :mobile-label="__('Unit price')"><bdi>{{ display_money($line->unit_price) }}</bdi></x-ui.table.cell><x-ui.table.cell :mobile-label="__('Total')"><bdi>{{ display_money($line->total) }}</bdi></x-ui.table.cell></x-ui.table.row>
 @endforeach</x-ui.table>
 
 @php($returnedLines = $lines->filter(fn ($line) => \Brick\Math\BigDecimal::of($line->returned_quantity)->isGreaterThan(0)))
 @if($returnedLines->isNotEmpty())
 <section class="space-y-3" aria-labelledby="returned-materials-heading">
 <h2 id="returned-materials-heading" class="text-base font-semibold">{{ __('Returned materials') }}</h2>
-<x-ui.table><x-slot:head><tr><x-ui.table.heading>{{ __('Material') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Original quantity') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Returned quantity') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Remaining quantity') }}</x-ui.table.heading></tr></x-slot:head>
-@foreach($returnedLines as $line)<x-ui.table.row><x-ui.table.cell>{{ $line->name }}</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($line->quantity) }} {{ $line->unit_code }}</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($line->returned_quantity) }} {{ $line->unit_code }}</x-ui.table.cell><x-ui.table.cell>{{ display_decimal($line->remaining_quantity) }} {{ $line->unit_code }}</x-ui.table.cell></x-ui.table.row>
+<x-ui.table stacked :label="__('Returned materials')"><x-slot:head><tr role="row"><x-ui.table.heading>{{ __('Material') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Original quantity') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Returned quantity') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Remaining quantity') }}</x-ui.table.heading></tr></x-slot:head>
+@foreach($returnedLines as $line)<x-ui.table.row><x-ui.table.cell mobile-wide>{{ $line->name }}</x-ui.table.cell><x-ui.table.cell :mobile-label="__('Original quantity')"><bdi>{{ display_decimal($line->quantity) }} {{ $line->unit_code }}</bdi></x-ui.table.cell><x-ui.table.cell :mobile-label="__('Returned quantity')"><bdi>{{ display_decimal($line->returned_quantity) }} {{ $line->unit_code }}</bdi></x-ui.table.cell><x-ui.table.cell :mobile-label="__('Remaining quantity')"><bdi>{{ display_decimal($line->remaining_quantity) }} {{ $line->unit_code }}</bdi></x-ui.table.cell></x-ui.table.row>
 @endforeach</x-ui.table>
 </section>
 @endif

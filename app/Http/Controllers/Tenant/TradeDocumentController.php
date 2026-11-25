@@ -46,9 +46,14 @@ final class TradeDocumentController extends Controller
 
     public function mutate(TradeRequest $request): RedirectResponse
     {
-        $id = $this->service->mutate($request->user('tenant'), $request->route('tradeAbility'), $request->route('document'), $request->validated());
+        $operation = $request->route('tradeAbility');
+        $id = $this->service->mutate($request->user('tenant'), $operation, $request->route('document'), $request->validated());
 
         return ($id === null ? redirect()->route('tenant.documents.index') : redirect()->route('tenant.documents.show', $id))
-            ->with('status', __('Document operation completed.'));
+            ->with('status', __(match ($operation) {
+                'create', 'update' => 'Invoice draft saved.',
+                'save' => 'Invoice posted. Inventory and the partner balance were updated.',
+                default => 'Document operation completed.',
+            }));
     }
 }

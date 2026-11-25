@@ -2,7 +2,7 @@
   "info": {
     "name": "ERP Customers App API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Customers catalogue and document responses contain no prices or totals. Submit material, unit and quantity only. New requests require administration pricing before posting; the dedicated order workflow is a later phase."
+    "description": "Independent, unpriced customer requests. No invoice is posted until administration accepts. Request statuses: submitted, accepted, rejected."
   },
   "auth": {
     "type": "bearer",
@@ -36,7 +36,7 @@
       "value": ""
     },
     {
-      "key": "document_id",
+      "key": "request_id",
       "value": ""
     },
     {
@@ -53,6 +53,10 @@
     },
     {
       "key": "search",
+      "value": ""
+    },
+    {
+      "key": "notification_id",
       "value": ""
     }
   ],
@@ -119,10 +123,10 @@
       }
     },
     {
-      "name": "List documents",
+      "name": "List requests",
       "request": {
         "method": "GET",
-        "url": "{{api_base_url}}/documents",
+        "url": "{{api_base_url}}/requests",
         "header": [
           {
             "key": "Accept",
@@ -132,10 +136,10 @@
       }
     },
     {
-      "name": "View document",
+      "name": "View request",
       "request": {
         "method": "GET",
-        "url": "{{api_base_url}}/documents/{{document_id}}",
+        "url": "{{api_base_url}}/requests/{{request_id}}",
         "header": [
           {
             "key": "Accept",
@@ -145,10 +149,10 @@
       }
     },
     {
-      "name": "Create sale draft",
+      "name": "Create request",
       "request": {
         "method": "POST",
-        "url": "{{api_base_url}}/documents",
+        "url": "{{api_base_url}}/requests",
         "header": [
           {
             "key": "Accept",
@@ -170,6 +174,45 @@
       "request": {
         "method": "DELETE",
         "url": "{{api_base_url}}/session",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "List notifications",
+      "request": {
+        "method": "GET",
+        "url": "{{api_base_url}}/notifications?filter=unread",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Read notification",
+      "request": {
+        "method": "PATCH",
+        "url": "{{api_base_url}}/notifications/{{notification_id}}/read",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Read all notifications",
+      "request": {
+        "method": "PATCH",
+        "url": "{{api_base_url}}/notifications/read-all",
         "header": [
           {
             "key": "Accept",

@@ -93,7 +93,7 @@ it('copies all supported tables except exclusions without dropping schema or cha
         ->and(DB::connection('operational')->table('materials')->count())->toBe($expected);
     app(TenantConnectionManager::class)->initialize($this->source);
     expect(DB::connection('operational')->table('materials')->count())->toBe(1);
-})->with([[[], 1], [['material_books', 'material_book_material', 'material_price_cards', 'partner_cash_entries', 'partners', 'partner_details', 'partner_partner_type', 'materials', 'material_units', 'stock_balances', 'stock_movements', 'inventories', 'cashiers', 'cash_postings', 'trade_documents', 'trade_lines', 'trade_bills', 'trade_returns', 'trade_return_lines', 'trade_settlements', 'trade_credit_applications', 'trade_settlement_reversals', 'manufacturing_recipes', 'manufacturing_components', 'production_runs', 'production_lines', 'capitals', 'accounting_entries'], 0]]);
+})->with([[[], 1], [['material_books', 'material_book_material', 'material_price_cards', 'partner_cash_entries', 'partners', 'partner_details', 'partner_partner_type', 'materials', 'material_units', 'stock_balances', 'stock_movements', 'inventories', 'cashiers', 'cash_postings', 'trade_documents', 'trade_lines', 'trade_bills', 'trade_returns', 'trade_return_lines', 'trade_settlements', 'trade_credit_applications', 'trade_settlement_reversals', 'customer_requests', 'customer_request_lines', 'manufacturing_recipes', 'manufacturing_components', 'production_runs', 'production_lines', 'capitals', 'accounting_entries'], 0]]);
 
 it('requires a source for copy modes and a nonempty selection for include mode', function () {
     foreach (['include', 'exclude'] as $mode) {

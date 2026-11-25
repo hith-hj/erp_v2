@@ -55,16 +55,51 @@ it('keeps drafts stock neutral and posts stock and bill atomically on save', fun
     $data = ['kind' => 'purchase', 'partner_id' => $partner->id, 'inventory_id' => $this->source->id,
         'currency_id' => $currency->id, 'request_key' => (string) Str::ulid(),
         'lines' => [['material_id' => $this->material->id, 'unit_id' => $this->box->id, 'quantity' => '0.1', 'unit_price' => '2']]];
-    $document = app(App\Services\Finance\TradeDocumentService::class)->create($this->user, $data);
+    $this->post($this->base.'/documents', $data)->assertRedirect()->assertSessionHas('status', 'Invoice draft saved.');
+    ($this->openStockContext)();
+    $document = App\Models\Operational\TradeDocument::sole();
     expect(StockMovement::count())->toBe(0)->and(App\Models\Operational\TradeBill::count())->toBe(0);
     expect(app(App\Services\Finance\TradeDocumentService::class)->create($this->user, $data)->id)->toBe($document->id);
-    app(App\Services\Finance\TradeDocumentService::class)->save($this->user, $document->id, 1);
+    $path = $this->base.'/documents/'.$document->id;
+    $this->get($path)->assertOk()->assertSee('Post invoice')->assertSee('This invoice is a draft.')
+        ->assertSee('data-confirm="Posting this invoice updates inventory and creates a payable or receivable for the partner."', false);
+    $this->post($path.'/save', ['version' => 1])->assertRedirect($path)
+        ->assertSessionHas('status', 'Invoice posted. Inventory and the partner balance were updated.');
+    ($this->openStockContext)();
     expect(StockBalance::sole()->quantity)->toBe('1.2125');
     foreach (['/documents', '/documents/create', '/documents/'.$document->id] as $path) {
         $this->get($this->base.$path)->assertOk();
     }
     ($this->openStockContext)();
     expect(App\Models\Operational\TradeBill::sole()->outstanding)->toBe('0.20000000');
+});
+
+it('applies invoice partner date and status filters to the list and export', function () {
+    App\Models\Primary\TenantSetting::query()->updateOrCreate(['key' => 'timezone'], ['value' => 'Asia/Damascus']);
+    $currency = App\Models\Operational\Currency::create(['name' => 'Dollar', 'code' => 'USD', 'rate_to_default' => '1']);
+    $partner = App\Models\Operational\Partner::create(['name' => 'Local Vendor', 'code' => 'V1', 'is_active' => true]);
+    $other = App\Models\Operational\Partner::create(['name' => 'Other Vendor', 'code' => 'V2', 'is_active' => true]);
+    $type = App\Models\Operational\PartnerType::create(['name' => 'Vendor', 'code' => 'VENDOR']);
+    foreach ([$partner, $other] as $vendor) {
+        $vendor->types()->attach($type, ['id' => (string) Str::ulid()]);
+    }
+    $service = app(App\Services\Finance\TradeDocumentService::class);
+    $data = ['kind' => 'purchase', 'partner_id' => $partner->id, 'inventory_id' => $this->source->id,
+        'currency_id' => $currency->id, 'reference' => 'DATE-MATCH', 'request_key' => (string) Str::ulid(),
+        'lines' => [['material_id' => $this->material->id, 'unit_id' => $this->piece->id, 'quantity' => '1', 'unit_price' => '2']]];
+    $first = $service->create($this->user, $data);
+    $second = $service->create($this->user, [...$data, 'partner_id' => $other->id, 'reference' => 'OTHER-PARTNER', 'request_key' => (string) Str::ulid()]);
+    App\Models\Operational\TradeDocument::query()->whereKey([$first->id, $second->id])
+        ->update(['created_at' => '2026-11-25 22:00:00']);
+
+    $query = '?partner=Local&status=draft&from=2026-11-26&to=2026-11-26';
+    $this->get($this->base.'/documents'.$query)->assertOk()->assertSee('DATE-MATCH')->assertDontSee('OTHER-PARTNER')
+        ->assertSee('Export matching CSV')->assertSee('ui-table-stacked', false);
+    $this->get($this->base.'/documents?status=saved')->assertOk()->assertSee('No results match these filters.');
+    $this->get($this->base.'/documents?to=2026-11-25')->assertOk()->assertDontSee('DATE-MATCH');
+    $response = $this->get($this->base.'/documents/export'.$query)->assertOk();
+    expect($response->streamedContent())->toContain('DATE-MATCH')->not->toContain('OTHER-PARTNER');
+    $this->get($this->base.'/documents/create')->assertOk()->assertSee('ui-line-editor', false);
 });
 
 it('assigns materials to multiple books and filters the catalogue and tree by book', function () {

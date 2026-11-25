@@ -44,7 +44,7 @@ final class CustomerCatalogue
             ]);
     }
 
-    public function orderUnit(string $material, ?string $unit, Currency $currency, int|string $index): MaterialUnit
+    public function orderUnit(string $material, ?string $unit, int|string $index): MaterialUnit
     {
         $mapping = MaterialUnit::query()->whereHas('unit')->whereHas('defaultUnit')
             ->where('material_id', $material)
