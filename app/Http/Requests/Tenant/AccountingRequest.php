@@ -14,6 +14,9 @@ final class AccountingRequest extends FormRequest
     public function authorize(): bool
     {
         $ability = $this->route('accountingAbility');
+        if ($ability === 'capital.batch') {
+            $ability = 'accounting.view';
+        }
         if ($ability === 'accounting.post') {
             $kind = $this->input('kind');
             $ability = 'accounting.'.(is_string($kind) ? (AccountingRules::KINDS[$kind] ?? 'invalid') : 'invalid');
@@ -29,6 +32,7 @@ final class AccountingRequest extends FormRequest
         }
 
         return match ($this->route('accountingAbility')) {
+            'capital.batch' => \App\Services\Accounting\CapitalContributions::rules(),
             'accounting.post' => AccountingRules::entry(), 'accounting.reverse' => AccountingRules::reversal(),
             'accounting.update-capital' => ['name' => ['required', 'string', 'max:255'], 'version' => ['required', 'integer', 'min:0']],
             'budgets.create' => AccountingRules::budget(),

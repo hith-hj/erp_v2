@@ -31,3 +31,5 @@ To create an order draft, submit `request_key` and `lines` containing `material_
 The Admin catalogue currently exposes materials, material units, inventories, balances, stock movements, cashiers, cash postings, recipes, production runs, budgets, currencies, partners, units, partner types, and expense categories. It also offers accounting activity, cash ledger, material statistics, and per-material inventory distribution.
 
 Accounting allocations accept material_id and expense_id directly. Material cost accounts and account-type catalogue endpoints have been removed; no compatibility aliases are provided.
+
+Accounting report entries include contributor_name for capital postings. Historical entries without attribution remain null. Capital batching is currently a tenant web workflow.

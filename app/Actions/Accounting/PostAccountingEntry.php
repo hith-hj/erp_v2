@@ -22,7 +22,7 @@ use Illuminate\Validation\ValidationException;
 
 final class PostAccountingEntry
 {
-    public function handle(User $actor, array $input, ?string $reverseId = null): AccountingEntry
+    public function handle(User $actor, array $input, ?string $reverseId = null, ?array $capitalBatch = null): AccountingEntry
     {
         $kind = $input['kind'] ?? null;
         $ability = $reverseId === null ? (is_string($kind) ? (AccountingRules::KINDS[$kind] ?? null) : null) : 'reverse';
@@ -31,7 +31,7 @@ final class PostAccountingEntry
         $data = Validator::make($input, $reverseId === null ? AccountingRules::entry() : AccountingRules::reversal())->validate();
         $fingerprint = hash('sha256', json_encode([$actor->id, $reverseId, $data], JSON_THROW_ON_ERROR));
 
-        return app(TradeRetry::class)->run(AccountingEntry::class, $data['request_key'], $fingerprint, fn () => AccountingEntry::transactional(function () use ($actor, $data, $reverseId, $fingerprint): AccountingEntry {
+        return app(TradeRetry::class)->run(AccountingEntry::class, $data['request_key'], $fingerprint, fn () => AccountingEntry::transactional(function () use ($actor, $data, $reverseId, $fingerprint, $capitalBatch): AccountingEntry {
             if ($reverseId !== null) {
                 $original = AccountingEntry::query()->lockForUpdate()->findOrFail($reverseId);
                 if ($original->cash_posting_id !== null) {
@@ -46,7 +46,7 @@ final class PostAccountingEntry
                 $cash = $original->cash_posting_id === null ? null : $this->reverseCash($actor, $original, $data, $fingerprint);
 
                 return AccountingEntry::create([
-                    ...$original->only(['expense_id', 'material_id', 'capital_id', 'currency_id', 'currency_code', 'rate_base_id', 'currency_rate', 'amount']),
+                    ...$original->only(['expense_id', 'material_id', 'capital_id', 'contributor_name', 'currency_id', 'currency_code', 'rate_base_id', 'currency_rate', 'amount']),
                     'kind' => 'reversal', 'cash_posting_id' => $cash?->id, 'reverses_id' => $original->id,
                     'reason' => $data['reason'], 'request_key' => $data['request_key'], 'fingerprint' => $fingerprint, 'created_by_user_id' => $actor->id,
                 ]);
@@ -84,7 +84,7 @@ final class PostAccountingEntry
 
             return AccountingEntry::create([
                 'kind' => $data['kind'], 'expense_id' => $expense?->id, 'material_id' => $allocation ? $material->id : null,
-                'capital_id' => $capital?->id, 'currency_id' => $currency->id, 'currency_code' => $currency->code,
+                'capital_batch_key' => $capitalBatch['key'] ?? null, 'capital_batch_fingerprint' => $capitalBatch['fingerprint'] ?? null, 'capital_id' => $capital?->id, 'contributor_name' => $data['contributor_name'] ?? null, 'currency_id' => $currency->id, 'currency_code' => $currency->code,
                 'rate_base_id' => $base->id, 'currency_rate' => $currency->rate_to_default,
                 'amount' => (string) BigDecimal::of($data['amount'])->toScale(8), 'cash_posting_id' => $cash?->id,
                 'reason' => $data['reason'], 'request_key' => $data['request_key'], 'fingerprint' => $fingerprint, 'created_by_user_id' => $actor->id,

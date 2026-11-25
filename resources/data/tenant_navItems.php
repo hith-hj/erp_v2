@@ -70,9 +70,10 @@ return [
             [
                 'label' => 'Accounting',
                 'icon' => 'bi-journal-text',
-                'routes' => ['tenant.accounting.*', 'tenant.ledgers.*', 'tenant.budgets.*', 'tenant.cashiers.*', 'tenant.cash-postings.*'],
+                'routes' => ['tenant.accounting.*', 'tenant.ledgers.*', 'tenant.budgets.*', 'tenant.cashiers.*', 'tenant.cash-postings.*', 'tenant.balance-reports.*'],
                 'items' => [
                     ['label' => 'Accounting', 'url' => route('tenant.accounting.index'), 'icon' => 'bi-journal-text', 'route' => 'tenant.accounting.index', 'routes' => ['tenant.accounting.*']],
+                    ['label' => 'Balance reports', 'url' => route('tenant.balance-reports.index'), 'icon' => 'bi-bar-chart-line', 'route' => 'tenant.balance-reports.index', 'routes' => ['tenant.balance-reports.*']],
                     ['label' => 'Cash ledger', 'url' => route('tenant.ledgers.index'), 'icon' => 'bi-journal', 'route' => 'tenant.ledgers.index', 'routes' => ['tenant.ledgers.*']],
                     ['label' => 'Financial position', 'url' => route('tenant.budgets.index'), 'icon' => 'bi-bar-chart', 'route' => 'tenant.budgets.index', 'routes' => ['tenant.budgets.*']],
                     [

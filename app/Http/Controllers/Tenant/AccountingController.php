@@ -13,6 +13,22 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class AccountingController extends Controller
 {
+    public function balances(\App\Http\Requests\Tenant\BalanceReportRequest $request, \App\Services\Accounting\BalanceReports $reports): View|StreamedResponse
+    {
+        $export = $request->routeIs('tenant.balance-reports.export');
+        $data = $reports->build($request->user('tenant'), $request->validated(), $export);
+        if ($export) {
+            return \App\Support\CsvDownload::make('balances.csv', ['Name', 'Currency', 'Owed to us', 'We owe', 'Balance', 'Cutoff'],
+                (function () use ($data) {
+                    foreach ($data['rows'] as $row) {
+                        yield [$row['name'], $row['currency'], $row['owed_to_us'], $row['we_owe'], $row['balance'], $data['cutoff']];
+                    }
+                })());
+        }
+
+        return view('tenant.accounting.balances', $data);
+    }
+
     public function index(AccountingRequest $request, AccountingService $service): View
     {
         return view('tenant.accounting.index', $service->index($request->user('tenant'), $request->validated()));
@@ -55,6 +71,10 @@ final class AccountingController extends Controller
         $route = 'tenant.accounting.index';
         $parameters = [];
         switch ($request->route('accountingAbility')) {
+            case 'capital.batch':
+                app(\App\Services\Accounting\CapitalContributions::class)->post($actor, $data);
+                $parameters = ['section' => 'capital'];
+                break;
             case 'accounting.post': $service->post($actor, $data);
                 break;
             case 'accounting.reverse': $service->post($actor, $data, $request->route('entry'));

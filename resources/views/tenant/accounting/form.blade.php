@@ -21,6 +21,7 @@
         @endif
         <form method="POST" action="{{ route('tenant.accounting.store') }}" class="space-y-4">
             @csrf<input type="hidden" name="kind" value="{{ $kind }}"><input type="hidden" name="request_key" value="{{ old('request_key', (string) \Illuminate\Support\Str::ulid()) }}">
+            @if (str_starts_with($kind, 'capital-'))<x-ui.input name="contributor_name" :label="__('Contributor')" :value="old('contributor_name')" required maxlength="255" />@endif
             @if(!str_starts_with($kind, 'capital-'))<x-ui.select name="expense_id" :label="__('Expense category')" :options="$expenses" :placeholder="__('Select')" required />@endif
             @if($kind === 'allocation')
                 <x-ui.select name="material_id" :label="__('Material')" :options="$materials" :value="request('material_id')" :placeholder="__('Select')" required />

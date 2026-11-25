@@ -142,6 +142,7 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                     ['post', '/accounting', 'mutate', 'accounting.store', 'accounting.post'],
                     ['post', '/accounting/{entry}/reverse', 'mutate', 'accounting.reverse', 'accounting.reverse'],
                     ['put', '/capital', 'mutate', 'accounting.capital', 'accounting.update-capital'],
+                    ['post', '/capital/lines', 'mutate', 'accounting.capital-lines', 'capital.batch'],
                     ['get', '/ledgers', 'ledger', 'ledgers.index', 'ledgers.view'],
                     ['get', '/ledgers/export', 'export', 'ledgers.export', 'ledgers.export'],
                     ['get', '/budgets', 'budgets', 'budgets.index', 'budgets.view'],
@@ -152,8 +153,10 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                     ['delete', '/budgets/{report}', 'mutate', 'budgets.destroy', 'budgets.delete'],
                 ] as [$verb, $path, $method, $name, $ability]) {
                     Route::{$verb}($path, [App\Http\Controllers\Tenant\AccountingController::class, $method])
-                        ->defaults('accountingAbility', $ability)->name($name)->can($ability === 'accounting.post' ? 'accounting.view' : $ability);
+                        ->defaults('accountingAbility', $ability)->name($name)->can(in_array($ability, ['accounting.post', 'capital.batch'], true) ? 'accounting.view' : $ability);
                 }
+                Route::get('/balance-reports', [App\Http\Controllers\Tenant\AccountingController::class, 'balances'])->name('balance-reports.index')->can('balance-reports.view');
+                Route::get('/balance-reports/export', [App\Http\Controllers\Tenant\AccountingController::class, 'balances'])->name('balance-reports.export')->can('balance-reports.view');
                 foreach ([
                     ['get', '/documents', 'index', 'index', 'view'],
                     ['get', '/documents/create', 'form', 'create', 'create'],

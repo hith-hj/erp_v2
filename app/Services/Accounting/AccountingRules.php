@@ -42,6 +42,7 @@ final class AccountingRules
     {
         return [
             'kind' => ['required', Rule::in(array_keys(self::KINDS))],
+            'contributor_name' => ['exclude_unless:kind,capital-contribution,capital-withdrawal', 'required', 'string', 'max:255'],
             'expense_id' => ['nullable', 'required_if:kind,allocation,expense-payment,expense-receipt', 'prohibited_if:kind,capital-contribution,capital-withdrawal', 'ulid'],
             'material_id' => ['nullable', 'required_if:kind,allocation', 'prohibited_unless:kind,allocation', 'ulid'],
             'cashier_id' => ['nullable', 'required_unless:kind,allocation', 'prohibited_if:kind,allocation', 'ulid'],

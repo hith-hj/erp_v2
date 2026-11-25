@@ -195,6 +195,12 @@ it('combines trade debts credits and standalone cash without settling a bill twi
         'cashier_id' => $this->cashier->id, 'amount' => '3', 'reason' => 'Refund credit', 'request_key' => (string) Str::ulid(),
     ], $return->id);
     expect($summary()['return_credit'])->toBe('17.00000000');
+    foreach (['customer', 'vendor'] as $role) {
+        $expected = app(PartnerBalances::class)->current([$this->partner->id])[$this->partner->id][$role][$this->currency->id];
+        $report = app(App\Services\Accounting\BalanceReports::class)->build($this->user, ['kind' => $role]);
+        $row = array_values($report['rows'])[0];
+        expect($row['owed_to_us'])->toBe($expected['partner_owes'])->and($row['we_owe'])->toBe($expected['we_owe']);
+    }
     app(App\Actions\Finance\ReverseTradeSettlement::class)->handle($this->user, $source->id, [
         'settlement_id' => $refund->id, 'reason' => 'Undo refund', 'request_key' => (string) Str::ulid(),
     ]);

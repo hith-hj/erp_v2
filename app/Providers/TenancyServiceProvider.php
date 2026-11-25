@@ -241,6 +241,9 @@ final class TenancyServiceProvider extends ServiceProvider
             Gate::define($parent.'.browse', fn ($user): bool => $user instanceof PrimaryUser && $user->is_active && ! $user->trashed()
                 && ($user->hasPermission($parent.'.view') || $user->hasPermission($history.'.view')));
         }
+        Gate::define('balance-reports.view', fn ($user): bool => $user instanceof PrimaryUser
+            && $user->is_active && ! $user->trashed()
+            && ($user->hasPermission('accounting.view') || ($user->hasPermission('partners.view') && $user->hasPermission('partner-finance.view'))));
         Gate::policy(Material::class, MaterialPolicy::class);
         Gate::policy(TenantDatabase::class, TenantDatabasePolicy::class);
 

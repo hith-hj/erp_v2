@@ -50,7 +50,7 @@ beforeEach(function () {
     $this->material = Material::create(['name' => 'Steel']);
     $this->capital = app(SaveCapital::class)->handle($this->user, ['name' => 'Owner capital', 'version' => 0]);
     $this->entry = fn (array $overrides = []): array => array_replace([
-        'kind' => 'capital-contribution', 'currency_id' => $this->currency->id, 'cashier_id' => $this->cashier->id,
+        'kind' => 'capital-contribution', 'contributor_name' => 'Owner', 'currency_id' => $this->currency->id, 'cashier_id' => $this->cashier->id,
         'amount' => '100.12345678', 'reason' => 'Owner funding', 'request_key' => (string) Str::ulid(),
     ], $overrides);
     $this->budget = fn (array $overrides = []): array => array_replace([
@@ -90,7 +90,7 @@ function valuationPurchases($test): array
 
 it('values as-of stock using last or quantity weighted prices with converted units and currencies', function () {
     [$inventory, $unit, $box, $purchase] = valuationPurchases($this);
-    $day = now()->subDays(3)->startOfDay();
+    $day = now()->toImmutable()->subDays(3)->startOfDay();
     $this->travelTo($day);
     $eur = Currency::create(['name' => 'Euro', 'code' => 'EUR', 'rate_to_default' => '2']);
     $purchase($unit, '10', '2'); // 10 pieces, USD 20
@@ -125,7 +125,7 @@ it('values as-of stock using last or quantity weighted prices with converted uni
 
 it('uses dated stock withdrawals and reversals and requires a price only for positive stock', function () {
     [$inventory, $unit, $box, $purchase] = valuationPurchases($this);
-    $day = now()->subDays(3)->startOfDay();
+    $day = now()->toImmutable()->subDays(3)->startOfDay();
     $this->travelTo($day);
     $movement = fn (string $kind, string $quantity) => app(App\Actions\Inventory\PostStockMovement::class)->handle($this->user, [
         'kind' => $kind, 'inventory_id' => $inventory->id, 'material_id' => $this->material->id, 'unit_id' => $unit->id,
@@ -380,6 +380,62 @@ it('posts an expense from the material page and returns to its costs tab', funct
     $this->post($url.'/expenses', $payload)->assertForbidden();
 });
 
+it('posts capital contributor lines atomically and prevents conflicting batch retries', function () {
+    $service = app(App\Services\Accounting\CapitalContributions::class);
+    $input = ['kind' => 'capital-contribution', 'reason' => 'Initial shareholders', 'request_key' => (string) Str::ulid(),
+        'lines' => [['contributor_name' => 'Alice', 'cashier_id' => $this->cashier->id, 'amount' => '100'],
+            ['contributor_name' => 'Bob', 'cashier_id' => $this->cashier->id, 'amount' => '50.125']]];
+    $service->post($this->user, $input);
+    $service->post($this->user, $input);
+    expect(AccountingEntry::count())->toBe(2)->and($this->cashier->fresh()->balance)->toBe('150.125');
+    $changed = $input;
+    $changed['lines'][] = $input['lines'][0];
+    expect(fn () => $service->post($this->user, $changed))->toThrow(ValidationException::class);
+    $withdraw = array_replace($input, ['kind' => 'capital-withdrawal', 'request_key' => (string) Str::ulid()]);
+    $withdraw['lines'][1]['amount'] = '1000';
+    expect(fn () => $service->post($this->user, $withdraw))->toThrow(ValidationException::class);
+    expect(AccountingEntry::count())->toBe(2)->and($this->cashier->fresh()->balance)->toBe('150.125');
+    $this->get($this->base.'/accounting?section=capital')->assertOk()->assertSee('Alice')->assertSee('Bob')->assertSee('Post capital lines');
+    ($this->openContext)();
+    $collision = (string) Str::ulid();
+    app(PostAccountingEntry::class)->handle($this->user, ($this->entry)(['request_key' => $collision.'_0']));
+    expect(fn () => $service->post($this->user, array_replace($input, ['request_key' => $collision])))->toThrow(ValidationException::class);
+});
+
+it('reconstructs capital contributor balances at the cutoff before a later reversal', function () {
+    $day = now()->toImmutable()->subDays(3)->startOfDay();
+    $this->travelTo($day);
+    $entry = app(PostAccountingEntry::class)->handle($this->user, ($this->entry)(['contributor_name' => 'Alice', 'amount' => '100']));
+    $this->travelTo($day->addDay());
+    app(PostAccountingEntry::class)->handle($this->user, ['reason' => 'Undo', 'request_key' => (string) Str::ulid()], $entry->id);
+    $reports = app(App\Services\Accounting\BalanceReports::class);
+    $before = $reports->build($this->user, ['kind' => 'capital', 'cutoff' => $day->toDateString()]);
+    $after = $reports->build($this->user, ['kind' => 'capital']);
+    expect(array_values($before['rows'])[0]['balance'])->toBe('100.00000000')
+        ->and(array_values($after['rows'])[0]['balance'])->toBe('0.00000000');
+    $this->get($this->base.'/balance-reports?kind=capital')->assertOk()->assertSee('Alice');
+    $this->get($this->base.'/balance-reports/export?kind=capital')->assertOk();
+});
+
+it('reconstructs vendor debt at the cutoff rather than reading current bills', function () {
+    [$inventory, $unit, $box, $purchase] = valuationPurchases($this);
+    $day = now()->toImmutable()->subDays(3)->startOfDay();
+    $this->travelTo($day);
+    $document = $purchase($unit, '10', '2');
+    app(PostAccountingEntry::class)->handle($this->user, ($this->entry)(['amount' => '100']));
+    $this->travelTo($day->addDay());
+    app(App\Actions\Finance\SettleTradeBill::class)->handle($this->user, $document->id, [
+        'cashier_id' => $this->cashier->id, 'amount' => '7', 'reason' => 'Payment', 'request_key' => (string) Str::ulid(),
+    ]);
+    $reports = app(App\Services\Accounting\BalanceReports::class);
+    $before = $reports->build($this->user, ['kind' => 'vendor', 'cutoff' => $day->toDateString()]);
+    $after = $reports->build($this->user, ['kind' => 'vendor']);
+    expect(array_values($before['rows'])[0]['we_owe'])->toBe('20.00000000')
+        ->and(array_values($after['rows'])[0]['we_owe'])->toBe('13.00000000');
+    $this->user->roles()->detach();
+    $this->get($this->base.'/balance-reports?kind=vendor')->assertForbidden();
+});
+
 it('lists all material inventory pairs with exact current stock and zero filters', function () {
     [$inventory, $unit, $box, $purchase] = valuationPurchases($this);
     $purchase($box, '2', '30');
@@ -519,7 +575,7 @@ it('denies revoked database and expired subscription accounting writes', functio
 });
 
 it('saves exact immutable cutoff reports and reconstructs historical cash instead of current balances', function () {
-    $day = now()->subDays(3)->startOfDay();
+    $day = now()->toImmutable()->subDays(3)->startOfDay();
     $this->travelTo($day);
     $entry = app(PostAccountingEntry::class)->handle($this->user, ($this->entry)());
     $input = ($this->budget)();
@@ -607,7 +663,7 @@ it('reconciles dated trade obligations returns retained credits and later paymen
 });
 
 it('reconstructs cashier opening closing and transfer reversals at each cutoff', function () {
-    $day = now()->subDays(3)->startOfDay();
+    $day = now()->toImmutable()->subDays(3)->startOfDay();
     $this->travelTo($day);
     app(PostAccountingEntry::class)->handle($this->user, ($this->entry)(['amount' => '100']));
     $destination = Cashier::create(['name' => 'Branch', 'currency_id' => $this->currency->id, 'is_active' => true]);

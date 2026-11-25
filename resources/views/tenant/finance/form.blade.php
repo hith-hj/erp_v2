@@ -1,7 +1,7 @@
 @extends('layouts.tenant')
 @section('heading', __('Cashiers'))
 @section('content')
-    <div class="mx-auto max-w-3xl space-y-5">
+    <div class="mx-auto max-w-7xl space-y-5">
         <x-ui.resource-header :title="$record ? __('Edit record') : __('New record')" :description="__('Create a dedicated cash location with its own currency.')" :icon="'safe'" :eyebrow="__('Cashiers')" />
         @if (! $record)
             <form method="GET" class="flex items-end gap-3 rounded-xl bg-white p-4 ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">

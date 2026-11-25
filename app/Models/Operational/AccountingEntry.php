@@ -10,7 +10,7 @@ use LogicException;
 
 final class AccountingEntry extends OperationalModel
 {
-    protected $fillable = ['kind', 'expense_id', 'material_id', 'capital_id', 'currency_id', 'currency_code',
+    protected $fillable = ['kind', 'expense_id', 'material_id', 'capital_id', 'contributor_name', 'capital_batch_key', 'capital_batch_fingerprint', 'currency_id', 'currency_code',
         'rate_base_id', 'currency_rate', 'amount', 'cash_posting_id', 'reverses_id', 'reason', 'request_key', 'fingerprint', 'created_by_user_id'];
 
     protected static function boot(): void

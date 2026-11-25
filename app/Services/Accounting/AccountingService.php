@@ -68,6 +68,7 @@ final class AccountingService
         }
 
         $capitalBalances = [];
+        $capitalContributors = [];
         foreach (AccountingEntry::query()->leftJoin('accounting_entries as original', 'original.id', '=', 'accounting_entries.reverses_id')
             ->whereNotNull('accounting_entries.capital_id')->select('accounting_entries.*', 'original.kind as original_kind')
             ->orderBy('accounting_entries.id')->cursor() as $entry) {
@@ -78,9 +79,12 @@ final class AccountingService
             }
             $key = $entry->currency_code;
             $capitalBalances[$key] = (string) BigDecimal::of($capitalBalances[$key] ?? '0')->plus($amount)->toScale(8);
+            $name = $entry->contributor_name ?? __('Unassigned contributor');
+            $capitalContributors[$name][$key] = (string) BigDecimal::of($capitalContributors[$name][$key] ?? '0')->plus($amount)->toScale(8);
         }
 
-        return ['entries' => $entries, 'summary' => $summary, 'capitalBalances' => $capitalBalances, 'capital' => Capital::query()->where('slot', 1)->first(),
+        return ['entries' => $entries, 'summary' => $summary, 'capitalBalances' => $capitalBalances, 'capitalContributors' => $capitalContributors,
+            'capitalCashiers' => Cashier::query()->where('is_active', true)->with('currency')->orderBy('name')->limit(100)->get(), 'capital' => Capital::query()->where('slot', 1)->first(),
             'expenses' => Expense::query()->orderBy('name')->limit(100)->pluck('name', 'id')];
     }
 

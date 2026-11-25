@@ -1256,5 +1256,15 @@
     "No expense categories match your search. Clear the search or add a category.": "No expense categories match your search. Clear the search or add a category.",
     "No expense categories exist in this operational database. Add a category before posting an expense entry.": "No expense categories exist in this operational database. Add a category before posting an expense entry.",
     "Add expense category": "Add expense category",
-    "Material expense allocations": "Material expense allocations"
+    "Material expense allocations": "Material expense allocations",
+    "Contributor": "Contributor",
+    "Unassigned contributor": "Unassigned contributor",
+    "Balance reports": "Balance reports",
+    "Add contributor line": "Add contributor line",
+    "Post capital lines": "Post capital lines",
+    "Export current page CSV": "Export current page CSV",
+    "Balances include posted origins and corrections through the cutoff. Drafts are excluded. Opening balances must be recorded; currencies are never combined.": "Balances include posted origins and corrections through the cutoff. Drafts are excluded. Opening balances must be recorded; currencies are never combined.",
+    "Add contributor": "Add contributor",
+    "Capital settings": "Capital settings",
+    "No capital contributions recorded.": "No capital contributions recorded."
 }

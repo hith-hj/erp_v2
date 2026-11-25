@@ -22,6 +22,9 @@ return new class extends Migration
             $table->foreignUlid('expense_id')->nullable()->constrained('expenses')->restrictOnDelete();
             $table->foreignUlid('material_id')->nullable()->constrained('materials')->restrictOnDelete();
             $table->foreignUlid('capital_id')->nullable()->constrained('capitals')->restrictOnDelete();
+            $table->string('contributor_name')->nullable();
+            $table->string('capital_batch_key', 60)->nullable()->index();
+            $table->string('capital_batch_fingerprint', 64)->nullable();
             $table->foreignUlid('currency_id')->constrained('currencies')->restrictOnDelete();
             $table->string('currency_code', 32);
             $table->foreignUlid('rate_base_id')->constrained('currencies')->restrictOnDelete();
