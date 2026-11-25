@@ -17,6 +17,11 @@ final class InventoryController extends Controller
 {
     public function __construct(private InventoryService $service) {}
 
+    public function census(Request $request): View
+    {
+        return view('tenant.inventories.census', app(\App\Services\Inventory\StockCensus::class)->index($request->user('tenant'), $request->query()));
+    }
+
     public function index(InventoryIndexRequest $request): View
     {
         return view('tenant.inventories.index', $this->service->index($request->user('tenant'), $request->validated()));

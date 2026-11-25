@@ -25,6 +25,10 @@
         </x-ui.resource-header>
         @php
             $recordSections = ['details' => ['Record details', 'buildings']];
+            if (tenant_can('inventories.view') && tenant_can('material-reports.view')) {
+                $recordSections['statistics'] = ['Inventory statistics', 'bar-chart'];
+                if ($tab !== 'statistics') $recordSections['statistics'][] = route('tenant.inventories.show', ['inventory' => $inventory->id, 'tab' => 'statistics', 'section' => 'statistics']);
+            }
             foreach (['balances' => ['inventories.view', 'Stock balances', 'boxes'], 'movements' => ['stock.view', 'Stock movements', 'clock-history']] as $key => [$permission, $label, $icon]) {
                 if (tenant_can($permission)) {
                     $recordSections[$key] = [$label, $icon];
@@ -48,6 +52,9 @@
                 </x-ui.card>
             </x-ui.record-panel>
 <x-ui.record-panel :name="$tab">
+    @if ($tab === 'statistics')
+        @include('tenant.inventories.statistics')
+    @else
         <x-ui.table.toolbar :search-label="$tab === 'balances' ? __('Find materials') : __('Search movement reasons')" :reset-url="route('tenant.inventories.show', ['inventory' => $inventory->id, 'tab' => $tab])"><input type="hidden" name="tab" value="{{ $tab }}">@if (request('material_id'))<input type="hidden" name="material_id" value="{{ request('material_id') }}">@endif</x-ui.table.toolbar>
         @if ($tab === 'movements')
             @include('tenant.stock.history')
@@ -70,6 +77,7 @@
             </x-ui.table>
             <x-ui.table.pagination :paginator="$balances" />
         @endif
+    @endif
 </x-ui.record-panel>
 @if ($tab === 'balances' && tenant_can('inventories.assign'))
             <x-ui.record-panel name="assign">

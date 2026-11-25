@@ -90,6 +90,7 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                     Route::put('/materials/{material}/customer-prices/{mapping}', 'update')->name('materials.customer-prices.update')->can('customer-catalogue.update');
                 });
                 Route::controller(App\Http\Controllers\Tenant\InventoryController::class)->name('inventories.')->group(function (): void {
+                    Route::get('/inventories/census', 'census')->name('census')->can('inventories.view');
                     Route::get('/inventories', 'index')->name('index')->can('inventories.browse');
                     Route::get('/inventories/create', 'create')->name('create')->can('inventories.create');
                     Route::post('/inventories', 'store')->name('store')->can('inventories.create');

@@ -36,6 +36,9 @@ final class InventoryService
 
     public function show(User $actor, string $id, array $filters): array
     {
+        if (($filters['tab'] ?? null) === 'statistics') {
+            return app(InventoryStatistics::class)->show($actor, $id, $filters);
+        }
         $canViewBalances = \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('inventories.view');
         $tab = $filters['tab'] ?? ($canViewBalances ? 'balances' : 'movements');
         app(OperationalAccess::class)->authorize($actor, $tab === 'balances' ? 'inventories.view' : 'stock.view');

@@ -10,6 +10,7 @@ import materialTree from './material-tree';
 import recordTabs from './record-tabs';
 import partnerCash from './partner-cash';
 import dashboardSearch from './dashboard-search';
+import inventoryValuation from './inventory-valuation';
 import { installPrinting } from './printing';
 
 const appSetupCodes = document.querySelectorAll('[data-app-setup-qr]');
@@ -34,6 +35,7 @@ Alpine.data('materialTree', materialTree);
 Alpine.data('recordTabs', recordTabs);
 Alpine.data('partnerCash', partnerCash);
 Alpine.data('dashboardSearch', dashboardSearch);
+Alpine.data('inventoryValuation', inventoryValuation);
 Alpine.start();
 installConfirmations(document);
 installPrinting();

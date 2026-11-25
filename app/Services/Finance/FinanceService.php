@@ -44,8 +44,26 @@ final class FinanceService
     {
         app(OperationalAccess::class)->authorize($actor, 'accounts.view');
 
-        return Account::query()->where('material_id', $materialId)->with('accountType')->orderByDesc('id')
+        $accounts = Account::query()->where('material_id', $materialId)->with('accountType')->orderByDesc('id')
             ->paginate(15, ['*'], 'cost_page')->withQueryString();
+        $totals = [];
+        foreach (\App\Models\Operational\AccountingEntry::query()
+            ->whereIn('account_id', $accounts->pluck('id'))
+            ->orderBy('id')->lazyById(500) as $entry) {
+            $amount = \Brick\Math\BigDecimal::of($entry->amount);
+            if ($entry->kind === 'reversal') {
+                $amount = $amount->negated();
+            }
+            $key = $entry->currency_id;
+            $prior = $totals[$entry->account_id][$key]['amount'] ?? '0';
+            $totals[$entry->account_id][$key] = ['code' => $entry->currency_code,
+                'amount' => (string) \Brick\Math\BigDecimal::of($prior)->plus($amount)->toScale(8)];
+        }
+        foreach ($accounts as $account) {
+            $account->setAttribute('currency_balances', $totals[$account->id] ?? []);
+        }
+
+        return $accounts;
     }
 
     public function cashier(User $actor, string $id, array $filters): array

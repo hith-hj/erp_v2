@@ -19,7 +19,8 @@ final class InventoryIndexRequest extends FormRequest
     {
         return [
             'search' => ['nullable', 'string', 'max:255'],
-            'tab' => ['nullable', Rule::in(['balances', 'movements'])],
+            'tab' => ['nullable', Rule::in(['balances', 'movements', 'statistics'])],
+            ...\App\Services\Inventory\InventoryStatistics::rules(),
             'material_id' => ['nullable', 'ulid'],
             'sort' => ['nullable', Rule::in(['name', 'created_at'])],
             'direction' => ['nullable', Rule::in(['asc', 'desc'])],

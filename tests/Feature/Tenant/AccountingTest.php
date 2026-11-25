@@ -290,6 +290,85 @@ it('renders accounting ledger and report screens without GET mutations', functio
     expect(AccountingEntry::count())->toBe(0)->and(CashPosting::count())->toBe(0)->and(BudgetReport::count())->toBe(0)->and(Capital::count())->toBe(1);
 });
 
+it('values warehouse stock using posted purchase snapshots and supports manual previews', function () {
+    [$inventory, $unit, $box, $purchase] = valuationPurchases($this);
+    $eur = Currency::create(['name' => 'Euro', 'code' => 'EUR', 'rate_to_default' => '2']);
+    $purchase($unit, '10', '2');
+    $purchase($box, '2', '30', $eur); // 30 PC, latest USD 6 per PC.
+    $purchase($unit, '1', '999', null, false); // A draft has no purchase price effect.
+    $eur->rate_to_default = '9';
+    $eur->save();
+    $service = app(App\Services\Inventory\InventoryStatistics::class);
+    $report = $service->show($this->user, $inventory->id, []);
+    expect($report['totals'][$this->currency->id])->toBe('180.00000000')
+        ->and($report['missing'])->toBe(0)
+        ->and($report['balances']->first()->valuation_price['price'])->toBe('6.0000000000000000');
+    $manual = $service->show($this->user, $inventory->id, [
+        'valuation_currency_id' => $eur->id, 'valuation_rate' => '2', 'prices' => [$this->material->id => '4.125'],
+    ]);
+    expect((string) $manual['manualTotal'])->toBe('247.50000000')
+        ->and($manual['totals'][$this->currency->id])->toBe('180.00000000')
+        ->and($this->cashier->fresh()->balance)->toBe('0');
+    $this->get($this->base.'/inventories/'.$inventory->id.'?tab=statistics&section=statistics')
+        ->assertOk()->assertSee('Automatic valuation')->assertSee('180.000')->assertSee('Manual valuation');
+});
+
+it('does not invent warehouse costs and enforces independent reporting access', function () {
+    [$inventory, $unit] = valuationPurchases($this);
+    app(App\Actions\Inventory\PostStockMovement::class)->handle($this->user, [
+        'kind' => 'receipt', 'inventory_id' => $inventory->id, 'material_id' => $this->material->id, 'unit_id' => $unit->id,
+        'quantity' => '3', 'reason' => 'Opening stock', 'request_key' => (string) Str::ulid(),
+    ]);
+    $report = app(App\Services\Inventory\InventoryStatistics::class)->show($this->user, $inventory->id, []);
+    expect($report['missing'])->toBe(1)->and($report['totals'])->toBe([])
+        ->and($report['balances']->first()->valuation_price)->toBeNull();
+    expect(fn () => app(App\Services\Inventory\InventoryStatistics::class)->show($this->user, $inventory->id, ['valuation_rate' => '-1']))
+        ->toThrow(ValidationException::class);
+    $this->user->roles()->detach();
+    $role = Role::create(['name' => 'warehouse-reader']);
+    $role->permissions()->attach(Permission::where('name', 'inventories.view')->sole());
+    $this->user->roles()->attach($role);
+    $this->get($this->base.'/inventories/'.$inventory->id.'?tab=statistics')->assertForbidden();
+});
+
+it('shows exact material cost allocations by currency and subtracts reversals', function () {
+    $eur = Currency::create(['name' => 'Euro', 'code' => 'EUR', 'rate_to_default' => '2']);
+    $allocate = fn (string $currency, string $amount) => app(PostAccountingEntry::class)->handle($this->user, [
+        'kind' => 'allocation', 'expense_id' => $this->expense->id, 'account_id' => $this->account->id,
+        'currency_id' => $currency, 'amount' => $amount, 'reason' => 'Material costs', 'request_key' => (string) Str::ulid(),
+    ]);
+    $allocate($this->currency->id, '12.00000001');
+    $reversed = $allocate($this->currency->id, '3');
+    $allocate($eur->id, '7.25');
+    app(PostAccountingEntry::class)->handle($this->user, ['reason' => 'Undo allocation', 'request_key' => (string) Str::ulid()], $reversed->id);
+    $accounts = app(App\Services\Finance\FinanceService::class)->materialAccounts($this->user, $this->material->id);
+    expect($accounts->first()->currency_balances[$this->currency->id]['amount'])->toBe('12.00000001')
+        ->and($accounts->first()->currency_balances[$eur->id]['amount'])->toBe('7.25000000');
+    $this->get($this->base.'/materials/'.$this->material->id.'?tab=costs')->assertOk()->assertSee('12.000')->assertSee('EUR');
+});
+
+it('lists all material inventory pairs with exact current stock and zero filters', function () {
+    [$inventory, $unit, $box, $purchase] = valuationPurchases($this);
+    $purchase($box, '2', '30');
+    $other = App\Models\Operational\Inventory::create(['name' => 'Empty warehouse', 'is_active' => true]);
+    $service = app(App\Services\Inventory\StockCensus::class);
+    $all = $service->index($this->user, ['search' => 'Steel']);
+    expect($all['rows']->total())->toBe(2);
+    $stocked = $service->index($this->user, ['quantity' => 'nonzero']);
+    expect($stocked['rows']->total())->toBe(1)
+        ->and((string) $stocked['rows']->first()->quantity)->toBe('20')
+        ->and($stocked['rows']->first()->unit_code)->toBe('PC');
+    $zero = $service->index($this->user, ['inventory_id' => $other->id, 'quantity' => 'zero']);
+    expect($zero['rows']->total())->toBe(1);
+    App\Models\Operational\StockBalance::create(['inventory_id' => $other->id, 'material_id' => $this->material->id, 'quantity' => '0.00000000']);
+    expect($service->index($this->user, ['quantity' => 'nonzero'])['rows']->total())->toBe(1);
+    $other->delete();
+    expect($service->index($this->user, [])['rows']->total())->toBe(1);
+    $this->get($this->base.'/inventories/census?quantity=nonzero')->assertOk()->assertSee('Steel')->assertSee('PC');
+    $this->user->roles()->detach();
+    $this->get($this->base.'/inventories/census')->assertForbidden();
+});
+
 it('posts exact capital expense and allocation entries without changing production costs', function () {
     $data = ($this->entry)();
     $entry = app(PostAccountingEntry::class)->handle($this->user, $data);
