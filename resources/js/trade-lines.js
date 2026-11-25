@@ -1,5 +1,5 @@
 const scale = 100000000n;
-const blank = () => ({ material_id: '', unit_id: '', quantity: '', unit_price: '' });
+const blank = () => ({ material_id: '', unit_id: '', quantity: '', unit_price: '', price_card_id: '' });
 
 function decimal(value) {
     if (!/^(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,8})?$/.test(String(value))) return null;
@@ -41,15 +41,16 @@ export function availableQuantity(quantity, rate) {
     return format((stock + conversion / 2n) / conversion);
 }
 
-export default function tradeLines(initial, materialUnits, stock = null, moneyPlaces = 3) {
+export default function tradeLines(initial, materialUnits, stock = null, moneyPlaces = 3, priceCards = {}) {
     return {
-        rows: initial.length ? initial : [blank()], materialUnits, addCount: 5, gridColumns: 4,
+        rows: initial.length ? initial : [blank()], materialUnits, priceCards, currencyId: stock?.currencyId ?? '', addCount: 5, gridColumns: 4,
         kind: stock?.kind ?? 'purchase', inventoryId: stock?.inventoryId ?? '',
         materials: stock?.materials ?? {}, availability: stock?.availability ?? {}, loading: false, availabilityError: false, requestSequence: 0,
         materialNames: stock?.materials ?? {}, materialSearch: '',
         init() {
             if (!stock) return;
-            this.$watch('kind', () => this.refreshMaterials(''));
+            this.$watch('kind', () => { this.rows.forEach(row => this.clearCard(row)); this.refreshMaterials(''); });
+            this.$watch('currencyId', () => this.rows.forEach(row => this.clearCard(row)));
             this.$watch('inventoryId', () => this.refreshMaterials(''));
         },
         choices() {
@@ -98,6 +99,7 @@ export default function tradeLines(initial, materialUnits, stock = null, moneyPl
                 const data = await response.json();
                 if (sequence !== this.requestSequence) return;
                 this.materialUnits = { ...this.materialUnits, ...data.materialUnits };
+                this.priceCards = data.priceCards ?? {};
                 this.materials = data.materials;
                 this.materialNames = { ...this.materialNames, ...data.materials };
                 this.availability = data.availability;
@@ -107,8 +109,12 @@ export default function tradeLines(initial, materialUnits, stock = null, moneyPl
                 if (sequence === this.requestSequence) this.loading = false;
             }
         },
+        cardsFor(row) { return (this.priceCards[row.material_id] ?? []).filter(card => card.unit_id === row.unit_id && card.currency_id === this.currencyId); },
+        clearCard(row) { if (row.price_card_id) { row.price_card_id = ''; row.unit_price = ''; } },
+        selectCard(row) { const card = this.cardsFor(row).find(card => card.id === row.price_card_id); if (card) row.unit_price = card.price; },
         units(row) { return this.materialUnits[row.material_id] ?? []; },
         changeMaterial(row) {
+            this.clearCard(row);
             const units = this.units(row);
             row.unit_id = (units.find(unit => unit.default)?.id ?? units[0]?.id) || '';
         },

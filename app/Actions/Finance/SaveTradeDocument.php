@@ -22,6 +22,9 @@ final class SaveTradeDocument
         return TradeDocument::transactional(function () use ($actor, $id, $version): TradeDocument {
             $document = TradeDocument::query()->lockForUpdate()->findOrFail($id);
             app(\App\Services\Finance\TradeDocumentAccess::class)->authorizeKind($actor, $document->kind, 'save');
+            if ($document->requires_pricing) {
+                throw ValidationException::withMessages(['record' => __('Price this customer request before posting it.')]);
+            }
             if ($document->status !== 'draft') {
                 throw ValidationException::withMessages(['record' => __('Only drafts can be saved.')]);
             }

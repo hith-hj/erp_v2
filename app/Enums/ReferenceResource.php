@@ -17,10 +17,11 @@ enum ReferenceResource: string
     case PARTNERS = 'partners';
     case PARTNER_TYPES = 'partner-types';
     case EXPENSES = 'expenses';
+    case MATERIAL_BOOKS = 'material-books';
 
     public function hasCode(): bool
     {
-        return $this !== self::EXPENSES;
+        return ! in_array($this, [self::EXPENSES, self::MATERIAL_BOOKS], true);
     }
 
     public function model(): string
@@ -31,6 +32,7 @@ enum ReferenceResource: string
             self::PARTNERS => Partner::class,
             self::PARTNER_TYPES => PartnerType::class,
             self::EXPENSES => Expense::class,
+            self::MATERIAL_BOOKS => \App\Models\Operational\MaterialBook::class,
         };
     }
 
@@ -42,6 +44,7 @@ enum ReferenceResource: string
             self::PARTNERS => __('Partners'),
             self::PARTNER_TYPES => __('Partner types'),
             self::EXPENSES => __('Expenses'),
+            self::MATERIAL_BOOKS => __('Material books'),
         };
     }
 
@@ -53,6 +56,7 @@ enum ReferenceResource: string
             self::PARTNERS => 'people',
             self::PARTNER_TYPES => 'tags',
             self::EXPENSES => 'receipt',
+            self::MATERIAL_BOOKS => 'journals',
         };
     }
 
@@ -64,6 +68,7 @@ enum ReferenceResource: string
             self::PARTNERS => __('Keep partner identities, roles, and contact details together.'),
             self::PARTNER_TYPES => __('Organize partners with reusable roles such as customer and vendor.'),
             self::EXPENSES => __('Manage expense categories for accounting and cost allocations.'),
+            self::MATERIAL_BOOKS => __('Group materials into multiple books.'),
         };
     }
 }

@@ -49,14 +49,22 @@
                             </div>
                         </td>
                         <td class="p-1">
-                            <select :aria-label="@js(__('Unit')) + ' ' + (index + 1)" :data-row="index" data-column="1" :name="'lines['+index+'][unit_id]'" x-model="row.unit_id" :required="rows.length === 1 || Object.values(row).some(value => value !== null && String(value).trim() !== '')" class="w-full rounded border border-slate-300 bg-white px-2 py-2 focus:ring-2 focus:ring-primary dark:border-slate-700 dark:bg-slate-900">
+                            <select :aria-label="@js(__('Unit')) + ' ' + (index + 1)" :data-row="index" data-column="1" :name="'lines['+index+'][unit_id]'" x-model="row.unit_id" @change="clearCard(row)" :required="rows.length === 1 || Object.values(row).some(value => value !== null && String(value).trim() !== '')" class="w-full rounded border border-slate-300 bg-white px-2 py-2 focus:ring-2 focus:ring-primary dark:border-slate-700 dark:bg-slate-900">
                                 <option value="">{{ __('Select unit') }}</option>
                                 <template x-for="unit in units(row)" :key="unit.id"><option :value="unit.id" x-text="unit.name" :selected="unit.id === row.unit_id"></option></template>
                             </select>
                         </td>
                         <td x-show="kind === 'sale'" class="px-3 py-2 whitespace-nowrap tabular-nums" :class="exceedsStock(row) ? 'text-red-600' : 'text-slate-500'" :title="exceedsStock(row) ? @js(__('Requested quantities exceed available stock.')) : ''"><span x-text="row.material_id ? available(row) : '—'"></span> <span x-show="row.material_id" x-text="units(row).find(unit => unit.id === row.unit_id)?.code ?? ''"></span><span x-show="exceedsStock(row)" role="img" :aria-label="@js(__('Requested quantities exceed available stock.'))"> ⚠</span></td>
                         <td class="p-1"><input :aria-label="@js(__('Quantity')) + ' ' + (index + 1)" :data-row="index" data-column="2" :name="'lines['+index+'][quantity]'" x-model="row.quantity" inputmode="decimal" :required="rows.length === 1 || Object.values(row).some(value => value !== null && String(value).trim() !== '')" class="w-full min-w-28 rounded border border-slate-300 bg-white px-2 py-2 tabular-nums focus:ring-2 focus:ring-primary dark:border-slate-700 dark:bg-slate-900"></td>
-                        <td class="p-1"><input :aria-label="@js(__('Unit price')) + ' ' + (index + 1)" :data-row="index" data-column="3" :name="'lines['+index+'][unit_price]'" x-model="row.unit_price" inputmode="decimal" :required="rows.length === 1 || Object.values(row).some(value => value !== null && String(value).trim() !== '')" class="w-full min-w-28 rounded border border-slate-300 bg-white px-2 py-2 tabular-nums focus:ring-2 focus:ring-primary dark:border-slate-700 dark:bg-slate-900"></td>
+                        <td class="p-1 align-middle">
+                            <div class="flex h-9 min-w-48 items-stretch overflow-hidden rounded-lg border border-slate-300 bg-white focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30 dark:border-slate-700 dark:bg-slate-900">
+                            <select x-cloak x-show="kind === 'sale' && cardsFor(row).length" :name="'lines['+index+'][price_card_id]'" x-model="row.price_card_id" @change="selectCard(row)" :aria-label="@js(__('Price card')) + ' ' + (index + 1)" class="h-full w-28 shrink-0 truncate border-0 border-e border-slate-300 bg-slate-50 px-2 py-1 text-sm outline-none focus:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:focus:bg-slate-700">
+                                <option value="">{{ __('Manual price') }}</option>
+                                <template x-for="card in cardsFor(row)" :key="card.id"><option :value="card.id" x-text="card.name + ' · ' + card.price"></option></template>
+                            </select>
+                            <input @input="row.price_card_id = ''" :aria-label="@js(__('Unit price')) + ' ' + (index + 1)" :data-row="index" data-column="3" :name="'lines['+index+'][unit_price]'" x-model="row.unit_price" inputmode="decimal" dir="ltr" placeholder="0.000" :required="rows.length === 1 || Object.values(row).some(value => value !== null && String(value).trim() !== '')" class="h-full w-full min-w-20 flex-1 border-0 bg-transparent px-3 py-1 text-end tabular-nums outline-none placeholder:text-slate-400">
+                            </div>
+                        </td>
                         <td class="px-3 py-2 text-end tabular-nums"><output x-text="lineTotal(row)"></output></td>
                         <td class="px-2"><button type="button" @click="remove(index)" :aria-label="@js(__('Remove line')) + ' ' + (index + 1)" class="rounded p-2 text-red-600 hover:bg-red-50 focus:ring-2 focus:ring-red-500 dark:hover:bg-red-950"><span aria-hidden="true">×</span></button></td>
                     </tr>

@@ -17,6 +17,7 @@
 </div>
 @endsection
 @section('content')
+@if ($document->requires_pricing)<p role="status" class="mb-4 rounded-lg border border-amber-300 p-3 text-amber-700 dark:text-amber-300">{{ __('Price this customer request before posting it.') }}</p>@endif
 <div class="mx-auto max-w-7xl space-y-6 pb-8">
 
 <x-ui.record-tabs :sections="['details' => ['Record details', 'receipt'], 'payments' => ['Payments and refunds', 'wallet2'], 'returns' => ['Returns and partner credits', 'arrow-return-left'], 'credits' => ['Credit applications', 'journal-bookmark']]">

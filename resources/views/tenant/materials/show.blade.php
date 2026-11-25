@@ -10,7 +10,7 @@
         $allowedTabs = ['overview'];
         if (isset($balances)) $allowedTabs[] = 'distribution';
         if (isset($movements)) $allowedTabs[] = 'movements';
-        foreach (['costs' => 'accounting.view', 'edit' => 'materials.update', 'maintenance' => 'materials.delete'] as $key => $permission) {
+        foreach (['books' => 'material-books.view', 'costs' => 'accounting.view', 'edit' => 'materials.update', 'maintenance' => 'materials.delete'] as $key => $permission) {
             if (tenant_can($permission)) $allowedTabs[] = $key;
         }
         $requestedTab = $errors->any() ? old('_material_tab', 'edit') : request('tab', request('parent_search') !== null ? 'edit' : (request('cost_page') !== null ? 'costs' : 'overview'));
@@ -34,6 +34,8 @@
                     <div class="sm:col-span-2 lg:col-span-3"><dt class="text-xs text-slate-500">{{ __('Description') }}</dt><dd class="mt-1 whitespace-pre-wrap text-slate-600 dark:text-slate-300">{{ $material->description ?: __('No description added.') }}</dd></div>
                 </dl>
             </x-ui.card>
+        @elseif ($activeMaterialTab === 'books')
+            @include('tenant.materials.books')
         @elseif ($activeMaterialTab === 'distribution')
             @include('tenant.materials.distribution')
         @elseif ($activeMaterialTab === 'movements')

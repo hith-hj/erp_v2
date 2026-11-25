@@ -93,7 +93,7 @@ it('copies all supported tables except exclusions without dropping schema or cha
         ->and(DB::connection('operational')->table('materials')->count())->toBe($expected);
     app(TenantConnectionManager::class)->initialize($this->source);
     expect(DB::connection('operational')->table('materials')->count())->toBe(1);
-})->with([[[], 1], [['partner_cash_entries', 'partners', 'partner_details', 'partner_partner_type', 'materials', 'material_units', 'stock_balances', 'stock_movements', 'inventories', 'cashiers', 'cash_postings', 'trade_documents', 'trade_lines', 'trade_bills', 'trade_returns', 'trade_return_lines', 'trade_settlements', 'trade_credit_applications', 'trade_settlement_reversals', 'manufacturing_recipes', 'manufacturing_components', 'production_runs', 'production_lines', 'capitals', 'accounting_entries'], 0]]);
+})->with([[[], 1], [['material_books', 'material_book_material', 'material_price_cards', 'partner_cash_entries', 'partners', 'partner_details', 'partner_partner_type', 'materials', 'material_units', 'stock_balances', 'stock_movements', 'inventories', 'cashiers', 'cash_postings', 'trade_documents', 'trade_lines', 'trade_bills', 'trade_returns', 'trade_return_lines', 'trade_settlements', 'trade_credit_applications', 'trade_settlement_reversals', 'manufacturing_recipes', 'manufacturing_components', 'production_runs', 'production_lines', 'capitals', 'accounting_entries'], 0]]);
 
 it('requires a source for copy modes and a nonempty selection for include mode', function () {
     foreach (['include', 'exclude'] as $mode) {
@@ -114,17 +114,17 @@ it('copies exact material rows including archived records without seeding sample
     $unit = Unit::create(['name' => 'Piece', 'code' => 'PC']);
     $mapping = MaterialUnit::create(['material_id' => $row['id'], 'unit_id' => $unit->id,
         'default_unit_id' => $unit->id, 'default_slot' => 1, 'rate_to_default' => '1']);
-    $mapping->forceFill(['customer_unit_price' => '4.25', 'customer_price_currency_id' => $currency->id])->save();
+    App\Models\Operational\MaterialPriceCard::create(['material_id' => $row['id'], 'name' => 'Retail', 'price' => '4.25', 'currency_id' => $currency->id, 'unit_id' => $unit->id, 'is_active' => true]);
     $this->post('http://copy.localhost/databases', ['driver' => 'sqlite', 'name' => 'Copied',
         'copy_source' => $this->source->id, 'copy_tables' => ['materials']])->assertRedirect()->assertSessionHasNoErrors();
     $destination = $this->tenant->operationalDatabases()->where('name', 'Copied')->firstOrFail();
     app(TenantConnectionManager::class)->initialize($destination);
     expect((array) DB::connection('operational')->table('materials')->sole())->toEqual($row)
-        ->and(MaterialUnit::sole()->customer_unit_price)->toBe('4.25')
-        ->and(MaterialUnit::sole()->customer_price_currency_id)->toBe($currency->id)
+        ->and(App\Models\Operational\MaterialPriceCard::sole()->price)->toBe('4.25')
+        ->and(App\Models\Operational\MaterialPriceCard::sole()->currency_id)->toBe($currency->id)
         ->and($this->admin->canAccessDatabase($destination))->toBeTrue()
         ->and(ActivityLog::where('action_type', 'database_created')->sole()->new_values['tables'])
-        ->toEqual(['materials' => 1, 'units' => 1, 'currencies' => 1, 'material_units' => 1]);
+        ->toEqual(['materials' => 1, 'units' => 1, 'currencies' => 1, 'material_units' => 1, 'material_books' => 0, 'material_book_material' => 0, 'material_price_cards' => 1]);
     expect(config('database.connections.copy_source'))->toBeNull();
 });
 

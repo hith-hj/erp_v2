@@ -26,14 +26,14 @@ final class AppTradeDocumentController
     {
         $query = $this->visibleDocuments($request);
 
-        return $this->json($query->orderByDesc('id')->paginate(25, self::FIELDS));
+        return $this->json($query->orderByDesc('id')->paginate(25, $this->fields($request)));
     }
 
     public function show(Request $request, string $document): JsonResponse
     {
-        $record = $this->visibleDocuments($request)->findOrFail($document, self::FIELDS);
+        $record = $this->visibleDocuments($request)->findOrFail($document, $this->fields($request));
 
-        return $this->json(['data' => $this->detail($record)]);
+        return $this->json(['data' => $this->detail($record, $request)]);
     }
 
     public function store(Request $request, CreateTradeDraft $drafts): JsonResponse
@@ -46,7 +46,7 @@ final class AppTradeDocumentController
             ? $drafts->createForCustomer($actor, $input)
             : $drafts->handle($actor, $input);
 
-        return $this->json(['data' => $this->detail($document)], 201);
+        return $this->json(['data' => $this->detail($document, $request)], 201);
     }
 
     private function visibleDocuments(Request $request): Builder
@@ -68,10 +68,16 @@ final class AppTradeDocumentController
         return $query->where('kind', 'sale')->where('created_by_user_id', $actor->id);
     }
 
-    private function detail(TradeDocument $document): array
+    private function fields(Request $request): array
     {
-        return $document->only(self::FIELDS) + [
-            'lines' => TradeLine::query()->where('trade_document_id', $document->id)->orderBy('id')->get(self::LINE_FIELDS),
+        return $request->route('app') === AppChannel::CUSTOMERS->value
+            ? ['id', 'kind', 'status', 'reference', 'note', 'partner_id', 'inventory_id', 'created_by_user_id', 'created_at', 'updated_at'] : self::FIELDS;
+    }
+
+    private function detail(TradeDocument $document, Request $request): array
+    {
+        return $document->only($this->fields($request)) + [
+            'lines' => TradeLine::query()->where('trade_document_id', $document->id)->orderBy('id')->get($request->route('app') === AppChannel::CUSTOMERS->value ? ['id', 'material_id', 'unit_id', 'default_unit_id', 'quantity', 'normalized_quantity'] : self::LINE_FIELDS),
         ];
     }
 

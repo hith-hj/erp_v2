@@ -96,6 +96,9 @@ final class TradeDocumentService
             \App\Models\Operational\Inventory::query()->where('is_active', true)->findOrFail($inventoryId);
         }
         $lines = $record === null ? [] : \App\Models\Operational\TradeLine::query()->where('trade_document_id', $id)->get()->toArray();
+        if ($record?->requires_pricing) {
+            $lines = array_map(fn ($line) => array_replace($line, ['unit_price' => '']), $lines);
+        }
         $choices = [];
         foreach (['partners' => \App\Models\Operational\Partner::class, 'inventories' => \App\Models\Operational\Inventory::class,
             'currencies' => \App\Models\Operational\Currency::class, 'materials' => \App\Models\Operational\Material::class, 'units' => \App\Models\Operational\Unit::class] as $key => $class) {
@@ -125,7 +128,11 @@ final class TradeDocumentService
             ->whereIn('material_id', \App\Models\Operational\Material::query()->where('is_active', true)->select('id'))
             ->whereIn('material_id', $choices['materials']->keys())->pluck('quantity', 'material_id');
 
-        return [...$choices, 'materialUnits' => $materialUnits, 'availability' => $availability, 'kind' => $kind,
+        $priceCards = \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('material-prices.view')
+            ? \App\Models\Operational\MaterialPriceCard::query()->where('is_active', true)->whereIn('material_id', $choices['materials']->keys())
+                ->get(['id', 'material_id', 'unit_id', 'currency_id', 'name', 'price'])->groupBy('material_id') : collect();
+
+        return [...$choices, 'priceCards' => $priceCards, 'materialUnits' => $materialUnits, 'availability' => $availability, 'kind' => $kind,
             'documentKinds' => $documentKinds, 'inventoryId' => $inventoryId, 'record' => $record, 'lines' => $lines];
     }
 

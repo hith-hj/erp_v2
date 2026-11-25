@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class CatalogueExport
 {
-    public const RESOURCES = ['materials', 'inventories', 'cashiers', 'currencies', 'units', 'partners', 'partner-types', 'expenses'];
+    public const RESOURCES = ['materials', 'inventories', 'cashiers', 'currencies', 'units', 'partners', 'partner-types', 'expenses', 'material-books'];
 
     public static function rules(): array
     {

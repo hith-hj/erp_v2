@@ -27,8 +27,8 @@ return [
             'intro' => 'Sales and Customers submissions appear as sale drafts in the web workspace. The Admin app supports read-only access to available records and reports.',
             'steps' => [
                 'Set an active default inventory and a default currency in the selected operational database. Open each material and configure its default unit and any extra units customers can order.',
-                'Open Materials → select a material → Customer prices. Enter a price per orderable unit in the default currency. Clear a price to remove that unit from the catalogue. Staff need Customer prices → Edit to change prices and Materials → View to navigate to the tab.',
-                'In Customers, search the catalogue, choose a product and unit, enter the quantity and submit. The system applies the linked buyer, default inventory, default currency and the current catalogue price. If the default currency changes, set prices in the new currency.',
+                'Open Materials → select a material → Price cards. Create freely named cards for specific units and currencies. Materials may belong to several books; filter the catalogue and tree by book.',
+                'In Customers, search the catalogue, choose a product and unit, enter the quantity and submit. Customers see no prices. The system applies the linked buyer and default inventory. Administration must price the stock-neutral request before posting.',
                 'In Sales, choose the customer, inventory and currency, then enter the materials, units, quantities and prices. Sales and Customers users can reopen the sale documents they created.',
                 'In the web workspace, open Purchases and sales, select the draft, review the details and save it to post the sale. Use the web workflow for approvals, payments and returns. If an app submission times out, check the document list or retry the existing submission to avoid creating a second draft.',
             ],

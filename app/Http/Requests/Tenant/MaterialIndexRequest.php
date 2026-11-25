@@ -19,6 +19,7 @@ final class MaterialIndexRequest extends FormRequest
     {
         return [
             'view' => ['nullable', Rule::in(['list', 'tree'])],
+            'book_id' => ['nullable', 'ulid'],
             'branch' => ['nullable', 'ulid'],
             'search' => ['nullable', 'string', 'max:255'],
             'sort' => ['nullable', Rule::in(['name', 'created_at'])],

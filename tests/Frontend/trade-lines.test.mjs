@@ -2,6 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import tradeLines, { gridDestination, lineAmount, availableQuantity } from '../../resources/js/trade-lines.js';
 
+test('price cards match unit and currency and manual edits can clear their selection', () => {
+    const row = { material_id: 'm', unit_id: 'pc', unit_price: '', price_card_id: 'retail' };
+    const table = tradeLines([row], {}, { currencyId: 'usd' }, 3, { m: [
+        { id: 'retail', unit_id: 'pc', currency_id: 'usd', price: '12.125' },
+        { id: 'foreign', unit_id: 'pc', currency_id: 'eur', price: '9' },
+        { id: 'box', unit_id: 'box', currency_id: 'usd', price: '100' },
+    ] });
+    assert.deepEqual(table.cardsFor(row).map(card => card.id), ['retail']);
+    table.selectCard(row);
+    assert.equal(row.unit_price, '12.125');
+    table.clearCard(row);
+    assert.equal(row.unit_price, '');
+    assert.equal(row.price_card_id, '');
+    row.unit_price = '7';
+    table.clearCard(row);
+    assert.equal(row.unit_price, '7');
+});
+
 test('arrow navigation respects table boundaries and RTL visual direction', () => {
     assert.deepEqual(gridDestination('ArrowDown', 0, 2, 3), [1, 2]);
     assert.deepEqual(gridDestination('ArrowUp', 2, 1, 3), [1, 1]);

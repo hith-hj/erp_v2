@@ -22,6 +22,10 @@ final class ArchiveReferenceRecord
             app(\App\Services\Accounting\AccountingReferenceGuard::class)->archive($record);
             app(\App\Services\Finance\TradeReferenceGuard::class)->archive($record);
             app(\App\Services\Manufacturing\ManufacturingReferenceGuard::class)->archive($record);
+            if (($record instanceof Currency || $record instanceof \App\Models\Operational\Unit)
+                && \App\Models\Operational\MaterialPriceCard::query()->where($record instanceof Currency ? 'currency_id' : 'unit_id', $id)->exists()) {
+                throw ValidationException::withMessages(['record' => __('Archive related price cards before archiving this currency or unit.')]);
+            }
             if ($record instanceof \App\Models\Operational\Unit && $record->materialUnits()->withTrashed()->exists()) {
                 throw ValidationException::withMessages(['record' => __('A unit used by material conversions cannot be archived.')]);
             }

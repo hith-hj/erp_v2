@@ -49,7 +49,7 @@ beforeEach(function () {
     $this->unit = Unit::create(['name' => 'Piece', 'code' => 'PC']);
     $this->mapping = MaterialUnit::create(['material_id' => $this->material->id, 'unit_id' => $this->unit->id,
         'default_unit_id' => $this->unit->id, 'rate_to_default' => '1', 'default_slot' => 1]);
-    $this->mapping->forceFill(['customer_unit_price' => '4.25', 'customer_price_currency_id' => $this->currency->id])->save();
+    $this->priceCard = App\Models\Operational\MaterialPriceCard::create(['material_id' => $this->material->id, 'unit_id' => $this->unit->id, 'currency_id' => $this->currency->id, 'name' => 'Retail', 'price' => '4.25', 'is_active' => true]);
 });
 
 it('verifies only the canonical enabled app URL and shows dashboard setup codes', function () {
@@ -88,7 +88,7 @@ it('isolates app tokens, forces sale kind and limits sales and customer reads to
     $payload['partner_id'] = (string) Str::ulid();
     $buyer = $this->postJson($base.'customers/documents', $payload, ['Authorization' => 'Bearer '.$customerToken])
         ->assertCreated()->assertJsonPath('data.kind', 'sale')->assertJsonPath('data.partner_id', $this->customer->id)
-        ->assertJsonPath('data.lines.0.unit_price', '4.25')
+        ->assertJsonMissingPath('data.lines.0.unit_price')
         ->assertJsonPath('data.created_by_user_id', $this->customerUser->id)->json('data.id');
     $this->getJson($base.'sales/documents/'.$buyer, ['Authorization' => 'Bearer '.$salesToken])->assertNotFound();
     $this->getJson($base.'customers/documents/'.$sale, ['Authorization' => 'Bearer '.$customerToken])->assertNotFound();
@@ -131,82 +131,51 @@ it('lets a tenant administrator manage the customer link for the selected databa
     $this->postJson($session, $credentials)->assertCreated();
 });
 
-it('delegates read and update access to customer prices through tenant roles', function () {
+it('delegates price card management separately from material viewing', function () {
     $staff = create_tenant_user('pricing@apps.test');
     grant_operational_database_access($staff, $this->database);
     $role = Role::create(['name' => 'pricing-staff']);
     $staff->roles()->attach($role);
     $role->permissions()->attach(Permission::where('name', 'materials.view')->sole());
-    $materialPage = 'http://apps.localhost/materials/'.$this->material->id;
-    $prices = $materialPage.'/customer-prices';
-    $write = $prices.'/'.$this->mapping->id;
-    $payload = ['currency_id' => $this->currency->id, 'version' => $this->mapping->version, 'price' => '6'];
-
-    $this->actingAs($staff, 'tenant')->get($materialPage)->assertOk()->assertDontSee($prices);
-    $this->get($prices)->assertForbidden();
-
-    $role->permissions()->attach(Permission::where('name', 'customer-catalogue.view')->sole());
+    $prices = 'http://apps.localhost/materials/'.$this->material->id.'/price-cards';
+    $this->actingAs($staff, 'tenant')->get($prices)->assertForbidden();
+    $role->permissions()->attach(Permission::where('name', 'material-prices.view')->sole());
     $staff->unsetRelations();
-    $this->get($materialPage)->assertOk()->assertSee($prices);
-    $this->get($prices)->assertOk()->assertSee('4.250 USD')->assertDontSee($write);
-    $this->put($write, $payload)->assertForbidden();
-
-    $role->permissions()->sync(Permission::whereIn('name', ['materials.view', 'customer-catalogue.update'])->pluck('id'));
+    $this->get($prices)->assertOk()->assertSee('Retail');
+    $payload = ['currency_id' => $this->currency->id, 'unit_id' => $this->unit->id, 'name' => 'Wholesale', 'price' => '6', 'is_active' => true];
+    $this->post($prices, $payload)->assertForbidden();
+    $role->permissions()->attach(Permission::where('name', 'material-prices.create')->sole());
     $staff->unsetRelations();
-    $this->get($prices)->assertOk()->assertSee($write);
-    $this->put($write, $payload)->assertRedirect($prices)->assertSessionHasNoErrors();
-    $this->get($prices)->assertOk()->assertSee('value="6"', false);
+    $this->post($prices, $payload)->assertRedirect($prices)->assertSessionHasNoErrors();
 });
 
-it('lists only priced units and uses tenant defaults and price snapshots for customer orders', function () {
+it('exposes an unpriced customer catalogue and blocks posting until administration prices the request', function () {
     $box = Unit::create(['name' => 'Box', 'code' => 'BX']);
-    $boxMapping = MaterialUnit::create(['material_id' => $this->material->id, 'unit_id' => $box->id,
-        'default_unit_id' => $this->unit->id, 'rate_to_default' => '10']);
-    $inactive = Material::create(['name' => 'Inactive steel', 'is_active' => false]);
-    $inactiveMapping = MaterialUnit::create(['material_id' => $inactive->id, 'unit_id' => $this->unit->id,
-        'default_unit_id' => $this->unit->id, 'rate_to_default' => '1', 'default_slot' => 1]);
-    $inactiveMapping->forceFill(['customer_unit_price' => '1', 'customer_price_currency_id' => $this->currency->id])->save();
-    $base = 'http://apps.localhost';
-    $api = $base.'/api/v1/customers';
-    $pricePage = $base.'/materials/'.$this->material->id.'/customer-prices';
-    $token = $this->postJson($api.'/session', ['email' => $this->customerUser->email, 'password' => 'example-password'])
-        ->assertCreated()->json('access_token');
+    MaterialUnit::create(['material_id' => $this->material->id, 'unit_id' => $box->id, 'default_unit_id' => $this->unit->id, 'rate_to_default' => '10']);
+    $api = 'http://apps.localhost/api/v1/customers';
+    $token = $this->postJson($api.'/session', ['email' => $this->customerUser->email, 'password' => 'example-password'])->assertCreated()->json('access_token');
     $auth = ['Authorization' => 'Bearer '.$token];
-    $this->getJson($api.'/catalogue?search=steel', $auth)->assertOk()->assertJsonPath('defaults.inventory.id', $this->inventory->id)
-        ->assertJsonPath('defaults.currency.code', 'USD')->assertJsonCount(1, 'products.data')
-        ->assertJsonPath('products.data.0.default_unit_id', $this->unit->id)
-        ->assertJsonPath('products.data.0.units.0.unit_price', '4.25')->assertJsonCount(1, 'products.data.0.units');
-    $this->getJson($api.'/catalogue?search=copper', $auth)->assertOk()->assertJsonCount(0, 'products.data');
-    $payload = [
-        'inventory_id' => (string) Str::ulid(), 'currency_id' => (string) Str::ulid(), 'request_key' => (string) Str::ulid(),
-        'lines' => [['material_id' => $this->material->id, 'quantity' => '2']],
-    ];
-    $draft = $this->postJson($api.'/documents', $payload, $auth)->assertCreated()
-        ->assertJsonPath('data.inventory_id', $this->inventory->id)->assertJsonPath('data.currency_id', $this->currency->id)
-        ->assertJsonPath('data.lines.0.unit_id', $this->unit->id)->assertJsonPath('data.lines.0.unit_price', '4.25')->json('data.id');
-    $boxOrder = ['request_key' => (string) Str::ulid(), 'lines' => [
-        ['material_id' => $this->material->id, 'unit_id' => $box->id, 'quantity' => '1', 'unit_price' => '0.01'],
-    ]];
-    $this->postJson($api.'/documents', $boxOrder, $auth)->assertUnprocessable()->assertJsonValidationErrors('lines.0.unit_id');
-
-    $this->actingAs($this->customerUser, 'tenant')->get($pricePage)->assertForbidden();
-    $this->actingAs($this->admin, 'tenant')->get($pricePage)->assertOk()->assertSee('Customer prices');
-    $this->put($pricePage.'/'.$this->mapping->id, ['currency_id' => $this->currency->id, 'version' => $this->mapping->version, 'price' => '5'])
-        ->assertRedirect($pricePage)->assertSessionHasNoErrors();
-    $this->put($pricePage.'/'.$boxMapping->id, ['currency_id' => $this->currency->id, 'version' => $boxMapping->version, 'price' => '39.50'])
-        ->assertRedirect($pricePage)->assertSessionHasNoErrors();
-
-    $this->postJson($api.'/documents', $payload, $auth)->assertCreated()->assertJsonPath('data.id', $draft)
-        ->assertJsonPath('data.lines.0.unit_price', '4.25');
-    $this->postJson($api.'/documents', $boxOrder, $auth)->assertCreated()
-        ->assertJsonPath('data.lines.0.unit_id', $box->id)->assertJsonPath('data.lines.0.unit_price', '39.50');
-    $payload['request_key'] = (string) Str::ulid();
-    $this->postJson($api.'/documents', $payload, $auth)->assertCreated()->assertJsonPath('data.lines.0.unit_price', '5');
-
-    $this->put($pricePage.'/'.$this->mapping->id, ['currency_id' => $this->currency->id, 'version' => $this->mapping->version + 1, 'price' => ''])
-        ->assertRedirect($pricePage)->assertSessionHasNoErrors();
-    $this->getJson($api.'/catalogue', $auth)->assertOk()
-        ->assertJsonPath('products.data.0.default_unit_id', null)->assertJsonPath('products.data.0.units.0.id', $box->id);
-    $payload['request_key'] = (string) Str::ulid();
-    $this->postJson($api.'/documents', $payload, $auth)->assertUnprocessable()->assertJsonValidationErrors('lines.0.unit_id');
+    $this->getJson($api.'/catalogue', $auth)->assertOk()->assertJsonCount(2, 'products.data.0.units')
+        ->assertJsonMissingPath('products.data.0.units.0.unit_price')->assertJsonMissingPath('defaults.currency');
+    $payload = ['request_key' => (string) Str::ulid(), 'lines' => [['material_id' => $this->material->id, 'unit_id' => $box->id, 'quantity' => '2', 'unit_price' => '99']]];
+    $id = $this->postJson($api.'/documents', $payload, $auth)->assertCreated()->assertJsonMissingPath('data.total')
+        ->assertJsonMissingPath('data.lines.0.unit_price')->json('data.id');
+    $this->postJson($api.'/documents', $payload, $auth)->assertCreated()->assertJsonPath('data.id', $id);
+    $this->getJson($api.'/documents/'.$id, $auth)->assertOk()->assertJsonMissingPath('data.lines.0.total');
+    $this->getJson($api.'/documents', $auth)->assertOk()->assertJsonMissingPath('data.0.total');
+    app(TenantContext::class)->setTenant($this->tenant);
+    app(TenantConnectionManager::class)->initializeTenant($this->tenant);
+    app(TenantConnectionManager::class)->initialize($this->database);
+    app(App\Services\Tenancy\OperationalDatabaseContext::class)->setOperationalDatabase($this->database);
+    $request = App\Models\Operational\TradeDocument::findOrFail($id);
+    expect((bool) $request->requires_pricing)->toBeTrue();
+    expect(fn () => app(App\Actions\Finance\SaveTradeDocument::class)->handle($this->admin, $id, (int) $request->version))
+        ->toThrow(Illuminate\Validation\ValidationException::class);
+    $trade = app(App\Services\Finance\TradeDocumentService::class);
+    expect($trade->form($this->admin, $id, [])['lines'][0]['unit_price'])->toBe('');
+    $priced = $trade->create($this->admin, ['kind' => 'sale', 'partner_id' => $this->customer->id, 'inventory_id' => $this->inventory->id,
+        'currency_id' => $this->currency->id, 'version' => $request->version, 'request_key' => (string) Str::ulid(),
+        'lines' => [['material_id' => $this->material->id, 'unit_id' => $box->id, 'quantity' => '2', 'unit_price' => '25']]], $id);
+    expect((bool) $priced->requires_pricing)->toBeFalse()->and($priced->total)->toBe('50.00000000');
+    $this->getJson($api.'/documents/'.$id, $auth)->assertOk()->assertJsonMissingPath('data.total')->assertJsonMissingPath('data.lines.0.unit_price');
 });

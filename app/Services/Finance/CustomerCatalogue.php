@@ -31,7 +31,7 @@ final class CustomerCatalogue
     public function products(?Currency $currency, ?string $search): LengthAwarePaginator
     {
         return Material::query()->where('is_active', true)
-            ->withWhereHas('unitMappings', fn (Builder|HasMany $query) => $this->priced($query, $currency?->id)->with('unit')->orderByDesc('default_slot')->orderBy('id'))
+            ->withWhereHas('unitMappings', fn (Builder|HasMany $query) => $query->whereHas('unit')->whereHas('defaultUnit')->with('unit')->orderByDesc('default_slot')->orderBy('id'))
             ->when(filled($search), fn (Builder $query) => $query->where('name', 'like', '%'.$search.'%'))
             ->orderBy('name')->orderBy('id')->paginate(25, ['id', 'name'])->withQueryString()
             ->through(fn (Material $material) => [
@@ -39,28 +39,22 @@ final class CustomerCatalogue
                 'default_unit_id' => $material->unitMappings->firstWhere('default_slot', 1)?->unit_id,
                 'units' => $material->unitMappings->map(fn (MaterialUnit $mapping) => [
                     'id' => $mapping->unit_id, 'name' => $mapping->unit->name,
-                    'code' => $mapping->unit->code, 'unit_price' => $mapping->customer_unit_price,
+                    'code' => $mapping->unit->code,
                 ])->values(),
             ]);
     }
 
     public function orderUnit(string $material, ?string $unit, Currency $currency, int|string $index): MaterialUnit
     {
-        $mapping = $this->priced(MaterialUnit::query(), $currency->id)
+        $mapping = MaterialUnit::query()->whereHas('unit')->whereHas('defaultUnit')
             ->where('material_id', $material)
             ->whereHas('material', fn ($query) => $query->where('is_active', true))
             ->when($unit === null, fn ($query) => $query->where('default_slot', 1), fn ($query) => $query->where('unit_id', $unit))
             ->sharedLock()->first();
         if ($mapping === null) {
-            throw ValidationException::withMessages(['lines.'.$index.'.unit_id' => __('Select a unit with a customer price for this product.')]);
+            throw ValidationException::withMessages(['lines.'.$index.'.unit_id' => __('Select an available unit for this product.')]);
         }
 
         return $mapping;
-    }
-
-    private function priced(Builder|HasMany $query, ?string $currency): Builder|HasMany
-    {
-        return $query->whereNotNull('customer_price_currency_id')->where('customer_price_currency_id', $currency)
-            ->whereNotNull('customer_unit_price')->whereHas('unit')->whereHas('defaultUnit');
     }
 }

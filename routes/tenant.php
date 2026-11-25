@@ -85,9 +85,12 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                     ->defaults('exportResource', 'inventories')->name('inventories.export-balances')->can('inventories.export')->can('inventories.view');
                 Route::get('/materials/{material}/units', [App\Http\Controllers\Tenant\MaterialUnitController::class, 'show'])
                     ->name('materials.units')->can('units.view')->can('materials.view');
-                Route::middleware('feature:apps.customers')->controller(App\Http\Controllers\Tenant\CustomerPricesController::class)->group(function (): void {
-                    Route::get('/materials/{material}/customer-prices', 'show')->name('materials.customer-prices')->can('customer-catalogue.view');
-                    Route::put('/materials/{material}/customer-prices/{mapping}', 'update')->name('materials.customer-prices.update')->can('customer-catalogue.update');
+                Route::controller(App\Http\Controllers\Tenant\MaterialCatalogueController::class)->group(function (): void {
+                    Route::get('/materials/{material}/price-cards', 'prices')->name('materials.price-cards')->can('materials.view')->can('material-prices.view');
+                    Route::post('/materials/{material}/price-cards', 'savePrice')->name('materials.price-cards.store')->can('materials.view')->can('material-prices.create');
+                    Route::put('/materials/{material}/price-cards/{card}', 'savePrice')->name('materials.price-cards.update')->can('materials.view')->can('material-prices.update');
+                    Route::delete('/materials/{material}/price-cards/{card}', 'savePrice')->name('materials.price-cards.destroy')->can('materials.view')->can('material-prices.delete');
+                    Route::put('/materials/{material}/books', 'books')->name('materials.books.update')->can('materials.update')->can('material-books.view');
                 });
                 Route::controller(App\Http\Controllers\Tenant\InventoryController::class)->name('inventories.')->group(function (): void {
                     Route::get('/inventories/census', 'census')->name('census')->can('inventories.view');

@@ -15,7 +15,7 @@ final class TradeRequest extends FormRequest
         if (in_array($this->route('tradeAbility'), ['create', 'update'], true) && is_array($this->input('lines'))) {
             // Spare table rows are harmless; partially entered rows must still be validated.
             $this->merge(['lines' => array_values(array_filter($this->input('lines'), fn ($line) => ! is_array($line)
-                || collect($line)->only(['material_id', 'unit_id', 'quantity', 'unit_price'])->contains(fn ($value) => $value !== '' && $value !== null)))]);
+                || collect($line)->only(['material_id', 'unit_id', 'quantity', 'unit_price', 'price_card_id'])->contains(fn ($value) => $value !== '' && $value !== null)))]);
         }
 
         if ($this->route('tradeAbility') === 'return' && is_array($this->input('lines'))) {
@@ -42,7 +42,7 @@ final class TradeRequest extends FormRequest
             'cashier_id' => ['nullable', 'ulid'], 'amount' => ['nullable', 'string', 'max:25'], 'rate' => ['nullable', 'string', 'max:25'],
             'mode' => ['nullable', Rule::in(['credit', 'refund'])], 'return_id' => ['nullable', 'ulid'], 'settlement_id' => ['nullable', 'ulid'],
             'lines' => ['nullable', 'array', 'max:100'], 'lines.*.material_id' => ['nullable', 'ulid'],
-            'lines.*.unit_id' => ['nullable', 'ulid'], 'lines.*.line_id' => ['nullable', 'ulid'],
+            'lines.*.price_card_id' => ['nullable', 'ulid'], 'lines.*.unit_id' => ['nullable', 'ulid'], 'lines.*.line_id' => ['nullable', 'ulid'],
             'lines.*.quantity' => ['nullable', 'string', 'max:25'], 'lines.*.unit_price' => ['nullable', 'string', 'max:25'],
             'refund' => ['nullable', 'array'], 'refund.cashier_id' => ['nullable', 'ulid'],
             'refund.amount' => ['nullable', 'string', 'max:25'], 'refund.rate' => ['nullable', 'string', 'max:25'],

@@ -55,7 +55,8 @@ final class CreateTradeDraft
             'request_key' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9_-]+$/D'],
             'lines' => ['required', 'array', 'min:1', 'max:100'],
             'lines.*.material_id' => ['required', 'ulid'], 'lines.*.unit_id' => [$customerApp ? 'nullable' : 'required', 'ulid'],
-            'lines.*.quantity' => [...$decimal, 'not_regex:/^0(?:\.0+)?$/D'], 'lines.*.unit_price' => $customerApp ? ['exclude'] : $decimal,
+            'lines.*.quantity' => [...$decimal, 'not_regex:/^0(?:\.0+)?$/D'], 'lines.*.price_card_id' => $customerApp ? ['exclude'] : ['nullable', 'ulid'],
+            'lines.*.unit_price' => $customerApp ? ['exclude'] : ['nullable', 'string', 'regex:'.CustomerCatalogue::PRICE_PATTERN],
             ...($id === null ? [] : ['version' => ['required', 'integer', 'min:1']]),
         ])->validate();
         if (! $customerApp) {
@@ -103,15 +104,28 @@ final class CreateTradeDraft
             $amounts = app(DocumentAmounts::class);
             $lines = [];
             foreach ($data['lines'] as $index => $line) {
-                $line = Arr::only($line, ['material_id', 'unit_id', 'quantity', 'unit_price']);
+                $line = Arr::only($line, ['material_id', 'unit_id', 'quantity', 'unit_price', 'price_card_id']);
                 if ($customerApp) {
                     $mapping = $catalogue->orderUnit($line['material_id'], $line['unit_id'] ?? null, $currency, $index);
                     $line['unit_id'] = $mapping->unit_id;
-                    $line['unit_price'] = $mapping->customer_unit_price;
+                    $line['unit_price'] = '0';
                 } else {
                     Material::query()->where('is_active', true)->findOrFail($line['material_id']);
                     $mapping = MaterialUnit::query()->where('material_id', $line['material_id'])->where('unit_id', $line['unit_id'])->firstOrFail();
                 }
+                if (! $customerApp && ! empty($line['price_card_id'])) {
+                    app(OperationalAccess::class)->authorize($actor, 'material-prices.view');
+                    $card = \App\Models\Operational\MaterialPriceCard::query()->where('material_id', $line['material_id'])->where('unit_id', $line['unit_id'])
+                        ->where('currency_id', $currency->id)->where('is_active', true)->sharedLock()->find($line['price_card_id']);
+                    if ($data['kind'] !== 'sale' || $card === null) {
+                        throw ValidationException::withMessages(['lines.'.$index.'.price_card_id' => __('Choose an active price card matching the material, unit and currency.')]);
+                    }
+                    $line['unit_price'] = $card->price;
+                }
+                if (! isset($line['unit_price']) || $line['unit_price'] === '') {
+                    throw ValidationException::withMessages(['lines.'.$index.'.unit_price' => __('Enter a unit price or select a price card.')]);
+                }
+                unset($line['price_card_id']);
                 $normalized = BigDecimal::of($line['quantity'])->multipliedBy($mapping->rate_to_default)->strippedOfTrailingZeros();
                 if ($normalized->getScale() > 16 || $normalized->isGreaterThanOrEqualTo('1000000000000000000000000')) {
                     throw ValidationException::withMessages(['lines' => __('The normalized quantity exceeds supported precision.')]);
@@ -120,7 +134,7 @@ final class CreateTradeDraft
                     'normalized_quantity' => (string) $normalized, 'total' => $amounts->line($line['quantity'], $line['unit_price'])];
             }
             $attributes = [
-                'kind' => $data['kind'], 'status' => 'draft', 'partner_id' => $partner->id,
+                'kind' => $data['kind'], 'requires_pricing' => $customerApp, 'status' => 'draft', 'partner_id' => $partner->id,
                 'inventory_id' => $inventoryId, 'currency_id' => $currency->id, 'currency_code' => $currency->code, 'currency_rate' => $currency->rate_to_default, 'rate_base_id' => Currency::query()->where('default_slot', 1)->value('id'),
                 'reference' => $data['reference'] ?? null, 'note' => $data['note'] ?? null, 'mark' => $data['mark'] ?? 0, 'level' => $data['level'] ?? 0, 'recorded_discount' => $data['recorded_discount'] ?? null, 'total' => $amounts->total(array_column($lines, 'total')),
                 'request_key' => $data['request_key'], 'fingerprint' => $fingerprint, 'created_by_user_id' => $actor->id,

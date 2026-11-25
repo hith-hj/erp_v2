@@ -17,11 +17,15 @@ final class MaterialService
     {
         app(OperationalAccess::class)->authorize($actor, 'materials.view');
 
+        if (! empty($filters['book_id'])) {
+            app(OperationalAccess::class)->authorize($actor, 'material-books.view');
+            \App\Models\Operational\MaterialBook::query()->findOrFail($filters['book_id']);
+        }
         $reader = app(MaterialReader::class);
         $treeView = ($filters['view'] ?? null) === 'tree';
         $data = $treeView ? $reader->tree($filters) : ['materials' => $reader->paginate($filters)];
 
-        return $data + ['treeView' => $treeView, 'operationalDatabase' => operationalDatabase()];
+        return $data + ['materialBooks' => \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('material-books.view') ? \App\Models\Operational\MaterialBook::query()->orderBy('name')->pluck('name', 'id') : collect(), 'treeView' => $treeView, 'operationalDatabase' => operationalDatabase()];
     }
 
     public function form(User $actor, ?string $id = null, array $filters = []): array
@@ -41,6 +45,8 @@ final class MaterialService
 
         return $allocationChoices + [
             'material' => $material,
+            'bookChoices' => $id !== null && \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('material-books.view') ? \App\Models\Operational\MaterialBook::query()->orderBy('name')->pluck('name', 'id') : collect(),
+            'selectedBooks' => $material?->books()->pluck('material_books.id')->all() ?? [],
             'parents' => $parents,
             'selectedParent' => $selectedParent,
             'materialCosts' => $id !== null && \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('accounting.view')

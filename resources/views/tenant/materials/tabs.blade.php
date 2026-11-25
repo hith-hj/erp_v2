@@ -5,10 +5,11 @@
     if (tenant_can('units.view') && tenant_can('materials.view')) {
         $materialTabs[] = ['label' => __('Unit conversions'), 'icon' => 'rulers', 'url' => route('tenant.materials.units', $material->id), 'active' => $activeMaterialTab === 'units'];
     }
-    if (tenant_can('customer-catalogue.view') && app(\App\Services\Plans\FeatureChecker::class)->allows(tenant(), 'apps.customers')) {
-        $materialTabs[] = ['label' => __('Customer prices'), 'icon' => 'tag', 'url' => route('tenant.materials.customer-prices', $material->id), 'active' => $activeMaterialTab === 'customer-prices'];
+    if (tenant_can('material-prices.view')) {
+        $materialTabs[] = ['label' => __('Price cards'), 'icon' => 'tag', 'url' => route('tenant.materials.price-cards', $material->id), 'active' => $activeMaterialTab === 'price-cards'];
     }
     foreach ([
+        'books' => ['material-books.view', 'Material books', 'journals'],
         'distribution' => ['inventories.view', 'Inventory distribution', 'boxes'],
         'movements' => ['stock.view', 'Stock movements', 'arrow-left-right'],
         'costs' => ['accounting.view', 'Material expense allocations', 'journal-bookmark'],

@@ -1,7 +1,8 @@
 {
   "info": {
     "name": "ERP Customers App API",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Customers catalogue and document responses contain no prices or totals. Submit material, unit and quantity only. New requests require administration pricing before posting; the dedicated order workflow is a later phase."
   },
   "auth": {
     "type": "bearer",

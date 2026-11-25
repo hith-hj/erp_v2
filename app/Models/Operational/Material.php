@@ -34,6 +34,11 @@ final class Material extends OperationalModel
         return $this->belongsTo(self::class, 'parent_id')->withTrashed();
     }
 
+    public function books(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(MaterialBook::class, 'material_book_material');
+    }
+
     public function defaultUnitMapping(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(MaterialUnit::class)->where('default_slot', 1);

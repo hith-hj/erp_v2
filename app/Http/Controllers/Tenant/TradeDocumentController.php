@@ -27,7 +27,7 @@ final class TradeDocumentController extends Controller
         }
         $data = $this->service->form($request->user('tenant'), $request->route('document'), $filters);
         if ($request->expectsJson()) {
-            return response()->json(['materials' => $data['materials'], 'materialUnits' => $data['materialUnits'], 'availability' => $data['availability']])
+            return response()->json(['materials' => $data['materials'], 'materialUnits' => $data['materialUnits'], 'availability' => $data['availability'], 'priceCards' => $data['priceCards']])
                 ->header('Cache-Control', 'private, no-store');
         }
 

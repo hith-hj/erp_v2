@@ -20,7 +20,6 @@ final class CustomerCatalogueController
         return response()->json([
             'defaults' => [
                 'inventory' => $inventory?->only(['id', 'name']),
-                'currency' => $currency?->only(['id', 'name', 'code']),
             ],
             'products' => $catalogue->products($currency, $data['search'] ?? null),
         ])->header('Cache-Control', 'private, no-store');

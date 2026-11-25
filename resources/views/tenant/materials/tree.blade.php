@@ -1,6 +1,7 @@
 <x-ui.card x-data="materialTree">
     <form method="GET" action="{{ route('tenant.materials.index') }}" x-on:submit.prevent class="mb-4 flex flex-wrap items-end gap-3">
         <input type="hidden" name="view" value="tree">
+        @if (request('book_id'))<input type="hidden" name="book_id" value="{{ request('book_id') }}">@endif
         <div class="min-w-48 flex-1">
             <x-ui.input type="search" name="search" :label="__('Search materials by name')" :value="$search"
                 maxlength="255" autocomplete="off" x-ref="search" x-on:input="filter($event.target.value)" />

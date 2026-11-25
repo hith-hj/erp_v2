@@ -49,7 +49,7 @@ final class RbacSeeder extends Seeder
             'partner-finance.*',
             'users.export',
             'accounting.*', 'ledgers.*', 'budgets.*', 'material-reports.*',
-            'customer-catalogue.*',
+            'material-prices.*', 'material-books.*',
             'documents.*',
             'manufacturing.*',
             'cashiers.*',

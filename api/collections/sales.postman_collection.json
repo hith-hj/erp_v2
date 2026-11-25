@@ -1,7 +1,8 @@
 {
   "info": {
     "name": "ERP Sales App API",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Sales lines accept a manual unit_price or an active price_card_id matching material, unit and document currency. The server snapshots the selected card price."
   },
   "auth": {
     "type": "bearer",

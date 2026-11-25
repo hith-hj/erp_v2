@@ -67,6 +67,79 @@ it('keeps drafts stock neutral and posts stock and bill atomically on save', fun
     expect(App\Models\Operational\TradeBill::sole()->outstanding)->toBe('0.20000000');
 });
 
+it('assigns materials to multiple books and filters the catalogue and tree by book', function () {
+    $one = App\Models\Operational\MaterialBook::create(['name' => 'Metals']);
+    $two = App\Models\Operational\MaterialBook::create(['name' => 'Stock items']);
+    $service = app(App\Services\Materials\MaterialCatalogue::class);
+    $service->assignBooks($this->user, $this->material->id, ['version' => 1, 'book_ids' => [$one->id, $two->id]]);
+    expect($this->material->books()->count())->toBe(2);
+    Material::create(['name' => 'Unrelated material']);
+    $list = app(App\Services\Materials\MaterialService::class)->index($this->user, ['book_id' => $one->id]);
+    $tree = app(App\Services\Materials\MaterialService::class)->index($this->user, ['view' => 'tree', 'book_id' => $two->id]);
+    expect($list['materials']->total())->toBe(1)->and($tree['materialCount'])->toBe(1);
+    $this->get($this->base.'/materials?view=tree&book_id='.$one->id)->assertOk()->assertSee('Steel')->assertDontSee('Unrelated material');
+    $this->get($this->base.'/materials/'.$this->material->id.'?tab=books')->assertOk()->assertSee('Metals')->assertSee('Stock items');
+    $this->post($this->base.'/databases', ['driver' => 'sqlite', 'name' => 'Books copy', 'copy_source' => $this->database->id,
+        'copy_mode' => 'include', 'copy_tables' => ['materials']])->assertRedirect()->assertSessionHasNoErrors();
+    $copy = $this->tenant->operationalDatabases()->where('name', 'Books copy')->sole();
+    app(TenantConnectionManager::class)->initialize($copy);
+    expect(Material::findOrFail($this->material->id)->books()->count())->toBe(2);
+});
+
+it('imports legacy customer unit prices to cards with their exact unit and currency', function () {
+    $currency = App\Models\Operational\Currency::create(['name' => 'Dollar', 'code' => 'USD', 'rate_to_default' => '1']);
+    $migration = require database_path('migrations/operational/2026_11_25_000020_create_material_books_and_price_cards.php');
+    $previousSchema = Illuminate\Support\Facades\Schema::getFacadeRoot();
+    $previousDefault = Illuminate\Support\Facades\DB::getDefaultConnection();
+    Illuminate\Support\Facades\DB::setDefaultConnection('operational');
+    Illuminate\Support\Facades\Schema::swap(Illuminate\Support\Facades\Schema::connection('operational'));
+    try {
+        $migration->down();
+        // Migrations run on the operational default connection in the tenant migrator.
+        Illuminate\Support\Facades\DB::table('material_units')->where('material_id', $this->material->id)->where('unit_id', $this->piece->id)
+            ->update(['customer_unit_price' => '4.12345678', 'customer_price_currency_id' => $currency->id]);
+        $migration->up();
+        $card = App\Models\Operational\MaterialPriceCard::sole();
+        expect($card->price)->toBe('4.12345678')->and($card->unit_id)->toBe($this->piece->id)
+            ->and($card->currency_id)->toBe($currency->id);
+    } finally {
+        Illuminate\Support\Facades\DB::setDefaultConnection($previousDefault);
+        Illuminate\Support\Facades\Schema::swap($previousSchema);
+    }
+});
+
+it('uses matching sale price cards and preserves stored invoice prices after card edits', function () {
+    $currency = App\Models\Operational\Currency::create(['name' => 'Dollar', 'code' => 'USD', 'rate_to_default' => '1', 'default_slot' => 1]);
+    $partner = App\Models\Operational\Partner::create(['name' => 'Buyer', 'code' => 'B1', 'is_active' => true]);
+    $type = App\Models\Operational\PartnerType::create(['name' => 'Customer', 'code' => 'CUSTOMER']);
+    $partner->types()->attach($type, ['id' => (string) Str::ulid()]);
+    $catalogue = app(App\Services\Materials\MaterialCatalogue::class);
+    $cardInput = ['name' => 'Retail', 'unit_id' => $this->piece->id, 'currency_id' => $currency->id, 'price' => '2.50', 'is_active' => true];
+    $catalogue->savePrice($this->user, $this->material->id, $cardInput);
+    $card = App\Models\Operational\MaterialPriceCard::sole();
+    app(App\Actions\Inventory\PostStockMovement::class)->handle($this->user, ($this->movement)(['unit_id' => $this->piece->id, 'quantity' => '10']));
+    $input = ['kind' => 'sale', 'partner_id' => $partner->id, 'inventory_id' => $this->source->id, 'currency_id' => $currency->id,
+        'request_key' => (string) Str::ulid(), 'lines' => [['material_id' => $this->material->id, 'unit_id' => $this->piece->id, 'quantity' => '1', 'price_card_id' => $card->id, 'unit_price' => '0.01']]];
+    $trade = app(App\Services\Finance\TradeDocumentService::class);
+    $draft = $trade->create($this->user, $input);
+    expect(App\Models\Operational\TradeLine::sole()->unit_price)->toBe('2.50')->and($draft->total)->toBe('2.50000000');
+    $catalogue->savePrice($this->user, $this->material->id, array_replace($cardInput, ['price' => '9', 'version' => 1]), $card->id);
+    expect($trade->create($this->user, $input)->id)->toBe($draft->id);
+    $trade->save($this->user, $draft->id, 1);
+    expect(App\Models\Operational\TradeLine::sole()->unit_price)->toBe('2.50');
+    $bad = $input;
+    $bad['request_key'] = (string) Str::ulid();
+    $bad['lines'][0]['unit_id'] = $this->box->id;
+    expect(fn () => $trade->create($this->user, $bad))->toThrow(Illuminate\Validation\ValidationException::class);
+    $foreign = App\Models\Operational\Currency::create(['name' => 'Euro', 'code' => 'EUR', 'rate_to_default' => '2']);
+    $bad = array_replace($input, ['request_key' => (string) Str::ulid(), 'currency_id' => $foreign->id]);
+    expect(fn () => $trade->create($this->user, $bad))->toThrow(Illuminate\Validation\ValidationException::class);
+    $catalogue->savePrice($this->user, $this->material->id, array_replace($cardInput, ['version' => 2, 'is_active' => false]), $card->id);
+    expect(fn () => $trade->create($this->user, array_replace($input, ['request_key' => (string) Str::ulid()])))
+        ->toThrow(Illuminate\Validation\ValidationException::class);
+    $this->get($this->base.'/materials/'.$this->material->id.'/price-cards')->assertOk()->assertSee('Retail');
+});
+
 it('lets seeded trade roles post documents with the required stock capabilities', function (string $roleName, string $kind) {
     $currency = App\Models\Operational\Currency::create(['name' => 'Dollar', 'code' => 'USD', 'rate_to_default' => '1']);
     $partner = App\Models\Operational\Partner::create(['name' => 'Partner', 'code' => 'P1', 'is_active' => true]);

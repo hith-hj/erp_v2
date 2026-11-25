@@ -30,7 +30,7 @@ final class MaterialReader
     {
         $this->databases->require();
 
-        $query = Material::query()->with(['parent', 'defaultUnitMapping.defaultUnit']);
+        $query = Material::query()->when($filters['book_id'] ?? null, fn ($q, $id) => $q->whereHas('books', fn ($books) => $books->whereKey($id)))->with(['parent', 'defaultUnitMapping.defaultUnit']);
         $perPage = \App\Support\TableQuery::apply($query, new \Illuminate\Http\Request($filters), ['name', 'description'], ['name', 'created_at']);
 
         return $query->paginate($perPage)->withQueryString();
@@ -47,7 +47,7 @@ final class MaterialReader
     {
         $this->databases->require();
 
-        $nodes = Material::query()->orderBy('name')->orderBy('id')
+        $nodes = Material::query()->when($filters['book_id'] ?? null, fn ($q, $id) => $q->whereHas('books', fn ($books) => $books->whereKey($id)))->orderBy('name')->orderBy('id')
             ->get(['id', 'name', 'parent_id', 'is_active'])->keyBy('id');
         $parents = $nodes->mapWithKeys(fn (Material $node) => [
             $node->id => $nodes->has($node->parent_id ?? '') ? $node->parent_id : '',
