@@ -8,7 +8,11 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    --text-xs: .875rem;
+    --text-xs--line-height: 1.5;
+    --text-sm: .9375rem;
+    --text-sm--line-height: 1.5;
+    --font-sans: system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
 
@@ -19,6 +23,10 @@
 }
 
 html.dark { --accent-light: var(--accent-dark, #a5b4fc); }
+
+@layer base {
+    body { font-family: var(--font-sans); line-height: 1.6; }
+}
 
 /* Hide scrollbar chrome while preserving native scrolling. */
 * {
@@ -39,7 +47,7 @@ dialog::backdrop { background: rgb(15 23 42 / .6); }
 }
 .tenant-workspace > header { margin-bottom: .75rem; align-items: center; }
 .tenant-workspace > header h1 { font-size: 1.125rem; line-height: 1.5rem; }
-.tenant-workspace > header p { margin-top: .125rem; font-size: .75rem; }
+.tenant-workspace > header p { margin-top: .125rem; font-size: .875rem; }
 .tenant-workspace :is(.space-y-5, .space-y-6, .space-y-8) > :not(:last-child) {
     --tw-space-y-reverse: 0;
     margin-block-start: 0;
@@ -61,7 +69,7 @@ dialog::backdrop { background: rgb(15 23 42 / .6); }
     min-height: 2rem;
     padding-block: .375rem;
 }
-.tenant-workspace :is(button.h-9, a.h-9) { height: 2rem; padding-inline: .75rem; }
+.tenant-workspace :is(button.h-9, a.h-9) { min-height: 2.25rem; height: auto; padding-inline: .75rem; }
 .tenant-workspace .ui-section-tabs { padding: .25rem; border-radius: .5rem; }
 .tenant-workspace .ui-section-tabs a { padding: .375rem .75rem; }
 .tenant-workspace .ui-section-tabs button { padding: .375rem .75rem; }

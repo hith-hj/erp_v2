@@ -4,6 +4,9 @@
 @section('heading', $tenant?->name ?? __('Dashboard'))
 @section('subtitle', __('Your workspace at a glance.'))
 @section('actions')
+    @if ($selectedOperationalDatabase && tenant_can('materials.view'))
+        <x-ui.button :href="route('tenant.materials.index', ['view' => 'tree'])" icon="diagram-3">{{ __('Materials tree') }}</x-ui.button>
+    @endif
     @can('databases.select')
     <x-ui.button :href="route('tenant.operational-databases.index')" icon="database">{{ __('Choose operational database') }}</x-ui.button>
     @endcan
@@ -27,7 +30,7 @@
         
         <div class="grid items-start gap-3">
             <div class="space-y-3">
-                <x-ui.dashboard-section :title="__('System tree')" :open="false">
+                <x-ui.dashboard-section :title="__('Quick navigation')" :open="false">
                     @if ($selectedOperationalDatabase)
                         <div x-data="dashboardSearch(@js(route('tenant.dashboard.search')), @js($searchTerm ?? old('search', '')), @js(['loading' => __('Searching records…'), 'short' => __('Type at least 2 characters to search.'), 'error' => __('Search is unavailable. Try again.')]))">
                         <form @submit.prevent="run()" method="GET" action="{{ route('tenant.dashboard.search') }}" class="flex flex-wrap items-end gap-2">

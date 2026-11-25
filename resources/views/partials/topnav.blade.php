@@ -83,12 +83,12 @@
                         class="flex cursor-pointer items-center gap-[.65rem] rounded-md px-[.65rem] py-2 text-sm">
                         <i class="bi text-slate-400" x-bind:class="hit.icon || 'bi-arrow-right'" aria-hidden="true"></i>
                         <span class="font-medium" x-text="hit.label"></span>
-                        <span class="ms-auto text-[.7rem] text-slate-400" x-text="hit.section || ''"></span>
+                        <span class="ms-auto text-xs text-slate-400" x-text="hit.section || ''"></span>
                     </li>
                 </template>
 
                 <li x-show="searchEmpty"
-                    class="px-2 py-[.65rem] text-center text-[.8rem] text-slate-400"
+                    class="px-2 py-[.65rem] text-center text-sm text-slate-400"
                     x-text="window.__APP_LABELS__.noMatches"></li>
             </ul>
         </form>
