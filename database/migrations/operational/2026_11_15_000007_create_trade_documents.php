@@ -28,6 +28,7 @@ return new class extends Migration
             $table->string('total', 50)->default('0.00000000');
             $table->string('request_key', 100)->unique();
             $table->string('fingerprint', 64);
+            $table->boolean('requires_pricing')->default(false);
             $this->metadata($table);
         });
         Schema::create('trade_lines', function (Blueprint $table): void {

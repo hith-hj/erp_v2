@@ -23,7 +23,7 @@
             <p x-show="!failed && !items.length" class="p-3 text-sm">{{ __('No notifications yet.') }}</p>
             <template x-for="item in items" :key="item.id">
                 <article class="border-b border-slate-100 p-3 text-sm dark:border-slate-800" x-bind:class="!item.read_at ? 'bg-primary/5' : ''">
-                    <template x-if="item.url"><a :href="item.url" class="block font-medium text-accent" x-text="item.title"></a></template>
+                    <template x-if="item.url"><a :href="item.url" x-on:click="if (item.kind === 'note.reminder') { $event.preventDefault(); $dispatch('open-personal-notes', { id: item.subject_id }); $el.closest('[popover]').hidePopover(); }" class="block font-medium text-accent" x-text="item.title"></a></template>
                     <template x-if="!item.url"><p x-text="item.title"></p></template>
                     <time :datetime="item.created_at" x-text="new Date(item.created_at).toLocaleString(document.documentElement.lang)" class="text-xs text-slate-500"></time>
                 </article>

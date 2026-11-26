@@ -38,6 +38,19 @@ it('creates a schema-only database with no sample data and ignores stale copy se
         ->and($this->admin->canAccessDatabase($target))->toBeTrue();
 });
 
+it('does not copy private notes or their notification transport into a business database', function () {
+    App\Models\Operational\PersonalNote::create(['name' => 'Test note', 'description' => 'Private note', 'reminder_date' => '2026-11-26', 'created_by_user_id' => $this->admin->id]);
+    $this->post('http://copy.localhost/databases', ['driver' => 'sqlite', 'name' => 'Business copy', 'copy_mode' => 'exclude',
+        'copy_source' => $this->source->id, 'copy_tables' => []])->assertRedirect()->assertSessionHasNoErrors();
+    $target = $this->tenant->operationalDatabases()->where('name', 'Business copy')->firstOrFail();
+    app(TenantConnectionManager::class)->initialize($target);
+    expect(App\Models\Operational\PersonalNote::count())->toBe(0)
+        ->and(App\Models\Operational\NotificationEvent::count())->toBe(0)
+        ->and(DB::connection('operational')->table('inbox_notifications')->count())->toBe(0);
+    app(TenantConnectionManager::class)->initialize($this->source);
+    expect(App\Models\Operational\PersonalNote::count())->toBe(1);
+});
+
 it('copies dependent tables atomically and rejects undeclared relationships', function (string $scenario) {
     $target = create_operational_database($this->tenant, ['is_default' => false]);
     $unitId = (string) Str::ulid();

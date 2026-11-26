@@ -28,8 +28,8 @@
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     @if ($notification['url'])
-                        <x-ui.button :href="$notification['url']" variant="secondary">
-                            {{ $notification['kind'] === 'customer-request.received' ? __('Review customer request') : __('View customer request') }}
+                        <x-ui.button :href="$notification['url']" variant="secondary" x-on:click="@if($notification['kind'] === 'note.reminder') $event.preventDefault(); $dispatch('open-personal-notes', { id: @js($notification['subject_id']) }) @endif">
+                            {{ match ($notification['kind']) { 'note.reminder' => __('View personal note'), 'customer-request.received' => __('Review customer request'), default => __('View customer request') } }}
                         </x-ui.button>
                     @endif
                     @if ($notification['read_at'] === null)

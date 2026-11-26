@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Notifications;
 
 use App\Models\Operational\CustomerRequest;
+use App\Models\Operational\NotificationEvent;
 use App\Models\Primary\User;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -14,6 +15,11 @@ final class InboxPublisher
     public function publish(User $actor, CustomerRequest $document, string $kind): void
     {
         $event = app(\App\Actions\Notifications\RecordInboxEvent::class)->handle($actor, $document, $kind);
+        $this->afterCommit($event);
+    }
+
+    public function afterCommit(NotificationEvent $event): void
+    {
         $tenantId = tenant()->id;
         $databaseId = operationalDatabase()->id;
         DB::connection('operational')->afterCommit(function () use ($event, $tenantId, $databaseId): void {

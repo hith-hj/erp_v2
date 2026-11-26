@@ -131,6 +131,10 @@ final class TenancyServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if (config('database.default') === 'central') {
+            $this->loadMigrationsFrom(base_path(config('tenancy.migration_paths.central')));
+        }
+
         // Phase 7 — Tenant/central middleware aliases (Steps 7.1–7.6).
         foreach (self::MIDDLEWARE_ALIASES as $alias => $middleware) {
             $this->app['router']->aliasMiddleware($alias, $middleware);
@@ -183,6 +187,7 @@ final class TenancyServiceProvider extends ServiceProvider
     private function registerAuthorization(): void
     {
         Gate::define('notifications.view', fn ($user): bool => $user instanceof PrimaryUser && $user->is_active && ! $user->trashed());
+        Gate::define('notes.view', fn ($user): bool => $user instanceof PrimaryUser && $user->is_active && ! $user->trashed());
         Gate::define('customer-orders.review', fn ($user): bool => $user instanceof PrimaryUser && $user->is_active && ! $user->trashed() && $user->hasPermission('customer-orders.review'));
         foreach (['customer-app.view', 'customer-app.create'] as $ability) {
             Gate::define($ability, fn ($user): bool => $user instanceof PrimaryUser

@@ -313,8 +313,8 @@ it('denies update and delete to a read-only user', function () {
         ->get('http://acme.localhost/materials/'.$material->id)
         ->assertOk()
         ->assertSee('Steel Plate')
-        ->assertDontSee('Delete material')
-        ->assertDontSee('Save');
+        ->assertDontSee('Archive material')
+        ->assertDontSee('Save changes');
 
     $this->actingAs($reader, 'tenant')
         ->withSession($this->session)

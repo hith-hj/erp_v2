@@ -1,4 +1,5 @@
 import './bootstrap';
+import personalNotes from './personal-notes';
 import Alpine from 'alpinejs';
 import collapse from '@alpinejs/collapse';
 import { installConfirmations } from './confirmations';
@@ -38,6 +39,7 @@ Alpine.data('partnerCash', partnerCash);
 Alpine.data('dashboardSearch', dashboardSearch);
 Alpine.data('customerRequestReview', customerRequestReview);
 Alpine.data('inventoryValuation', inventoryValuation);
+Alpine.data('personalNotes', personalNotes);
 Alpine.start();
 installConfirmations(document);
 installPrinting();

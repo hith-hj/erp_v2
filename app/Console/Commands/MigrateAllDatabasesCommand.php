@@ -10,8 +10,10 @@ use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
 use App\Services\Database\DatabaseMigrator;
 use Illuminate\Console\Command;
+use Illuminate\Database\SQLiteDatabaseDoesNotExistException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -53,29 +55,54 @@ final class MigrateAllDatabasesCommand extends Command
             return self::INVALID;
         }
 
-        $snapshot = $fresh && $snapshotEnabled ? $this->snapshotCentralRegistry() : null;
-
+        $dryRun = (bool) $this->option('dry-run');
         if ($fresh && ! $snapshotEnabled) {
             $this->warn('Central registry snapshot disabled; tenant discovery cannot continue after central refresh.');
         }
 
-        // Tenants are resolved *before* the central refresh, so a rebuilt
-        // registry does not silently turn this into a no-op.
-        $tenants = $this->resolveTenants();
+        $snapshot = null;
+        $tenants = [];
+        if ($fresh || $dryRun) {
+            try {
+                $registryExists = $this->centralRegistryExists();
+                if ($registryExists) {
+                    $tenants = $this->resolveTenants();
+                    if ($fresh && ! $dryRun && $snapshotEnabled) {
+                        $snapshot = $this->snapshotCentralRegistry();
+                    }
+                } elseif (filled($this->option('tenant'))) {
+                    $this->error('The central registry must be initialized before selecting a tenant.');
+
+                    return self::FAILURE;
+                }
+            } catch (Throwable $e) {
+                $this->error('Could not read the central registry: '.$e->getMessage());
+
+                return self::FAILURE;
+            }
+        }
 
         if ($tenants === null) {
             return self::FAILURE;
         }
-
-        $dryRun = (bool) $this->option('dry-run');
         $failures = 0;
         $migrated = 0;
 
         $this->line('Central database:');
         $this->migrateCentral($fresh, $dryRun, $failures, $migrated);
+        if ($failures > 0) {
+            return self::FAILURE;
+        }
 
         if ($snapshot !== null) {
             $this->restoreCentralRegistry($snapshot);
+        }
+
+        if (! $fresh && ! $dryRun) {
+            $tenants = $this->resolveTenants();
+            if ($tenants === null) {
+                return self::FAILURE;
+            }
         }
 
         foreach ($tenants as $tenant) {
@@ -93,6 +120,24 @@ final class MigrateAllDatabasesCommand extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    private function centralRegistryExists(): bool
+    {
+        try {
+            $connection = DB::connection('central');
+            $connection->getPdo();
+        } catch (SQLiteDatabaseDoesNotExistException) {
+            return false;
+        }
+
+        $schema = $connection->getSchemaBuilder();
+        $hasTenants = $schema->hasTable('tenants');
+        if ($hasTenants !== $schema->hasTable('tenant_databases')) {
+            throw new RuntimeException('The central registry is incomplete.');
+        }
+
+        return $hasTenants;
     }
 
     private function migrateTenant(
@@ -141,19 +186,25 @@ final class MigrateAllDatabasesCommand extends Command
         }
 
         try {
-            Artisan::call($fresh ? 'migrate:fresh' : 'migrate', [
+            $status = Artisan::call($fresh ? 'migrate:fresh' : 'migrate', [
                 '--database' => 'central',
                 '--path' => [config('tenancy.migration_paths.central')],
                 '--force' => true,
             ]);
+            if ($status !== self::SUCCESS) {
+                throw new RuntimeException(mb_trim(Artisan::output()) ?: 'Central migration failed.');
+            }
             $this->info('  migrated.');
 
             if ($this->option('seed')) {
-                Artisan::call('db:seed', [
+                $status = Artisan::call('db:seed', [
                     '--database' => 'central',
                     '--class' => 'Database\\Seeders\\DatabaseSeeder',
                     '--force' => true,
                 ]);
+                if ($status !== self::SUCCESS) {
+                    throw new RuntimeException(mb_trim(Artisan::output()) ?: 'Central seeding failed.');
+                }
                 $this->info('  Seeded');
             }
 

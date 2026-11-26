@@ -34,7 +34,12 @@ return new class extends Migration
             $this->metadata($table);
             $table->index(['material_id', 'currency_id', 'unit_id']);
         });
-        Schema::table('trade_documents', fn (Blueprint $table) => $table->boolean('requires_pricing')->default(false));
+        if (! Schema::hasColumn('trade_documents', 'requires_pricing')) {
+            Schema::table('trade_documents', fn (Blueprint $table) => $table->boolean('requires_pricing')->default(false));
+        }
+        if (! Schema::hasColumns('material_units', ['customer_unit_price', 'customer_price_currency_id'])) {
+            return;
+        }
         // Preserve old catalogue prices as independent cards, never rewrite invoice snapshots.
         DB::table('material_units')->whereNotNull('customer_unit_price')->whereNotNull('customer_price_currency_id')->orderBy('id')->chunkById(500, function ($rows): void {
             foreach ($rows as $row) {
@@ -52,11 +57,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('material_units', function (Blueprint $table): void {
-            $table->string('customer_unit_price', 25)->nullable();
-            $table->foreignUlid('customer_price_currency_id')->nullable()->constrained('currencies')->restrictOnDelete();
-        });
-        Schema::table('trade_documents', fn (Blueprint $table) => $table->dropColumn('requires_pricing'));
         Schema::dropIfExists('material_price_cards');
         Schema::dropIfExists('material_book_material');
         Schema::dropIfExists('material_books');

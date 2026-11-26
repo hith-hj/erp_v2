@@ -15,6 +15,7 @@ use App\Enums\PlanLimit;
 use App\Enums\TenantStatus;
 use App\Models\Central\Plan;
 use App\Models\Central\Tenant;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function () {
@@ -262,6 +263,20 @@ it('migrates central and tenant databases with tenancy:migrate-all', function ()
 
     expect(Schema::connection('primary')->hasTable('users'))->toBeTrue()
         ->and(Schema::connection('operational')->hasTable('materials'))->toBeTrue();
+});
+
+it('previews and initializes an empty central database', function () {
+    DB::purge('central');
+
+    $this->artisan('tenancy:migrate-all', ['--dry-run' => true])
+        ->expectsOutputToContain('would run database/migrations/central')
+        ->assertSuccessful();
+    expect(Schema::connection('central')->hasTable('tenants'))->toBeFalse();
+
+    $this->artisan('tenancy:migrate-all')
+        ->expectsOutputToContain('1 database(s) migrated.')
+        ->assertSuccessful();
+    expect(Schema::connection('central')->hasTable('tenants'))->toBeTrue();
 });
 
 it('requires confirmation before refreshing all databases', function () {

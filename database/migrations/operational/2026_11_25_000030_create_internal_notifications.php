@@ -17,6 +17,7 @@ return new class extends Migration
             $table->ulid('subject_id');
             $table->ulid('actor_user_id');
             $table->timestamp('delivered_at')->nullable()->index();
+            $table->unsignedBigInteger('subject_revision')->nullable();
             $table->timestamps();
         });
         Schema::create('inbox_notifications', function (Blueprint $table): void {

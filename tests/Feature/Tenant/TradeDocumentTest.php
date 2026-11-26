@@ -130,13 +130,18 @@ it('imports legacy customer unit prices to cards with their exact unit and curre
     Illuminate\Support\Facades\Schema::swap(Illuminate\Support\Facades\Schema::connection('operational'));
     try {
         $migration->down();
-        // Migrations run on the operational default connection in the tenant migrator.
+        Illuminate\Support\Facades\Schema::table('material_units', function (Illuminate\Database\Schema\Blueprint $table): void {
+            $table->string('customer_unit_price', 25)->nullable();
+            $table->foreignUlid('customer_price_currency_id')->nullable()->constrained('currencies')->restrictOnDelete();
+        });
         Illuminate\Support\Facades\DB::table('material_units')->where('material_id', $this->material->id)->where('unit_id', $this->piece->id)
             ->update(['customer_unit_price' => '4.12345678', 'customer_price_currency_id' => $currency->id]);
         $migration->up();
         $card = App\Models\Operational\MaterialPriceCard::sole();
         expect($card->price)->toBe('4.12345678')->and($card->unit_id)->toBe($this->piece->id)
-            ->and($card->currency_id)->toBe($currency->id);
+            ->and($card->currency_id)->toBe($currency->id)
+            ->and(Illuminate\Support\Facades\Schema::hasColumn('material_units', 'customer_unit_price'))->toBeFalse()
+            ->and(Illuminate\Support\Facades\Schema::hasColumn('material_units', 'customer_price_currency_id'))->toBeFalse();
     } finally {
         Illuminate\Support\Facades\DB::setDefaultConnection($previousDefault);
         Illuminate\Support\Facades\Schema::swap($previousSchema);

@@ -28,10 +28,11 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->string('type', 20)->default('base')->index();
             $table->boolean('is_active')->default(true)->index();
-            // Validated logical self-reference; material copies retain the full catalogue.
             $table->ulid('parent_id')->nullable()->index();
             $table->ulid('created_by_user_id')->nullable();
             $table->timestamps();
+            $table->softDeletes()->after('updated_at');
+            $table->unsignedInteger('version')->default(0)->after('deleted_at');
 
             $table->index('created_by_user_id');
         });

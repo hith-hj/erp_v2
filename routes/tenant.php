@@ -70,6 +70,12 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
             ])->group(function (): void {
                 Route::get('/dashboard/search', [DashboardController::class, 'search'])->name('dashboard.search');
                 Route::get('/notifications', [App\Http\Controllers\Tenant\NotificationController::class, 'index'])->name('notifications.index')->can('notifications.view');
+                Route::controller(App\Http\Controllers\Tenant\PersonalNoteController::class)->prefix('notes')->name('notes.')->can('notes.view')->group(function (): void {
+                    Route::get('/', 'index')->name('index');
+                    Route::post('/', 'save')->name('store');
+                    Route::get('/{note}', 'show')->whereUlid('note')->name('show');
+                    Route::put('/{note}', 'save')->whereUlid('note')->name('update');
+                });
                 Route::get('/notifications/unread-count', [App\Http\Controllers\Tenant\NotificationController::class, 'unreadCount'])->name('notifications.unread-count')->can('notifications.view');
                 Route::patch('/notifications/read-all', [App\Http\Controllers\Tenant\NotificationController::class, 'read'])->name('notifications.read-all')->can('notifications.view');
                 Route::patch('/notifications/{notification}/read', [App\Http\Controllers\Tenant\NotificationController::class, 'read'])->whereUlid('notification')->name('notifications.read')->can('notifications.view');

@@ -12,8 +12,9 @@ use App\Models\Central\Tenant;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\VisualTestSeeder;
 use Illuminate\Console\Command;
+use Illuminate\Database\SQLiteDatabaseDoesNotExistException;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use PDOException;
 use RuntimeException;
@@ -44,14 +45,21 @@ final class FreshTenancyCommand extends Command
         }
 
         try {
-            $schema = Schema::connection('central');
-            $hasTenants = $schema->hasTable('tenants');
-            $hasDatabases = $schema->hasTable('tenant_databases');
+            $connection = DB::connection('central');
+            $schema = $connection->getSchemaBuilder();
+            try {
+                $connection->getPdo();
+                $databaseExists = true;
+            } catch (SQLiteDatabaseDoesNotExistException) {
+                $databaseExists = false;
+            }
+            $hasTenants = $databaseExists && $schema->hasTable('tenants');
+            $hasDatabases = $databaseExists && $schema->hasTable('tenant_databases');
             if ($hasTenants !== $hasDatabases) {
                 throw new RuntimeException('Central registry is incomplete. Repair it before resetting so tenant resources can be discovered.');
             }
             $tenants = $hasTenants ? Tenant::query()->with('databases')->orderBy('id')->get() : collect();
-            if (($schema->hasTable('operational_database_migrations') && OperationalDatabaseMigration::query()->whereIn('status', ['queued', 'running', 'recovery_required'])->exists())
+            if (($databaseExists && $schema->hasTable('operational_database_migrations') && OperationalDatabaseMigration::query()->whereIn('status', ['queued', 'running', 'recovery_required'])->exists())
                 || $tenants->flatMap->databases->contains(fn ($database) => $database->status === DatabaseStatus::MIGRATING)) {
                 throw new RuntimeException('Finish, cancel or recover pending database migrations before resetting.');
             }
