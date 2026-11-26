@@ -61,7 +61,9 @@
             <x-ui.table.cell colspan="8" mobile-wide>
                 <p class="py-3 text-center text-sm text-slate-600 dark:text-slate-300">
                     @if(count($activeFilters)) {{ __('No results match these filters.') }}
-                        <a class="ms-1 text-accent underline" href="{{ route('tenant.documents.index') }}">{{ __('Reset') }}</a>
+                      <a class="ms-1 text-accent underline" href="{{ route('tenant.documents.index') }}">
+                         {{ __('Reset') }}
+                      </a>
                     @else {{ __('No documents yet.') }}
                     @endif
                 </p>

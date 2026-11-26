@@ -8,7 +8,7 @@
 <input type="hidden" name="request_key" value="{{ old('request_key', (string) Illuminate\Support\Str::ulid()) }}">
 <section class="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
 <h2 class="mb-2 font-semibold">{{ __('Document details') }}</h2>
-<div class="grid grid-cols-2 gap-x-3 gap-y-2 lg:grid-cols-3">
+<div class="grid grid-cols-2 md:grid-cols-6 gap-x-3 gap-y-2">
 <x-ui.select name="kind" x-model="kind" :label="__('Type')" :options="collect($documentKinds)->mapWithKeys(fn ($kind) => [$kind => $kind === 'purchase' ? __('Purchase') : __('Sale')])->all()" :selected="$kind"/>
 <div>
     <x-ui.select name="partner_id" :label="__('Partner')" :options="$partners" :selected="$record?->partner_id" required :hint="__('Purchases: Vendor (VENDOR). Sales: Customer (CUSTOMER). The partner must be active and may have both classifications.')"/>

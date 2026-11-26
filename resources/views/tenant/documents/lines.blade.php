@@ -1,14 +1,17 @@
 <section class="rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-700">
-        <h2 class="font-semibold">{{ __('Materials') }} <bdi class="text-xs text-slate-600 dark:text-slate-300" x-text="rows.length + '/100'"></bdi>
-            <x-ui.help id="line-keyboard-help" class="hidden xl:inline-flex" :text="__('Arrow keys move between cells. Enter moves down and adds a row at the end. F2 edits a cell; Escape resumes navigation.')" />
+        <div class="flex flex-wrap items-center gap-2">
+        <h2 class="font-semibold">{{ __('Materials') }} <bdi class="text-xs text-slate-600 dark:text-slate-300" x-text="rows.length + '/100'"></bdi></h2>
+            <x-ui.help id="line-keyboard-help" class="hidden md:inline-flex" :text="__('Arrow keys move between cells. Enter moves down and adds a row at the end. F2 edits a cell; Escape resumes navigation.')" />
             <x-ui.help id="sale-material-help" x-show="kind === 'sale'" x-cloak :text="__('Sale materials come from the selected inventory. Availability is current stock, not a reservation; stock is checked again when posting.')" />
-        </h2>
+        </div>
         <div class="flex flex-wrap items-center gap-1.5">
             <p class="px-1 text-sm" x-show="loading" x-cloak role="status">
-                <x-ui.icon name="arrow-repeat" /><span class="sr-only">{{ __('Loading material availability…') }}</span>
+                <x-ui.icon name="arrow-repeat" />
+                <span class="sr-only">{{ __('Loading material availability…') }}</span>
+                <p class="px-4 py-2 text-sm" x-show="kind === 'sale' && !loading && !availabilityError && choices().length === 0" x-cloak>{{ __('No stocked materials are available in this inventory.') }}</p>
             </p>
-            <div class="hidden items-center gap-1.5 xl:flex">
+            <div class="hidden items-center gap-1.5 md:flex">
                 <label for="line-count" class="sr-only">{{ __('Rows count') }}</label>
                 <input id="line-count" type="number" min="1" max="30" x-model="addCount" @keydown.enter.prevent="add(addCount)" class="w-16 rounded-lg border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-800">
                 <x-ui.button type="button" size="sm" variant="secondary" @click="add(addCount)" x-bind:disabled="rows.length >= 100">{{ __('Add lines') }}</x-ui.button>
@@ -17,8 +20,8 @@
         </div>
     </div>
 
-    <div class="px-4 py-2 text-sm text-red-600" x-show="availabilityError" x-cloak role="alert">{{ __('Could not load material availability. Retry before saving.') }} <button type="button" @click="refreshMaterials()" class="underline">{{ __('Retry') }}</button></div>
-    <p class="px-4 py-2 text-sm" x-show="kind === 'sale' && !loading && !availabilityError && choices().length === 0" x-cloak>{{ __('No stocked materials are available in this inventory.') }}</p>
+    <div class="px-4 py-2 text-sm text-red-600" x-show="availabilityError" x-cloak role="alert">{{ __('Could not load material availability. Retry before saving.') }} <button type="button" @click="refreshMaterials()" class="underline">{{ __('Retry') }}</button>
+    </div>
     <div class="ui-line-editor overflow-x-auto">
         <table role="table" class="w-full min-w-[760px] border-collapse text-sm" aria-label="{{ __('Materials') }}">
             <thead role="rowgroup" class="bg-slate-50 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">
@@ -74,7 +77,7 @@
                             <input @input="row.price_card_id = ''" :aria-label="@js(__('Unit price')) + ' ' + (index + 1)" :data-row="index" data-column="3" :name="'lines['+index+'][unit_price]'" x-model="row.unit_price" inputmode="decimal" dir="ltr" placeholder="0.000" :required="rows.length === 1 || Object.values(row).some(value => value !== null && String(value).trim() !== '')" class="h-full w-full min-w-20 flex-1 border-0 bg-transparent px-3 py-1 text-end tabular-nums outline-none placeholder:text-slate-400">
                             </div>
                         </td>
-                        <td role="cell" class="px-3 py-2 tabular-nums xl:text-end"><span aria-hidden="true" class="ui-line-label hidden">{{ __('Total') }}</span><output dir="ltr" x-text="lineTotal(row)"></output></td>
+                        <td role="cell" class="px-3 py-2 tabular-nums md:text-end"><span aria-hidden="true" class="ui-line-label hidden">{{ __('Total') }}</span><output dir="ltr" x-text="lineTotal(row)"></output></td>
                         <td role="cell" class="ui-line-remove px-2"><button type="button" @click="remove(index)" :aria-label="@js(__('Remove line')) + ' ' + (index + 1)" class="grid size-9 place-items-center rounded text-red-700 hover:bg-red-50 focus:ring-2 focus:ring-red-500 dark:text-red-300 dark:hover:bg-red-950"><span aria-hidden="true">×</span></button></td>
                     </tr>
                 </template>

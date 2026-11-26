@@ -121,7 +121,8 @@
                     root.classList.add('dark');
                 }
                 var sidebar = localStorage.getItem('erp.sidebar');
-                if (sidebar === 'icons' && window.matchMedia('(min-width: 64rem)').matches) {
+                root.dataset.navigation = localStorage.getItem('erp.navigation') === 'top' ? 'top' : 'side';
+                if (sidebar === 'icons' && root.dataset.navigation !== 'top' && window.matchMedia('(min-width: 64rem)').matches) {
                     root.setAttribute('data-sidebar', sidebar);
                 }
             } catch (e) {
@@ -148,6 +149,7 @@
             <div class="app-content-column ms-[var(--sidebar-offset)] flex min-h-screen min-w-0 flex-col"
                  x-bind:inert="drawerOpen">
                 @include('partials.topnav')
+                @include('partials.horizontal-nav')
 
                 <main id="workspace-content" tabindex="-1" class="{{ $context === 'tenant' ? 'tenant-workspace' : '' }} flex-1 min-w-0 px-4 pt-6 pb-8 sm:px-6 lg:px-8">
                     <header class="mb-6 flex flex-wrap items-start justify-between gap-3">

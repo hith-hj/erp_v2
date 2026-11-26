@@ -30,6 +30,7 @@
             dark: document.documentElement.classList.contains('dark'),
             rtl: document.documentElement.getAttribute('dir') === 'rtl',
             iconsOnly: false,
+            navigationLayout: document.documentElement.dataset.navigation === 'top' ? 'top' : 'side',
             sidebarPreview: false,
 
             drawerOpen: false,
@@ -136,8 +137,16 @@
                 this.pref('erp.sidebar', this.iconsOnly ? 'icons' : 'labels');
             },
 
+            toggleNavigationLayout() {
+                this.navigationLayout = this.navigationLayout === 'side' ? 'top' : 'side';
+                this.endSidebarPreview();
+                document.documentElement.dataset.navigation = this.navigationLayout;
+                this.syncSidebarStyle();
+                this.pref('erp.navigation', this.navigationLayout);
+            },
+
             syncSidebarStyle() {
-                const rail = this.iconsOnly && !this.mobileNav && !this.sidebarPreview;
+                const rail = this.iconsOnly && !this.mobileNav && !this.sidebarPreview && this.navigationLayout === 'side';
                 document.documentElement.setAttribute('data-sidebar', rail ? 'icons' : 'labels');
             },
 

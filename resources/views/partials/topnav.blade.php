@@ -25,6 +25,11 @@
             <i class="bi bi-list text-xl" aria-hidden="true"></i>
         </button>
 
+        <button type="button" x-on:click="toggleNavigationLayout()" :aria-pressed="navigationLayout === 'top'"
+                title="{{ __('Switch navigation position') }}" aria-label="{{ __('Switch navigation position') }}"
+                class="hidden size-9 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 lg:grid">
+            <i class="bi bi-layout-text-window-reverse" aria-hidden="true"></i>
+        </button>
         {{-- The separator glyph and hover colour both come from theme tokens;
              see partials.styles. --}}
         <nav aria-label="{{ __('Breadcrumb') }}"

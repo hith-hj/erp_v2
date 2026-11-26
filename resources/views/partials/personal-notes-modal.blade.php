@@ -3,7 +3,7 @@
     <div class="space-y-4">
         
         <div x-show="!form" class="space-y-4">
-            <div class="flex flex-wrap items-end justify-around gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+            <div class="flex flex-wrap items-end gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
                 <div class="w-full sm:w-44"><x-ui.select id="personal-notes-status" :label="__('Status')" :options="['active' => __('Active'), 'completed' => __('Completed'), 'cancelled' => __('Cancelled'), 'all' => __('All')]" x-model="status" x-on:change="load(1)" x-bind:disabled="busy"/></div>
                 <div class="flex gap-1 rounded-lg border border-slate-200 p-1 dark:border-slate-700" role="group" aria-label="{{ __('Notes view') }}">
                     <x-ui.button type="button" variant="ghost" x-on:click="changeView('list')" x-bind:aria-pressed="view === 'list'" x-bind:disabled="busy" x-bind:class="view === 'list' ? 'bg-primary/10 text-accent' : ''"><i class="bi bi-list-ul" aria-hidden="true"></i>{{ __('List') }}</x-ui.button>

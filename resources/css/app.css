@@ -208,7 +208,7 @@ dialog::backdrop { background: rgb(15 23 42 / .6); }
     .dark .ui-table-stacked .ui-cell-label { color: var(--color-slate-300); }
 }
 
-@media screen and (width < 80rem) {
+@media screen and (width < 48rem) {
     .ui-line-editor { overflow: visible; }
     .ui-line-editor :is(table, tbody) { display: block; min-width: 0; }
     .ui-line-editor :is(thead, .ui-line-number) {

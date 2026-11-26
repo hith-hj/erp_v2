@@ -9,7 +9,7 @@ const script = [...template.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1]
 function shellFixture() {
     const document = {
         activeElement: null,
-        documentElement: { classList: { contains: () => false }, getAttribute: () => 'rtl' },
+        documentElement: { dataset: {}, classList: { contains: () => false }, getAttribute: () => 'rtl', setAttribute(key, value) { this[key] = value; } },
         body: { style: {} },
         addEventListener(type, handler) {
             assert.equal(type, 'alpine:init');
@@ -45,6 +45,21 @@ function shellFixture() {
     };
     return { shell, document, window, drawerClose, drawerToggle, lastLink, searchInput, searchToggle };
 }
+
+test('navigation position toggles without losing the preferred sidebar style', () => {
+    const { shell, document } = shellFixture();
+    const saved = [];
+    shell.pref = (key, value) => saved.push([key, value]);
+    shell.iconsOnly = true;
+    shell.mobileNav = false;
+    shell.toggleNavigationLayout();
+    assert.equal(document.documentElement.dataset.navigation, 'top');
+    assert.equal(document.documentElement['data-sidebar'], 'labels');
+    shell.toggleNavigationLayout();
+    assert.equal(document.documentElement.dataset.navigation, 'side');
+    assert.equal(document.documentElement['data-sidebar'], 'icons');
+    assert.deepEqual(saved, [['erp.navigation', 'top'], ['erp.navigation', 'side']]);
+});
 
 test('the narrow RTL drawer moves focus inside, wraps tabbing and restores focus on Escape', () => {
     const { shell, document, drawerClose, drawerToggle, lastLink } = shellFixture();
