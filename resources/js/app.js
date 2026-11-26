@@ -1,4 +1,5 @@
 import './bootstrap';
+import ledgerEntries from './ledger-entries';
 import personalNotes from './personal-notes';
 import Alpine from 'alpinejs';
 import collapse from '@alpinejs/collapse';
@@ -29,6 +30,7 @@ if (appSetupCodes.length > 0) {
 
 window.Alpine = Alpine;
 Alpine.plugin(collapse);
+Alpine.data('ledgerEntries', ledgerEntries);
 Alpine.data('tenantDomain', tenantDomain);
 Alpine.data('tradeLines', tradeLines);
 Alpine.data('tradePayment', tradePayment);

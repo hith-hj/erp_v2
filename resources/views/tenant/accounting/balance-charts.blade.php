@@ -1,8 +1,9 @@
 @if ($chartGroups)
 <section class="space-y-4" aria-label="{{ __('Balance charts') }}">
     <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-base font-semibold">{{ __('Balance charts') }}</h2>
-        <p class="text-sm text-slate-500 dark:text-slate-400">{{ __('Charts reflect the displayed rows and filters. Each currency has its own scale.') }}</p>
+        <h2 class="flex items-center gap-2 text-base font-semibold">{{ __('Balance charts') }}
+            <x-ui.help :label="__('Balance charts')" :text="__('Charts reflect the displayed rows and filters. Each currency has its own scale.')" />
+        </h2>
     </div>
     <div class="grid items-start gap-4 xl:grid-cols-2">
     @foreach ($chartGroups as $group)
@@ -10,7 +11,7 @@
             <div class="mb-4 flex flex-wrap gap-x-6 gap-y-2 border-b border-slate-200 pb-3 text-sm dark:border-slate-700">
                 @if ($kind === 'capital')
                     <div><span class="text-slate-500 dark:text-slate-400">{{ __('Net contributed capital') }}</span><strong class="ms-2 tabular-nums" dir="ltr">{{ display_money($group['balance']) }} {{ $group['currency'] }}</strong></div>
-                    <span class="text-slate-500 dark:text-slate-400">{{ __('Negative balances extend below zero.') }}</span>
+                    <x-ui.help :label="__('Net contributed capital')" :text="__('Negative balances extend below zero.')" />
                 @else
                     <div><span class="inline-block size-2.5 rounded-sm bg-teal-600" aria-hidden="true"></span> {{ __('Partner owes us') }} <strong class="ms-2 tabular-nums" dir="ltr">{{ display_money($group['owed_to_us']) }}</strong></div>
                     <div><span class="inline-block size-2.5 rounded-sm bg-amber-600" aria-hidden="true"></span> {{ __('We owe partner') }} <strong class="ms-2 tabular-nums" dir="ltr">{{ display_money($group['we_owe']) }}</strong></div>

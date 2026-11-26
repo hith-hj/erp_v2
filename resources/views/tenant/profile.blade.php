@@ -98,16 +98,16 @@
                         <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 dark:border-slate-800">
                             <dt class="text-slate-500 dark:text-slate-400">{{ __('Term') }}</dt>
                             <dd class="text-end font-medium">
-                                {{ $subscription->starts_at?->toFormattedDateString() ?? '—' }}
+                                {{ $subscription->starts_at?->translatedFormat('j F Y') ?? '—' }}
                                 <span class="mx-1 text-slate-400">→</span>
-                                {{ $subscription->ends_at?->toFormattedDateString() ?? 'Perpetual' }}
+                                {{ $subscription->ends_at?->translatedFormat('j F Y') ?? __('Perpetual') }}
                             </dd>
                         </div>
 
                         @if ($subscription->grace_ends_at !== null)
                             <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 dark:border-slate-800">
                                 <dt class="text-slate-500 dark:text-slate-400">{{ __('Grace until') }}</dt>
-                                <dd class="font-medium">{{ $subscription->grace_ends_at->toFormattedDateString() }}</dd>
+                                <dd class="font-medium">{{ $subscription->grace_ends_at->translatedFormat('j F Y') }}</dd>
                             </div>
                         @endif
 

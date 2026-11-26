@@ -5,7 +5,7 @@
 @section('subtitle', __('Manage workspaces, subscriptions, and operational databases.'))
 
 @section('actions')
-<x-ui.modal name="new-tenant" :initially-open="$errors->any()" :title="__('Create Tenant')" triggerIcon="plus" triggerLabel="New Tenant" triggerVariant="primary">
+<x-ui.modal name="new-tenant" :initially-open="$errors->any()" :title="__('Create Tenant')" triggerIcon="plus" :triggerLabel="__('New Tenant')" triggerVariant="primary">
 
         @php
             $suffix = normalize_host((string) config('tenancy.tenant_domain_suffix'));

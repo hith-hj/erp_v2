@@ -28,8 +28,8 @@
                                 </x-ui.badge>
                             </x-ui.table.cell>
 
-                            <x-ui.table.cell muted>{{ $row->starts_at?->toFormattedDateString() ?? '—' }}</x-ui.table.cell>
-                            <x-ui.table.cell muted>{{ $row->ends_at?->toFormattedDateString() ?? __('perpetual') }}</x-ui.table.cell>
+                            <x-ui.table.cell muted>{{ $row->starts_at?->translatedFormat('j F Y') ?? '—' }}</x-ui.table.cell>
+                            <x-ui.table.cell muted>{{ $row->ends_at?->translatedFormat('j F Y') ?? __('perpetual') }}</x-ui.table.cell>
                         </x-ui.table.row>
                     @endforeach
                 </x-ui.table>

@@ -30,16 +30,16 @@
                     <div>
                         <dt class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ __('Term') }}</dt>
                         <dd class="mt-1 text-sm">
-                            {{ $subscription->starts_at?->toFormattedDateString() ?? '—' }}
+                            {{ $subscription->starts_at?->translatedFormat('j F Y') ?? '—' }}
                             <span class="mx-1 text-slate-400">→</span>
-                            {{ $subscription->ends_at?->toFormattedDateString() ?? __('perpetual') }}
+                            {{ $subscription->ends_at?->translatedFormat('j F Y') ?? __('perpetual') }}
                         </dd>
                     </div>
 
                     <div>
                         <dt class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ __('Grace until') }}</dt>
                         <dd class="mt-1 text-sm">
-                            {{ $subscription->grace_ends_at?->toFormattedDateString() ?? '—' }}
+                            {{ $subscription->grace_ends_at?->translatedFormat('j F Y') ?? '—' }}
                         </dd>
                     </div>
 

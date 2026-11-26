@@ -1506,5 +1506,11 @@
     "Calendar": "Calendar",
     "Show full month": "Show full month",
     "Delete note": "Delete note",
-    "Delete this personal note?": "Delete this personal note?"
+    "Delete this personal note?": "Delete this personal note?",
+    "Add entries": "Add entries",
+    "Rows to add": "Rows to add",
+    "Add rows": "Add rows",
+    "Post entries": "Post entries",
+    "Enter either a debit or a credit.": "Enter either a debit or a credit.",
+    "Credit adds cash. Debit removes cash. Amounts use the cashier currency; partner balances use the selected currency and current exchange rate.": "Credit adds cash. Debit removes cash. Amounts use the cashier currency; partner balances use the selected currency and current exchange rate."
 }

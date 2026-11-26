@@ -168,6 +168,7 @@ Route::middleware(TenantRouteServiceProvider::MIDDLEWARE)
                     Route::{$verb}($path, [App\Http\Controllers\Tenant\AccountingController::class, $method])
                         ->defaults('accountingAbility', $ability)->name($name)->can(in_array($ability, ['accounting.post', 'capital.batch'], true) ? 'accounting.view' : $ability);
                 }
+                Route::post('/ledgers/entries', [App\Http\Controllers\Tenant\LedgerEntriesController::class, 'store'])->name('ledgers.entries.store')->can('ledgers.view');
                 Route::get('/balance-reports', [App\Http\Controllers\Tenant\AccountingController::class, 'balances'])->name('balance-reports.index')->can('balance-reports.view');
                 Route::get('/balance-reports/export', [App\Http\Controllers\Tenant\AccountingController::class, 'balances'])->name('balance-reports.export')->can('balance-reports.view');
                 Route::controller(App\Http\Controllers\Tenant\CustomerRequestController::class)->prefix('customer-orders')->name('customer-orders.')->can('customer-orders.review')->group(function (): void {

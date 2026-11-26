@@ -61,6 +61,55 @@ beforeEach(function () {
     $this->base = 'http://accounting.localhost';
 });
 
+it('adds ledger batches atomically and rejects changed retries', function () {
+    $row = ['account' => 'capital:'.$this->capital->id, 'cashier_id' => $this->cashier->id,
+        'currency_id' => $this->currency->id, 'credit' => '10.00000001', 'reason' => 'Funding', 'contributor_name' => 'Owner'];
+    $input = ['request_key' => (string) Str::ulid(), 'rows' => [$row, array_replace($row, [
+        'account' => 'expense:'.$this->expense->id, 'credit' => null, 'debit' => '3', 'reason' => 'Labor', 'contributor_name' => null])]];
+    $this->get($this->base.'/ledgers')->assertOk()->assertSee('View entries')->assertSee('Opening balance');
+    $input['cashier_id'] = $this->cashier->id;
+    foreach ($input['rows'] as &$line) {
+        unset($line['cashier_id'], $line['reason'], $line['contributor_name']);
+    }
+    unset($line);
+    $this->post($this->base.'/ledgers/entries', $input)->assertRedirect()->assertSessionHasNoErrors();
+    $this->post($this->base.'/ledgers/entries', $input)->assertRedirect()->assertSessionHasNoErrors();
+    ($this->openContext)();
+    expect(CashPosting::count())->toBe(2)->and($this->cashier->fresh()->balance)->toBe('7.00000001');
+    $changed = $input;
+    $changed['rows'][0]['credit'] = '11';
+    $this->post($this->base.'/ledgers/entries', $changed)->assertSessionHasErrors('request_key');
+    $failed = $input;
+    $failed['request_key'] = (string) Str::ulid();
+    $failed['rows'][1]['debit'] = '100';
+    $this->post($this->base.'/ledgers/entries', $failed)->assertSessionHasErrors('rows.1.amount');
+    ($this->openContext)();
+    expect(CashPosting::count())->toBe(2)->and(AccountingEntry::count())->toBe(2)
+        ->and($this->cashier->fresh()->balance)->toBe('7.00000001');
+});
+
+it('posts partner ledger rows through partner cash and rejects missing posting permissions', function () {
+    $partner = App\Models\Operational\Partner::create(['name' => 'Ledger customer', 'code' => 'LC', 'is_active' => true]);
+    $type = App\Models\Operational\PartnerType::create(['name' => 'Customer', 'code' => 'CUSTOMER']);
+    $partner->types()->attach($type, ['id' => (string) Str::ulid()]);
+    $input = ['request_key' => (string) Str::ulid(), 'rows' => [[
+        'account' => 'customer:'.$partner->id, 'cashier_id' => $this->cashier->id,
+        'currency_id' => $this->currency->id, 'credit' => '12', 'reason' => 'Receipt',
+    ]]];
+    $this->post($this->base.'/ledgers/entries', $input)->assertRedirect()->assertSessionHasNoErrors();
+    $this->post($this->base.'/ledgers/entries', $input)->assertRedirect()->assertSessionHasNoErrors();
+    ($this->openContext)();
+    expect(App\Models\Operational\PartnerCashEntry::sole()->partner_id)->toBe($partner->id)
+        ->and(CashPosting::count())->toBe(1)->and($this->cashier->fresh()->balance)->toBe('12');
+    $reader = create_tenant_user('ledger-reader@example.test');
+    $reader->permissions()->attach(Permission::where('name', 'ledgers.view')->sole());
+    grant_operational_database_access($reader, $this->database);
+    $input['request_key'] = (string) Str::ulid();
+    $this->actingAs($reader, 'tenant')->post($this->base.'/ledgers/entries', $input)->assertForbidden();
+    ($this->openContext)();
+    expect(CashPosting::count())->toBe(1);
+});
+
 function valuationPurchases($test): array
 {
     $inventory = App\Models\Operational\Inventory::create(['name' => 'Warehouse', 'is_active' => true]);

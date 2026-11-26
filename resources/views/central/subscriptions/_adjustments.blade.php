@@ -93,9 +93,9 @@
                             </x-ui.table.cell>
                             <x-ui.table.cell class="font-medium">{{ $effect }}</x-ui.table.cell>
                             <x-ui.table.cell muted>
-                                {{ $extension->starts_at?->toFormattedDateString() ?? '—' }}
+                                {{ $extension->starts_at?->translatedFormat('j F Y') ?? '—' }}
                                 →
-                                {{ $extension->ends_at?->toFormattedDateString() ?? __('permanent') }}
+                                {{ $extension->ends_at?->translatedFormat('j F Y') ?? __('permanent') }}
                             </x-ui.table.cell>
                             <x-ui.table.cell muted>{{ $extension->reason ?: '—' }}</x-ui.table.cell>
                         </x-ui.table.row>

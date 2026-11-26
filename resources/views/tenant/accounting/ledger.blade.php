@@ -11,7 +11,20 @@
     @if(tenant_can('ledgers.export'))<x-ui.button variant="secondary" :href="route('tenant.ledgers.export', request()->only('from','to','cashier_id'))">{{ __('Export CSV') }}</x-ui.button><x-ui.button variant="secondary" onclick="window.print()">{{ __('Print') }}</x-ui.button>@endif
 @endsection
 @section('content')
-<div class="space-y-4">
+<div class="space-y-4" x-data="recordTabs(['entry', 'view'], @js(old('rows') ? 'entry' : 'view'))" @if(old('rows')) x-init="select('entry')" @endif x-on:submit="preserveSection($event)">
+    <div role="tablist" aria-label="{{ __('Cash ledger') }}" class="flex gap-1 border-b border-slate-200 dark:border-slate-800 print:hidden">
+        @foreach(['entry' => 'Entry', 'view' => 'View entries'] as $key => $label)
+            <button type="button" role="tab" id="ledger-tab-{{ $key }}" aria-controls="ledger-panel-{{ $key }}" x-ref="tab-{{ $key }}"
+                    :aria-selected="active === '{{ $key }}'" :tabindex="active === '{{ $key }}' ? 0 : -1"
+                    x-on:click="select('{{ $key }}')" x-on:keydown.arrow-right.prevent="move($event, '{{ $key }}')" x-on:keydown.arrow-left.prevent="move($event, '{{ $key }}')"
+                    :class="active === '{{ $key }}' ? 'border-primary text-primary' : 'border-transparent text-slate-500'"
+                    class="border-b-2 px-6 py-3 text-sm font-semibold">{{ __($label) }}</button>
+        @endforeach
+    </div>
+    <section id="ledger-panel-entry" role="tabpanel" aria-labelledby="ledger-tab-entry" x-show="active === 'entry'" x-cloak class="print:hidden">
+    @include('tenant.accounting.ledger-entries')
+    </section>
+    <section id="ledger-panel-view" role="tabpanel" aria-labelledby="ledger-tab-view" x-show="active === 'view'" class="space-y-4 print:!block">
     <form method="GET" class="ui-report-filters">
         <x-ui.input name="from" type="date" :label="__('From')" :value="request('from', substr($from, 0, 10))" />
         <x-ui.input name="to" type="date" :label="__('To')" :value="request('to', substr($to, 0, 10))" />
@@ -33,5 +46,6 @@
         @empty<x-ui.table.row><x-ui.table.cell colspan="5">{{ __('No cash postings found.') }}</x-ui.table.cell></x-ui.table.row>@endforelse
     </x-ui.table>
     <x-ui.table.pagination :paginator="$entries" />
+    </section>
 </div>
 @endsection

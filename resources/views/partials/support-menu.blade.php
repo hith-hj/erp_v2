@@ -1,4 +1,4 @@
-<div class="fixed bottom-4 end-4 z-30 print:hidden">
+<div class="fixed bottom-[calc(var(--shell-footer-h)+1rem)] end-4 z-30 print:hidden">
     <button type="button" popovertarget="workspace-support" aria-label="{{ __('Help and support') }}"
         class="flex size-11 items-center justify-center rounded-full bg-primary text-primary-fg shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
         <i class="bi bi-headset text-xl" aria-hidden="true"></i>

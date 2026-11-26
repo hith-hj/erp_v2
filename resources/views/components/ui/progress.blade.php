@@ -31,7 +31,7 @@
 
     <div class="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800"
          role="progressbar"
-         aria-label="{{ $label ?: 'Progress' }}"
+         aria-label="{{ $label ?: __('Progress') }}"
          aria-valuemin="0"
          aria-valuemax="{{ $max > 0 ? $max : 100 }}"
          aria-valuenow="{{ $value }}">

@@ -8,6 +8,10 @@
     </p>
 @endsection
 @section('actions')
+    <x-ui.help :label="__('Balance reports')" :text="__('Balances include posted origins and corrections through the cutoff. Drafts are excluded. Opening balances must be recorded; currencies are never combined.')" />
+    @if ($kind !== 'capital')
+        <x-ui.help :label="__('Direct cash movements')" :text="__('Partner balances include direct receipts and payments outside trade documents, with reversals through the cutoff. Customer and vendor accounts remain separate.')" />
+    @endif
     @if (($kind === 'capital' && tenant_can('accounting.export')) || ($kind !== 'capital' && tenant_can('partners.export')))
         <x-ui.button :href="route('tenant.balance-reports.export', request()->query())" variant="secondary">{{ __('Export current page CSV') }}</x-ui.button>
         <x-ui.button variant="secondary" onclick="window.print()">{{ __('Print current page') }}</x-ui.button>
@@ -27,8 +31,6 @@
         <x-ui.input name="search" :label="__('Search')" :value="request('search')" />
         <x-ui.button type="submit">{{ __('Search') }}</x-ui.button>
     </form>
-    <p class="text-sm text-slate-500">{{ __('Balances include posted origins and corrections through the cutoff. Drafts are excluded. Opening balances must be recorded; currencies are never combined.') }}</p>
-    @if ($kind !== 'capital')<p class="text-sm text-slate-500">{{ __('Partner balances include direct receipts and payments outside trade documents, with reversals through the cutoff. Customer and vendor accounts remain separate.') }}</p>@endif
     @include('tenant.accounting.balance-charts', ['chartGroups' => \App\Support\BalanceCharts::build($rows, $kind)])
     <x-ui.table>
         <x-slot:head><tr><x-ui.table.heading>{{ __('Name') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Currency') }}</x-ui.table.heading>@if ($kind !== 'capital')<x-ui.table.heading>{{ __('Partner owes us') }}</x-ui.table.heading><x-ui.table.heading>{{ __('We owe partner') }}</x-ui.table.heading>@endif<x-ui.table.heading>{{ $kind === 'capital' ? __('Net contributed capital') : __('Balance') }}</x-ui.table.heading></tr></x-slot:head>
