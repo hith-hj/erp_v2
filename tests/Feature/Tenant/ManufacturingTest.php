@@ -77,6 +77,11 @@ it('snapshots scaled consumption and converted costs while drafts stay stock neu
     foreach (['/manufacturing', '/manufacturing/create', '/manufacturing/recipes/create', '/manufacturing/recipes/'.$this->recipe->id, '/manufacturing/'.$run->id] as $path) {
         $this->get($this->base.$path)->assertOk();
     }
+    $this->get($this->base.'/manufacturing/'.$run->id)->assertOk()->assertSee('Stock shortages before posting')
+        ->assertViewHas('shortages', fn ($shortages) => count($shortages) === 1
+            && Brick\Math\BigDecimal::of($shortages[0]['required'])->isEqualTo(6)
+            && $shortages[0]['available'] === '0'
+            && $shortages[0]['unit'] === 'PC');
 });
 
 it('posts production atomically and retries without duplicating stock', function () {

@@ -1,4 +1,5 @@
 <x-ui.table>
+            <x-slot:toolbar><x-ui.table.toolbar embedded :page-size="true" :search-label="__('Search posting reasons')" /></x-slot:toolbar>
             <x-slot:head><tr>
                 <x-ui.table.heading>{{ __('Created') }}</x-ui.table.heading>
                 <x-ui.table.heading>{{ __('Movement') }}</x-ui.table.heading>
@@ -24,17 +25,19 @@
                         @endif
                         @if (! $posting->partnerEntry && tenant_can('cash-postings.reverse') && $posting->kind !== 'reversal' && ! $posting->reversal)
                             <details class="min-w-48"><summary class="cursor-pointer text-sm font-medium text-accent">{{ __('Reverse posting') }}</summary>
-                                <form method="POST" action="{{ route('tenant.cash-postings.reverse', $posting->id) }}" class="mt-3 space-y-3" data-confirm="{{ __('Reverse this cash posting?') }}">
+                                <form method="POST" action="{{ route('tenant.cash-postings.reverse', $posting->id) }}" class="mt-1 flex min-w-56 items-center gap-1.5" data-confirm="{{ __('Reverse this cash posting?') }}">
                                     @csrf<input type="hidden" name="request_key" value="{{ (string) \Illuminate\Support\Str::ulid() }}">
-                                    <x-ui.input name="reason" :id="'reason-'.$posting->id" :label="__('Reversal reason')" required maxlength="500" />
-                                    <x-ui.button type="submit" variant="outline-danger" size="sm">{{ __('Reverse posting') }}</x-ui.button>
+                                    <div class="min-w-0 flex-1">
+                                        <x-ui.input name="reason" :id="'reason-'.$posting->id" :aria-label="__('Reversal reason')" :placeholder="__('Reversal reason')" required maxlength="500" />
+                                    </div>
+                                    <x-ui.button type="submit" variant="outline-danger" size="sm">{{ __('Reverse') }}</x-ui.button>
                                 </form>
                             </details>
                         @endif
                     </x-ui.table.cell>
                 </x-ui.table.row>
             @empty
-                <x-ui.table.row><x-ui.table.cell colspan="6"><x-ui.empty-state icon="cash-stack" :title="__('No cash postings yet.')" /></x-ui.table.cell></x-ui.table.row>
+                <x-ui.table.row><x-ui.table.cell colspan="6"><x-ui.empty-state icon="cash-stack" :title="__('No cash postings yet.')" compact /></x-ui.table.cell></x-ui.table.row>
             @endforelse
         </x-ui.table>
         <x-ui.table.pagination :paginator="$postings" />

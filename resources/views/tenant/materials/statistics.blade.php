@@ -9,7 +9,7 @@
 @endsection
 @section('content')
 <div class="space-y-4">
-    <form method="GET" class="grid items-end gap-3 sm:grid-cols-3">
+    <form method="GET" class="ui-report-filters">
         <x-ui.input name="search" :label="__('Search materials')" :value="request('search')" />
         <x-ui.select name="material_id" :label="__('Material')" :options="$materials" :value="request('material_id')" :placeholder="__('Select a material')" />
         <x-ui.select name="inventory_id" :label="__('Inventory')" :options="$inventories" :value="request('inventory_id')" :placeholder="__('All')" />

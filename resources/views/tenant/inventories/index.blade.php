@@ -6,10 +6,10 @@
     @if (tenant_can('inventories.create'))<x-ui.button :href="route('tenant.inventories.create')" icon="plus-lg">{{ __('New inventory') }}</x-ui.button>@endif
 @endsection
 @section('content')
-    <div class="space-y-5">
-        <x-ui.resource-header :title="__('Inventory locations')" :description="__('Open a location to manage its balances and stock movements.')" icon="buildings" :eyebrow="__('Operations')"><x-ui.badge tone="neutral">{{ number_format($inventories->total()) }} {{ __('Locations') }}</x-ui.badge></x-ui.resource-header>
-        <x-ui.table.toolbar />
+    <div>
+
         <x-ui.table>
+            <x-slot:toolbar><x-ui.table.toolbar embedded :page-size="true" /></x-slot:toolbar>
             <x-slot:head><tr>
                 <x-ui.table.heading sort="name">{{ __('Name') }}</x-ui.table.heading>
                 <x-ui.table.heading>{{ __('Status') }}</x-ui.table.heading>
@@ -29,7 +29,7 @@
             @empty
                 <x-ui.table.row><x-ui.table.cell colspan="4"><x-ui.empty-state icon="buildings" :title="__('No inventories yet.')" /></x-ui.table.cell></x-ui.table.row>
             @endforelse
+            <x-slot:footer><x-ui.table.pagination :paginator="$inventories" compact /></x-slot:footer>
         </x-ui.table>
-        <x-ui.table.pagination :paginator="$inventories" />
     </div>
 @endsection

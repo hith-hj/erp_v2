@@ -14,19 +14,15 @@
 
 @section('content')
     <div class="space-y-4">
-        @include('tenant.reference-data.intro')
-        <x-ui.table.toolbar>
-            @if ($resource === \App\Enums\ReferenceResource::PARTNERS)
-                <div class="lg:w-56"><x-ui.select name="type" :label="__('Partner type')" :options="$types->pluck('name', 'id')" :value="request('type')" :placeholder="__('All types')" /></div>
-            @endif
-        </x-ui.table.toolbar>
-        <div class="flex items-center justify-between gap-3 px-1">
-            <h2 class="text-sm font-semibold">{{ $resource->label() }} <span class="ms-2 text-slate-500 dark:text-slate-400">{{ number_format($records->total()) }}</span></h2>
-            @if (request()->filled('search') || request()->filled('type'))
-                <x-ui.badge tone="info">{{ __('Filtered results') }}</x-ui.badge>
-            @endif
-        </div>
         <x-ui.table>
+            <x-slot:toolbar><x-ui.table.toolbar embedded :page-size="true" :active-filters="array_filter([request('search'), ($types ?? null)?->firstWhere('id', request('type'))?->name ?? null])">
+            @if ($resource === \App\Enums\ReferenceResource::PARTNERS)
+                <div class="ui-toolbar-filter sm:max-w-64">
+                    <label for="type" class="text-xs text-slate-600 dark:text-slate-400">{{ __('Partner type') }}</label>
+                    <x-ui.select name="type" :options="$types->pluck('name', 'id')" :value="request('type')" :placeholder="__('All types')" />
+                </div>
+            @endif
+        </x-ui.table.toolbar></x-slot:toolbar>
             <x-slot:head>
                 <tr>
                     <x-ui.table.heading sort="name">{{ __('Name') }}</x-ui.table.heading>
@@ -77,7 +73,7 @@
             @empty
                 <x-ui.table.row><x-ui.table.cell :colspan="2 + (int) $resource->hasCode() + ($resource === \App\Enums\ReferenceResource::CURRENCIES ? 2 : 0) + ($resource === \App\Enums\ReferenceResource::PARTNERS ? 2 : 0) + (int) ($partnerSummaries !== null)"><x-ui.empty-state :icon="$resource->icon()" :title="__('No records found.')">{{ __('Create a record or adjust your filters to get started.') }}</x-ui.empty-state></x-ui.table.cell></x-ui.table.row>
             @endforelse
+            <x-slot:footer><x-ui.table.pagination :paginator="$records" compact /></x-slot:footer>
         </x-ui.table>
-        <x-ui.table.pagination :paginator="$records" />
     </div>
 @endsection

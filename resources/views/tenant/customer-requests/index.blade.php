@@ -3,17 +3,19 @@
 @section('content')
 <x-ui.table stacked :label="__('Customer requests')">
     <x-slot:toolbar>
-    <nav aria-label="{{ __('Request status') }}" class="flex flex-wrap gap-1.5 px-2 pt-2 print:hidden">
-        @foreach(['submitted' => __('Pending review (:count)', ['count' => $pendingCount]), 'all' => __('All'), 'accepted' => __('Accepted'), 'rejected' => __('Rejected')] as $status => $statusLabel)
-            <x-ui.button size="sm" :href="route('tenant.customer-orders.index', ['status' => $status, 'search' => $search])"
-                :variant="$selectedStatus === $status ? 'primary' : 'secondary'"
-                :aria-current="$selectedStatus === $status ? 'page' : null">{{ $statusLabel }}</x-ui.button>
-        @endforeach
-    </nav>
-    <x-ui.table.toolbar embedded :active-filters="filled($search) ? [$search] : []" :search-label="__('Search by reference or customer')"
-        :reset-url="route('tenant.customer-orders.index', ['status' => $selectedStatus])">
-        <input type="hidden" name="status" value="{{ $selectedStatus }}">
-    </x-ui.table.toolbar>
+        <x-ui.table.toolbar embedded :active-filters="filled($search) ? [$search] : []" :search-label="__('Search by reference or customer')"
+            :reset-url="route('tenant.customer-orders.index', ['status' => $selectedStatus])">
+            <x-slot:leading>
+                <nav aria-label="{{ __('Request status') }}" class="flex flex-wrap gap-1 print:hidden">
+                    @foreach(['submitted' => __('Pending review (:count)', ['count' => $pendingCount]), 'all' => __('All'), 'accepted' => __('Accepted'), 'rejected' => __('Rejected')] as $status => $statusLabel)
+                        <x-ui.button size="sm" :href="route('tenant.customer-orders.index', ['status' => $status, 'search' => $search])"
+                            :variant="$selectedStatus === $status ? 'primary' : 'secondary'"
+                            :aria-current="$selectedStatus === $status ? 'page' : null">{{ $statusLabel }}</x-ui.button>
+                    @endforeach
+                </nav>
+            </x-slot:leading>
+            <input type="hidden" name="status" value="{{ $selectedStatus }}">
+        </x-ui.table.toolbar>
     </x-slot:toolbar>
     <x-slot:head><tr role="row">
         <x-ui.table.heading>{{ __('Reference') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Customer') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Status') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Created at') }}</x-ui.table.heading>

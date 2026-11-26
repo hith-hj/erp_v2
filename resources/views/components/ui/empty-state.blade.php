@@ -7,7 +7,7 @@
 --}}
 @props(['icon' => 'inbox-arrow-down', 'title' => null, 'compact' => false])
 
-<div {{ $attributes->class(['flex flex-col items-center justify-center text-center', $compact ? 'py-8' : 'py-14']) }}>
+<div {{ $attributes->class(['flex flex-col items-center justify-center text-center', $compact ? 'ui-empty-state-compact py-8' : 'py-14']) }}>
     <span class="grid size-11 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
         <x-ui.icon :name="$icon" class="size-5" />
     </span>

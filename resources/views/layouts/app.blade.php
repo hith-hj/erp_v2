@@ -155,7 +155,7 @@
                                 $pageSubtitle = trim(strip_tags($__env->yieldContent('subtitle')));
                                 $subtitleIsHelp = $context === 'tenant' && preg_match('/[.。؟]$/u', $pageSubtitle) === 1 && ! str_contains($__env->yieldContent('subtitle'), '<');
                             @endphp
-                            <div class="flex items-center gap-1">
+                            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <h1 class="text-xl font-semibold">
                                 @hasSection('heading')
                                     @yield('heading')
@@ -164,6 +164,7 @@
                                 @endif
                             </h1>
                                 @if ($subtitleIsHelp)<x-ui.help :text="$pageSubtitle" />@endif
+                                @yield('heading-meta')
                             </div>
 
                             @hasSection('subtitle')

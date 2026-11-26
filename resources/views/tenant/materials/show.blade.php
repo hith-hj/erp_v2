@@ -1,8 +1,15 @@
 @extends('layouts.tenant')
 @section('heading', $material->name)
 @section('subtitle', __('Material profile'))
+@section('heading-meta')
+    <x-ui.badge :tone="$material->is_active ? 'success' : 'neutral'">{{ $material->is_active ? __('Active') : __('Inactive') }}</x-ui.badge>
+    <x-ui.badge tone="info">{{ $material->type === 'manufactured' ? __('Manufactured material') : __('Base material') }}</x-ui.badge>
+@endsection
 @section('crumbs')<li><a href="{{ route('tenant.materials.index') }}">{{ __('Materials') }}</a></li>@endsection
 @section('actions')
+    @if ($material->is_active && tenant_can('stock.receipt'))
+        <x-ui.button size="sm" :href="route('tenant.stock.create', ['kind' => 'receipt', 'material_id' => $material->id])" icon="box-arrow-in-down">{{ __('Receive stock') }}</x-ui.button>
+    @endif
     <x-ui.button :href="route('tenant.materials.index')" variant="secondary" icon="arrow-return-left">{{ __('Materials') }}</x-ui.button>
 @endsection
 @section('content')
@@ -17,10 +24,6 @@
         $activeMaterialTab = in_array($requestedTab, $allowedTabs, true) ? $requestedTab : 'overview';
     @endphp
     <div class="space-y-4">
-        <x-ui.resource-header :title="$material->name">
-            <x-ui.badge :tone="$material->is_active ? 'success' : 'neutral'">{{ $material->is_active ? __('Active') : __('Inactive') }}</x-ui.badge>
-            <x-ui.badge tone="info">{{ $material->type === 'manufactured' ? __('Manufactured material') : __('Base material') }}</x-ui.badge>
-        </x-ui.resource-header>
         @include('tenant.materials.tabs')
         @if ($activeMaterialTab === 'overview')
             <x-ui.card :title="__('Material details')">

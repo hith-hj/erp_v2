@@ -6,10 +6,10 @@
     @if (tenant_can($resource.'.create'))<x-ui.button :href="route('tenant.'.$resource.'.create')" icon="plus-lg">{{ __('New record') }}</x-ui.button>@endif
 @endsection
 @section('content')
-    <div class="space-y-5">
-        <x-ui.resource-header :title="$title" :icon="'safe'" :eyebrow="__('Operations')" :description="__('Open a cashier to review its balance and cash history.')" />
-        <x-ui.table.toolbar />
+    <div>
+
         <x-ui.table>
+            <x-slot:toolbar><x-ui.table.toolbar embedded :page-size="true" /></x-slot:toolbar>
             <x-slot:head><tr>
                 <x-ui.table.heading>{{ __('Name') }}</x-ui.table.heading>
                 <x-ui.table.heading>{{ tenant_can('cashiers.view') ? __('Balance') : __('Currency') }}</x-ui.table.heading>
@@ -33,7 +33,7 @@
             @empty
                 <x-ui.table.row><x-ui.table.cell colspan="4"><x-ui.empty-state icon="journal" :title="__('No records found.')" /></x-ui.table.cell></x-ui.table.row>
             @endforelse
+            <x-slot:footer><x-ui.table.pagination :paginator="$records" compact /></x-slot:footer>
         </x-ui.table>
-        <x-ui.table.pagination :paginator="$records" />
     </div>
 @endsection

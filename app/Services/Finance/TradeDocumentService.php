@@ -151,12 +151,15 @@ final class TradeDocumentService
             ->join('materials', 'materials.id', '=', 'trade_lines.material_id')->join('units', 'units.id', '=', 'trade_lines.unit_id')->select('trade_lines.*', 'materials.name', 'units.code as unit_code')->get();
         $bill = \App\Models\Operational\TradeBill::query()->where('trade_document_id', $id)->first();
         $returnedQuantities = [];
+        $returnedAmounts = [];
         foreach (\App\Models\Operational\TradeReturnLine::query()->whereIn('trade_line_id', $lines->pluck('id'))
-            ->orderBy('id')->cursor(['trade_line_id', 'quantity']) as $returnedLine) {
+            ->orderBy('id')->cursor(['trade_line_id', 'quantity', 'amount']) as $returnedLine) {
             $returnedQuantities[$returnedLine->trade_line_id] = \Brick\Math\BigDecimal::of($returnedQuantities[$returnedLine->trade_line_id] ?? '0')->plus($returnedLine->quantity);
+            $returnedAmounts[$returnedLine->trade_line_id] = \Brick\Math\BigDecimal::of($returnedAmounts[$returnedLine->trade_line_id] ?? '0')->plus($returnedLine->amount);
         }
         foreach ($lines as $line) {
             $line->returned_quantity = (string) ($returnedQuantities[$line->id] ?? \Brick\Math\BigDecimal::zero());
+            $line->returned_amount = (string) ($returnedAmounts[$line->id] ?? \Brick\Math\BigDecimal::zero());
             $line->remaining_quantity = (string) \Brick\Math\BigDecimal::of($line->quantity)->minus($line->returned_quantity);
         }
         $returns = TradeReturn::query()->where('trade_document_id', $id)->orderByDesc('id')->paginate(25, ['*'], 'returns_page');

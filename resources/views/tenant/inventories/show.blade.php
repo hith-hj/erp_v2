@@ -1,6 +1,9 @@
 @extends('layouts.tenant')
 @section('heading', $inventory->name)
-@section('subtitle', __('Inventory workspace'))
+@section('heading-meta')
+    <x-ui.badge :tone="$inventory->is_active ? 'success' : 'neutral'">{{ $inventory->is_active ? __('Active') : __('Inactive') }}</x-ui.badge>
+    @if ($inventory->is_default)<x-ui.badge tone="info" icon="star-fill">{{ __('Default inventory') }}</x-ui.badge>@endif
+@endsection
 @section('crumbs')<li><a href="{{ route('tenant.inventories.index') }}">{{ __('Inventories') }}</a></li>@endsection
 @section('actions')
     @if(tenant_can('inventories.export') && tenant_can('inventories.view'))
@@ -9,20 +12,14 @@
     @endif
     <x-ui.button :href="route('tenant.inventories.index')" variant="secondary" icon="arrow-return-left">{{ __('Inventories') }}</x-ui.button>
     @if (tenant_can('inventories.update'))<x-ui.button :href="route('tenant.inventories.edit', $inventory->id)" variant="secondary" icon="pencil">{{ __('Edit inventory') }}</x-ui.button>@endif
+    @if ($inventory->is_active)
+        @foreach (['receipt' => ['Receive stock', 'box-arrow-in-down'], 'withdrawal' => ['Withdraw stock', 'box-arrow-up'], 'transfer' => ['Transfer stock', 'arrow-left-right']] as $kind => [$label, $icon])
+            @if (tenant_can('stock.'.$kind))<x-ui.button :href="route('tenant.stock.create', ['kind' => $kind, 'inventory_id' => $inventory->id])" :variant="$kind === 'receipt' ? 'primary' : 'secondary'" :icon="$icon">{{ __($label) }}</x-ui.button>@endif
+        @endforeach
+    @endif
 @endsection
 @section('content')
     <div class="space-y-6">
-        <x-ui.resource-header :title="$inventory->name"  icon="buildings" :eyebrow="__('Inventory workspace')">
-            <x-ui.badge :tone="$inventory->is_active ? 'success' : 'neutral'">{{ $inventory->is_active ? __('Active') : __('Inactive') }}</x-ui.badge>
-            @if ($inventory->is_default)<x-ui.badge tone="info" icon="star-fill">{{ __('Default inventory') }}</x-ui.badge>@endif
-            <x-slot:actions>
-                @if ($inventory->is_active)
-                    @foreach (['receipt' => ['Receive stock', 'box-arrow-in-down'], 'withdrawal' => ['Withdraw stock', 'box-arrow-up'], 'transfer' => ['Transfer stock', 'arrow-left-right']] as $kind => [$label, $icon])
-                        @if (tenant_can('stock.'.$kind))<x-ui.button :href="route('tenant.stock.create', ['kind' => $kind, 'inventory_id' => $inventory->id])" :variant="$kind === 'receipt' ? 'primary' : 'secondary'" :icon="$icon">{{ __($label) }}</x-ui.button>@endif
-                    @endforeach
-                @endif
-            </x-slot:actions>
-        </x-ui.resource-header>
         @php
             $recordSections = ['details' => ['Record details', 'buildings']];
             if (tenant_can('inventories.view') && tenant_can('material-reports.view')) {
@@ -55,11 +52,11 @@
     @if ($tab === 'statistics')
         @include('tenant.inventories.statistics')
     @else
-        <x-ui.table.toolbar :search-label="$tab === 'balances' ? __('Find materials') : __('Search movement reasons')" :reset-url="route('tenant.inventories.show', ['inventory' => $inventory->id, 'tab' => $tab])"><input type="hidden" name="tab" value="{{ $tab }}">@if (request('material_id'))<input type="hidden" name="material_id" value="{{ request('material_id') }}">@endif</x-ui.table.toolbar>
         @if ($tab === 'movements')
             @include('tenant.stock.history')
         @else
             <x-ui.table>
+                <x-slot:toolbar>@include('tenant.inventories.history-filter', ['searchLabel' => __('Find materials')])</x-slot:toolbar>
                 <x-slot:head><tr><x-ui.table.heading>{{ __('Material') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Available quantity') }}</x-ui.table.heading><x-ui.table.heading>{{ __('Default unit') }}</x-ui.table.heading><x-ui.table.heading align="end">{{ __('Actions') }}</x-ui.table.heading></tr></x-slot:head>
                 @forelse ($balances as $balance)
                     <x-ui.table.row>
@@ -67,6 +64,9 @@
                         <x-ui.table.cell><span class="font-mono text-sm font-semibold tabular-nums" dir="ltr">{{ display_decimal($balance->quantity) }}</span></x-ui.table.cell>
                         <x-ui.table.cell><x-ui.badge tone="neutral">{{ $balance->material?->defaultUnitMapping?->defaultUnit?->code ?? '—' }}</x-ui.badge></x-ui.table.cell>
                         <x-ui.table.actions>
+                            @if ($inventory->is_active && $balance->material?->is_active)
+                                @include('tenant.stock.row-actions', ['inventoryId' => $inventory->id, 'materialId' => $balance->material_id])
+                            @endif
                             @if (tenant_can('stock.view'))<x-ui.table.action :href="route('tenant.inventories.show', ['inventory' => $inventory->id, 'tab' => 'movements', 'section' => 'movements', 'material_id' => $balance->material_id])" icon="clock-history">{{ __('History') }}</x-ui.table.action>@endif
                             @if (tenant_can('inventories.assign') && $balance->quantity === '0')<form method="POST" action="{{ route('tenant.inventories.unassign', [$inventory->id, $balance->material_id]) }}" data-confirm="{{ __('Remove this zero-stock assignment?') }}">@csrf @method('DELETE')<x-ui.button type="submit" variant="ghost" size="sm" icon="x-lg">{{ __('Remove') }}</x-ui.button></form>@endif
                         </x-ui.table.actions>

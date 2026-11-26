@@ -1,20 +1,25 @@
 @extends('layouts.tenant')
 @section('heading', __('Stock census'))
+@section('subtitle', __('Current quantities in material default units, including unassigned zero balances. No quantities are reserved separately.'))
 @section('actions')
     <x-ui.button :href="route('tenant.inventories.index')" variant="secondary">{{ __('Inventories') }}</x-ui.button>
 @endsection
 @section('content')
 <div class="space-y-4">
-    <p class="text-sm text-slate-500">{{ __('Current quantities in material default units, including unassigned zero balances. No quantities are reserved separately.') }}</p>
-    <form method="GET" class="flex flex-wrap items-end gap-3">
-        <x-ui.input name="search" :label="__('Find materials')" :value="request('search')" />
-        <x-ui.select name="inventory_id" :label="__('Inventory')" :options="$inventories" :value="request('inventory_id')" :placeholder="__('All inventories')" />
-        <x-ui.select name="quantity" :label="__('Quantity')" :options="['all' => __('All'), 'nonzero' => __('Nonzero balances'), 'zero' => __('Zero balances')]" :value="request('quantity', 'all')" />
-        <x-ui.select name="per_page" :label="__('Per page')" :options="[15 => 15, 25 => 25, 50 => 50, 100 => 100]" :value="request('per_page', 25)" />
-        <x-ui.button type="submit">{{ __('Search') }}</x-ui.button>
-        <x-ui.button :href="route('tenant.inventories.census')" variant="secondary">{{ __('Clear') }}</x-ui.button>
-    </form>
     <x-ui.table>
+        <x-slot:toolbar>
+            <x-ui.table.toolbar embedded :page-size="true" :search-label="__('Find materials')" :reset-url="route('tenant.inventories.census')"
+                :active-filters="array_filter([$inventories[request('inventory_id')] ?? null, match (request('quantity')) { 'nonzero' => __('Nonzero balances'), 'zero' => __('Zero balances'), default => null }])">
+                <div class="ui-toolbar-filter sm:max-w-64">
+                    <label for="inventory_id" class="text-xs text-slate-600 dark:text-slate-400">{{ __('Inventory') }}</label>
+                    <x-ui.select name="inventory_id" :options="$inventories" :value="request('inventory_id')" :placeholder="__('All inventories')" />
+                </div>
+                <div class="ui-toolbar-filter">
+                    <label for="quantity" class="text-xs text-slate-600 dark:text-slate-400">{{ __('Quantity') }}</label>
+                    <x-ui.select name="quantity" :options="['all' => __('All'), 'nonzero' => __('Nonzero balances'), 'zero' => __('Zero balances')]" :value="request('quantity', 'all')" />
+                </div>
+            </x-ui.table.toolbar>
+        </x-slot:toolbar>
         <x-slot:head><tr>
             <x-ui.table.heading>{{ __('Material') }}</x-ui.table.heading>
             <x-ui.table.heading>{{ __('Inventory') }}</x-ui.table.heading>

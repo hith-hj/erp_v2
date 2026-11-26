@@ -7,7 +7,7 @@
 <div class="space-y-4">
     <x-ui.record-tabs :sections="['entries' => ['Entries', 'journal-text'], 'summary' => ['Summary', 'bar-chart'], 'capital' => ['Capital', 'bank']]">
     <div x-cloak x-show="active !== 'capital'">
-    <form method="GET" class="grid gap-3 sm:grid-cols-5 items-end">
+    <form method="GET" class="ui-report-filters">
         <x-ui.input name="from" type="date" :label="__('From')" :value="request('from')" />
         <x-ui.input name="to" type="date" :label="__('To')" :value="request('to')" />
         <x-ui.select name="expense_id" :label="__('Expense category')" :options="$expenses" :value="request('expense_id')" :placeholder="__('All')" />
@@ -16,7 +16,7 @@
     </form>
     </div>
     <x-ui.record-panel name="entries">
-        <div class="mb-3 flex flex-wrap gap-2">
+        <div class="mb-2 flex flex-wrap gap-1.5">
             @foreach (['expense-payment', 'expense-receipt'] as $kind)
                 @if (tenant_can('accounting.'.\App\Services\Accounting\AccountingRules::KINDS[$kind]) && tenant_can('cash-postings.'.($kind === 'expense-payment' ? 'withdrawal' : 'deposit')))
                     <x-ui.button :href="route('tenant.accounting.create', ['kind' => $kind])" variant="secondary">{{ __(\App\Services\Accounting\AccountingRules::LABELS[$kind]) }}</x-ui.button>
@@ -38,9 +38,11 @@
                     <x-ui.table.cell>
                         @if($entry->reversal)<x-ui.badge>{{ __('Reversed') }}</x-ui.badge>
                         @elseif($entry->kind !== 'reversal' && tenant_can('accounting.reverse') && (!$entry->cash_posting_id || tenant_can('cash-postings.reverse')))
-                            <form method="POST" action="{{ route('tenant.accounting.reverse', $entry->id) }}" class="space-y-2" data-confirm="{{ __('Reverse this accounting entry?') }}">
+                            <form method="POST" action="{{ route('tenant.accounting.reverse', $entry->id) }}" class="flex min-w-44 items-start gap-1.5" data-confirm="{{ __('Reverse this accounting entry?') }}">
                                 @csrf<input type="hidden" name="request_key" value="{{ (string) \Illuminate\Support\Str::ulid() }}">
-                                <x-ui.input name="reason" :id="'reverse-'.$entry->id" :label="__('Reversal reason')" required maxlength="500" />
+                                <div class="min-w-0 flex-1">
+                                    <x-ui.input name="reason" :id="'reverse-'.$entry->id" :aria-label="__('Reversal reason')" :placeholder="__('Reversal reason')" required maxlength="500" />
+                                </div>
                                 <x-ui.button type="submit" variant="danger">{{ __('Reverse') }}</x-ui.button>
                             </form>
                         @endif

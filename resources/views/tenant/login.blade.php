@@ -4,7 +4,7 @@
 
 @section('content')
     <x-ui.card class="mx-auto max-w-sm">
-        <p class="mb-4 text-center text-sm text-slate-500 dark:text-slate-400">{{ tenant()?->name }}</p>
+        <p class="mb-4 text-center font-semibold">{{ tenant()?->name }}</p>
 
         <form method="POST" action="{{ route('tenant.login.attempt') }}" class="space-y-4">
             @csrf

@@ -1,6 +1,7 @@
 <x-ui.card body-class="space-y-4" :title="__($subscription === null ? 'Bind to a plan' : 'Change plan')"
                    :subtitle="__('Choose a plan, set its term, and adjust tenant-specific allowances.')">
-            <form method="POST" action="{{ route('central.subscriptions.store', $tenant) }}" class="space-y-4">
+            <form method="POST" action="{{ route('central.subscriptions.store', $tenant) }}" class="space-y-4"
+                @if ($subscription !== null) data-confirm="{{ __('Apply this subscription? The selected plan, dates and overrides determine the workspace limits and features.') }}" @endif>
                 @csrf
                 <input type="hidden" name="_subscription_section" value="plan">
 

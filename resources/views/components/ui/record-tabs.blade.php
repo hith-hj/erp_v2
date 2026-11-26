@@ -3,7 +3,7 @@
     $localKeys = array_keys(array_filter($sections, fn ($section) => ! isset($section[2])));
     $default ??= $localKeys[0];
 @endphp
-<div {{ $attributes->class('space-y-4') }} x-data="recordTabs(@js($localKeys), @js($default))" x-on:submit.capture="preserveSection($event)">
+<div {{ $attributes->class('ui-record-tabs space-y-4') }} x-data="recordTabs(@js($localKeys), @js($default))" x-on:submit.capture="preserveSection($event)">
     <nav role="tablist" aria-label="{{ __('Record sections') }}" class="ui-section-tabs flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1.5 dark:bg-slate-950 print:hidden">
         @foreach ($sections as $key => [$label, $icon])
             @if (isset($sections[$key][2]))

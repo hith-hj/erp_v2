@@ -55,4 +55,44 @@ final class RecycleBin
     {
         app(\App\Actions\Tenancy\RestoreArchivedRecord::class)->handle($actor, $resource, $id, $version);
     }
+
+    public function restorationDependencies(Models\OperationalModel $record): array
+    {
+        return match (true) {
+            $record instanceof Models\Material => [[Models\Material::class, $record->parent_id]],
+            $record instanceof Models\Cashier => [[Models\Currency::class, $record->currency_id]],
+            $record instanceof Models\StockBalance => [[Models\Material::class, $record->material_id], [Models\Inventory::class, $record->inventory_id]],
+            default => [],
+        };
+    }
+
+    public function blockedRecords(iterable $records): array
+    {
+        $required = [];
+        $byRecord = [];
+        foreach ($records as $record) {
+            foreach ($this->restorationDependencies($record) as [$model, $id]) {
+                if ($id === null) {
+                    continue;
+                }
+                $required[$model][$id] = $id;
+                $byRecord[$record->getKey()][] = [$model, $id];
+            }
+        }
+        $available = [];
+        foreach ($required as $model => $ids) {
+            $available[$model] = array_fill_keys($model::query()->whereKey(array_values($ids))->pluck('id')->all(), true);
+        }
+        $blocked = [];
+        foreach ($byRecord as $recordId => $dependencies) {
+            foreach ($dependencies as [$model, $id]) {
+                if (! isset($available[$model][$id])) {
+                    $blocked[$recordId] = true;
+                    break;
+                }
+            }
+        }
+
+        return $blocked;
+    }
 }

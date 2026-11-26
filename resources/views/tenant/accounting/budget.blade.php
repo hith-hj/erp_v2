@@ -1,5 +1,11 @@
 @extends('layouts.tenant')
 @section('heading', __('Financial position').' · '.$record->cutoff)
+@section('print-filters')
+    <p>
+        @if (isset($record->report['profit_loss']['start'])) {{ __('Period start') }} <bdi>{{ $record->report['profit_loss']['start'] }}</bdi> · @endif
+        {{ __('Cutoff') }} <bdi>{{ $record->cutoff }}</bdi> · {{ __('Currency') }} <bdi>{{ $record->report['currency'] }}</bdi>
+    </p>
+@endsection
 @section('actions')
     <x-ui.button variant="secondary" :href="route('tenant.budgets.index')">{{ __('Saved reports') }}</x-ui.button>
     @if(tenant_can('budgets.export'))<x-ui.button variant="secondary" :href="route('tenant.budgets.export', $record->id)">{{ __('Export CSV') }}</x-ui.button><x-ui.button variant="secondary" onclick="window.print()">{{ __('Print') }}</x-ui.button>@endif

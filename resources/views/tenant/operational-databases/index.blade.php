@@ -12,8 +12,9 @@
         @can('databases.create')
             <x-ui.button :href="route('tenant.database-management.create')" icon="plus-lg">{{ __('Provision database') }}</x-ui.button>
         @endcan
-        <x-ui.table.toolbar />
+
         <x-ui.table>
+            <x-slot:toolbar><x-ui.table.toolbar embedded :page-size="true" /></x-slot:toolbar>
             <x-slot:head>
                 <tr>
                     <x-ui.table.heading sort="name">{{ __('Name') }}</x-ui.table.heading>
@@ -76,7 +77,7 @@
                     </x-ui.table.cell>
                 </x-ui.table.row>
             @endforelse
+            <x-slot:footer><x-ui.table.pagination :paginator="$operationalDatabases" compact /></x-slot:footer>
         </x-ui.table>
-        <x-ui.table.pagination :paginator="$operationalDatabases" />
     </div>
 @endsection

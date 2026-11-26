@@ -1,8 +1,8 @@
 @extends('layouts.tenant')
 @section('heading', __('Cashiers'))
+@section('subtitle', __('Create a dedicated cash location with its own currency.'))
 @section('content')
     <div class="mx-auto max-w-7xl space-y-5">
-        <x-ui.resource-header :title="$record ? __('Edit record') : __('New record')" :description="__('Create a dedicated cash location with its own currency.')" :icon="'safe'" :eyebrow="__('Cashiers')" />
         @if (! $record)
             <form method="GET" class="flex items-end gap-3 rounded-xl bg-white p-4 ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
                 <div class="flex-1"><x-ui.input name="reference_search" :label="__('Find currencies')" :value="request('reference_search')" :hint="__('Search before entering edits. Selectors show up to 50 materials and 100 reference records.')" /></div>

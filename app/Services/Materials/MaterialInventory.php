@@ -22,7 +22,7 @@ final class MaterialInventory
             ->whereNull('inventories.deleted_at')
             ->where('stock_balances.material_id', $material->id)
             ->orderBy('inventories.name')->orderBy('inventories.id')
-            ->get(['stock_balances.quantity', 'inventories.name as inventory_name']);
+            ->get(['stock_balances.quantity', 'stock_balances.inventory_id', 'inventories.name as inventory_name', 'inventories.is_active as inventory_active']);
 
         $total = BigDecimal::zero();
         foreach ($balances as $balance) {

@@ -1,5 +1,10 @@
 @extends('layouts.tenant')
 @section('heading', __('Cash ledger'))
+@section('print-filters')
+    <p>{{ __('From') }} <bdi>{{ substr($from, 0, 10) }}</bdi> · {{ __('To') }} <bdi>{{ substr($to, 0, 10) }}</bdi>
+        · {{ $cashiers[$cashierId] ?? __('All cashiers') }} · {{ __('Currency') }}
+        <bdi>{{ collect($currencies)->only([...array_keys($opening), ...array_keys($closing)])->implode(', ') ?: __('All') }}</bdi></p>
+@endsection
 @section('actions')
         <x-ui.help :text="__('Opening and closing balances are reconstructed from dated cash postings. Transfers between cashiers cancel in the all-cashiers total.')" />
     @include('tenant.partners.cash-actions')
@@ -7,7 +12,7 @@
 @endsection
 @section('content')
 <div class="space-y-4">
-    <form method="GET" class="grid sm:grid-cols-4 gap-3 items-end">
+    <form method="GET" class="ui-report-filters">
         <x-ui.input name="from" type="date" :label="__('From')" :value="request('from', substr($from, 0, 10))" />
         <x-ui.input name="to" type="date" :label="__('To')" :value="request('to', substr($to, 0, 10))" />
         <x-ui.select name="cashier_id" :label="__('Cashier')" :options="$cashiers" :value="$cashierId" :placeholder="__('All cashiers')" />

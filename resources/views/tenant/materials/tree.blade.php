@@ -1,18 +1,23 @@
 <x-ui.card x-data="materialTree">
-    <form method="GET" action="{{ route('tenant.materials.index') }}" x-on:submit.prevent class="mb-4 flex flex-wrap items-end gap-3">
+    <form method="GET" action="{{ route('tenant.materials.index') }}" class="ui-toolbar ui-toolbar-embedded mb-2 rounded-lg bg-slate-50 dark:bg-slate-950/50">
         <input type="hidden" name="view" value="tree">
-        @if (request('book_id'))<input type="hidden" name="book_id" value="{{ request('book_id') }}">@endif
-        <div class="min-w-48 flex-1">
-            <x-ui.input type="search" name="search" :label="__('Search materials by name')" :value="$search"
+        <x-ui.section-tabs :items="$materialViews" />
+        <div class="ui-toolbar-search">
+            <x-ui.input type="search" name="search" :aria-label="__('Search materials by name')" :placeholder="__('Search materials by name')" :value="$search"
                 maxlength="255" autocomplete="off" x-ref="search" x-on:input="filter($event.target.value)" />
         </div>
+        @include('tenant.materials.book-filter')
+        @if ($materialBooks->isNotEmpty())
+            <x-ui.button type="submit" variant="secondary">{{ __('Filter') }}</x-ui.button>
+        @endif
         <x-ui.button type="button" variant="secondary" x-show="searching" x-cloak x-on:click="clearSearch()">{{ __('Clear search') }}</x-ui.button>
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap gap-1">
             <x-ui.button type="button" variant="secondary" icon="arrows-expand"
                 x-on:click="expandAll()" x-bind:disabled="searching || branchIds.size === 0">{{ __('Expand all') }}</x-ui.button>
             <x-ui.button type="button" variant="secondary" icon="arrows-collapse"
                 x-on:click="collapseAll()" x-bind:disabled="searching || branchIds.size === 0">{{ __('Collapse all') }}</x-ui.button>
         </div>
+        <x-ui.badge tone="neutral">{{ number_format($materialCount) }} {{ __('Materials') }}</x-ui.badge>
     </form>
 
     <div @if ($search !== '') x-cloak @endif>

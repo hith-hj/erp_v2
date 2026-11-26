@@ -92,7 +92,11 @@ final class PartnerFinanceService
                 ->filter(fn ($role) => in_array($role, ['customer', 'vendor'], true))->unique()->values()->all(),
         ]);
 
-        return compact('kind', 'partners', 'cashiers', 'partnerRoles') + ['currencies' => Currency::query()->orderBy('name')->limit(100)->pluck('code', 'id')];
+        $currencyOptions = Currency::query()->orderBy('name')->limit(100)->get(['id', 'code', 'rate_to_default']);
+        $currencyRates = $currencyOptions->merge($cashiers->pluck('currency')->filter())->keyBy('id')
+            ->map(fn ($currency) => ['code' => $currency->code, 'rate' => $currency->rate_to_default]);
+
+        return compact('kind', 'partners', 'cashiers', 'partnerRoles', 'currencyRates') + ['currencies' => $currencyOptions->pluck('code', 'id')];
     }
 
     public function post(User $actor, array $input, ?string $reverseId = null): PartnerCashEntry

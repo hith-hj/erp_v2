@@ -1,6 +1,11 @@
 @extends('layouts.tenant')
 
 @section('heading', $record->name)
+@section('heading-meta')
+    @if ($resource !== \App\Enums\ReferenceResource::PARTNERS)
+        @include('tenant.reference-data.intro')
+    @endif
+@endsection
 @section('crumbs')
     <li><a href="{{ route('tenant.'.$resource->value.'.index') }}">{{ $resource->label() }}</a></li>
 @endsection
@@ -12,9 +17,6 @@
 
 @section('content')
     <div class="mx-auto max-w-5xl space-y-5">
-        @if ($resource !== \App\Enums\ReferenceResource::PARTNERS)
-            @include('tenant.reference-data.intro', ['title' => $record->name])
-        @endif
         @php
             $recordSections = ['details' => ['Record details', 'info-circle']];
             if ($unitMaterials !== null) $recordSections['materials'] = ['Default unit by material', 'boxes'];

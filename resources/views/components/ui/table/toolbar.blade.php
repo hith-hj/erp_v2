@@ -1,4 +1,10 @@
-@props(['searchLabel' => null, 'resetUrl' => null, 'embedded' => false, 'activeFilters' => [], 'searchLimit' => 255])
+@props(['searchLabel' => null, 'resetUrl' => null, 'embedded' => false, 'activeFilters' => [], 'searchLimit' => 255, 'pageSize' => null])
+@php
+    $pageSize ??= !$embedded;
+    if ($embedded && $pageSize && request()->filled('search') && $activeFilters === []) {
+        $activeFilters = [__('Search').' · '.request('search')];
+    }
+@endphp
 <form method="GET" @if(isset($advanced)) x-data="{ expanded: false }" x-id="['table-filters']"
           x-on:keydown.escape="if (expanded) { $event.stopPropagation(); expanded = false; $refs.filterToggle.focus() }" @endif
       @class([
@@ -11,16 +17,20 @@
             <input type="hidden" name="{{ $key }}" value="{{ $value }}">
         @endif
     @endforeach
-    <div class="ui-toolbar-search lg:min-w-64 lg:flex-1">
-        <x-ui.input type="search" name="search" :label="$embedded ? null : ($searchLabel ?? __('Search'))"
-                    :aria-label="$embedded ? ($searchLabel ?? __('Search')) : null"
-                    :placeholder="$embedded ? ($searchLabel ?? __('Search')) : null"
+    {{ $leading ?? '' }}
+    <div class="ui-toolbar-search">
+        <x-ui.input type="search" name="search"
+                    :aria-label="$searchLabel ?? __('Search')"
+                    :placeholder="$searchLabel ?? __('Search')"
                     :maxlength="$searchLimit" autocomplete="off" :value="request('search')" />
     </div>
     {{ $slot }}
-    @unless($embedded)
-        <div class="ui-toolbar-size lg:w-32"><x-ui.select name="per_page" :label="__('Rows per page')" :selected="request('per_page', 25)" :options="[15 => 15, 25 => 25, 50 => 50, 100 => 100]" /></div>
-    @endunless
+    @if($pageSize)
+        <div class="ui-toolbar-filter">
+            <label for="per_page" class="whitespace-nowrap text-xs text-slate-600 dark:text-slate-400">{{ __('Rows per page') }}</label>
+            <x-ui.select name="per_page" :selected="request('per_page', 25)" :options="[15 => 15, 25 => 25, 50 => 50, 100 => 100]" />
+        </div>
+    @endif
     <x-ui.button type="submit" variant="secondary">{{ $embedded ? __('Search') : __('Filter') }}</x-ui.button>
     @isset($advanced)
         <button type="button" x-ref="filterToggle" x-on:click="expanded = !expanded" x-bind:aria-expanded="expanded" x-bind:aria-controls="$id('table-filters')"
@@ -42,7 +52,7 @@
             @endforeach
             <a class="rounded-md px-2 py-1 text-sm text-accent underline" href="{{ $resetUrl ?? request()->url() }}">{{ __('Reset') }}</a>
         </div>
-    @elseif(!$embedded)
+    @elseif(!$embedded || ($pageSize && request()->anyFilled(['per_page', 'sort', 'direction', 'type'])))
         <x-ui.button :href="$resetUrl ?? request()->url()" variant="ghost">{{ __('Reset') }}</x-ui.button>
     @endif
 </form>

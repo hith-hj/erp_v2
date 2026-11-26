@@ -12,10 +12,16 @@
 @endsection
 @section('content')
     <div class="space-y-4">
-        <x-ui.table.toolbar :search-label="__('Search name or email')">
-            <x-ui.select name="status" :label="__('Status')" :selected="request('status')" :options="['' => __('All current users'), 'active' => __('Active'), 'suspended' => __('Suspended'), 'deleted' => __('Deleted')]" />
-        </x-ui.table.toolbar>
+
         <x-ui.table>
+            <x-slot:toolbar>
+                <x-ui.table.toolbar embedded :page-size="true" :search-label="__('Search name or email')">
+                    <div class="ui-toolbar-filter">
+                        <label for="status" class="text-xs text-slate-600 dark:text-slate-400">{{ __('Status') }}</label>
+                        <x-ui.select name="status" :selected="request('status')" :options="['' => __('All current users'), 'active' => __('Active'), 'suspended' => __('Suspended'), 'deleted' => __('Deleted')]" />
+                    </div>
+                </x-ui.table.toolbar>
+            </x-slot:toolbar>
             <x-slot:head><tr>
                 <x-ui.table.heading sort="name">{{ __('User') }}</x-ui.table.heading>
                 <x-ui.table.heading>{{ __('Status') }}</x-ui.table.heading>
@@ -36,7 +42,7 @@
             @empty
                 <x-ui.table.row><x-ui.table.cell colspan="5">{{ __('No users match these filters.') }}</x-ui.table.cell></x-ui.table.row>
             @endforelse
+            <x-slot:footer><x-ui.table.pagination :paginator="$users" compact /></x-slot:footer>
         </x-ui.table>
-        <x-ui.table.pagination :paginator="$users" />
     </div>
 @endsection

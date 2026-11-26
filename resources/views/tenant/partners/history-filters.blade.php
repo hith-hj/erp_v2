@@ -1,4 +1,4 @@
-<form method="GET" class="grid gap-3 sm:grid-cols-5 items-end">
+<form method="GET" class="ui-report-filters">
     <input type="hidden" name="section" value="{{ $section }}">
     <x-ui.input name="from" type="date" :label="__('From')" :value="request('from')" />
     <x-ui.input name="to" type="date" :label="__('To')" :value="request('to')" />

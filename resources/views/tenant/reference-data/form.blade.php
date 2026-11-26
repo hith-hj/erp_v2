@@ -1,13 +1,13 @@
 @extends('layouts.tenant')
 
 @section('heading', $resource->label())
+@section('heading-meta')@include('tenant.reference-data.intro')@endsection
 @section('crumbs')
     <li><a href="{{ route('tenant.'.$resource->value.'.index') }}">{{ $resource->label() }}</a></li>
 @endsection
 
 @section('content')
     <div class="mx-auto max-w-5xl space-y-5">
-    @include('tenant.reference-data.intro', ['title' => $record ? __('Edit record') : __('Create record')])
     <x-ui.card :title="__('Record details')" :subtitle="__('Give this record a clear name and a consistent code.')">
         <form method="POST" action="{{ $record ? route('tenant.'.$resource->value.'.update', $record->id) : route('tenant.'.$resource->value.'.store') }}" class="space-y-6">
             @csrf

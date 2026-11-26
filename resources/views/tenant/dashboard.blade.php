@@ -11,6 +11,21 @@
 
 @section('content')
     <div class="space-y-3">
+        @if ($selectedOperationalDatabase)
+            <div class="flex flex-wrap gap-2">
+                @foreach ([
+                    ['documents.create', 'tenant.documents.create', [], 'New invoice draft', 'receipt'],
+                    ['stock.receipt', 'tenant.stock.create', ['kind' => 'receipt'], 'Receive stock', 'boxes'],
+                    ['customer-orders.review', 'tenant.customer-orders.index', [], 'Pending review', 'clipboard-check'],
+                    ['manufacturing.create', 'tenant.manufacturing.create', [], 'New production', 'gear'],
+                    ['materials.create', 'tenant.materials.create', [], 'New material', 'box-seam'],
+                    ['ledgers.view', 'tenant.ledgers.index', [], 'Cash ledger', 'journal-text'],
+                ] as [$ability, $route, $parameters, $label, $icon])
+                    @continue(!tenant_can($ability))
+                    <x-ui.button size="sm" variant="secondary" :href="route($route, $parameters)" :icon="$icon">{{ __($label) }}</x-ui.button>
+                @endforeach
+            </div>
+        @endif
         <x-ui.dashboard-section :title="__('Welcome back, :name.', ['name' => $dashboardUser->name])" :open="false">
             <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <p><span class="text-slate-500 dark:text-slate-400">{{ __('Current operational database') }}:</span> <strong>{{ $selectedOperationalDatabase?->name ?? __('No database selected') }}</strong></p>

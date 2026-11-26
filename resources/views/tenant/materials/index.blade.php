@@ -4,10 +4,6 @@
 
 @section('heading', __('Materials'))
 
-@section('subtitle')
-    {{ __('Database') }}: <span class="font-mono">{{ $operationalDatabase?->name ?? __('none') }}</span>
-@endsection
-
 @section('actions')
     <x-ui.catalogue-export resource="materials" />
     {{-- Matches `can:materials.create` on the create/store routes, so the button
@@ -18,26 +14,25 @@
 @endsection
 
 @section('content')
-    <div class="space-y-5">
-        <x-ui.resource-header :title="__('Materials')" :description="__('Your material catalogue, quantity units and production classifications.')" icon="boxes" :eyebrow="__('Operations')"><x-ui.badge tone="neutral">{{ number_format($treeView ? $materialCount : $materials->total()) }} {{ __('Materials') }}</x-ui.badge></x-ui.resource-header>
-        @php($searchParams = request()->only('search', 'book_id'))
-        <x-ui.section-tabs :items="[
+    @php
+        $searchParams = request()->only('search', 'book_id');
+        $materialViews = [
             ['label' => __('List'), 'icon' => 'list-ul', 'url' => route('tenant.materials.index', $searchParams), 'active' => ! $treeView],
             ['label' => __('Tree'), 'icon' => 'diagram-3', 'url' => route('tenant.materials.index', ['view' => 'tree'] + $searchParams), 'active' => $treeView],
-        ]" />
-        @if ($materialBooks->isNotEmpty())
-            <form method="GET" class="flex flex-wrap items-end gap-3">
-                <input type="hidden" name="view" value="{{ $treeView ? 'tree' : 'list' }}">
-                @if (request('search'))<input type="hidden" name="search" value="{{ request('search') }}">@endif
-                <div class="min-w-48"><x-ui.select name="book_id" :label="__('Material book')" :options="$materialBooks" :value="request('book_id')" :placeholder="__('All')" /></div>
-                <x-ui.button type="submit" variant="secondary">{{ __('Filter') }}</x-ui.button>
-            </form>
-        @endif
-        @if ($treeView)
-            @include('tenant.materials.tree')
-        @else
-        <x-ui.table.toolbar>@if (request('book_id'))<input type="hidden" name="book_id" value="{{ request('book_id') }}">@endif</x-ui.table.toolbar>
+        ];
+    @endphp
+    @if ($treeView)
+        @include('tenant.materials.tree')
+    @else
+
         <x-ui.table>
+            <x-slot:toolbar>
+                <x-ui.table.toolbar embedded :page-size="true" :reset-url="route('tenant.materials.index', request()->only('book_id'))">
+                    <x-slot:leading><x-ui.section-tabs :items="$materialViews" /></x-slot:leading>
+                    <input type="hidden" name="view" value="list">
+                    @include('tenant.materials.book-filter')
+                </x-ui.table.toolbar>
+            </x-slot:toolbar>
             <x-slot:head>
                 <tr>
                     <x-ui.table.heading sort="name">{{ __('Name') }}</x-ui.table.heading>
@@ -62,7 +57,7 @@
                 </x-ui.table.row>
             @empty
                 <x-ui.table.row>
-                    <x-ui.table.cell colspan="7">
+                    <x-ui.table.cell colspan="6">
                         <x-ui.empty-state
                             icon="box-seam"
                             :title="request()->filled('search') ? __('No results match these filters.') : __('No materials yet.')"
@@ -77,9 +72,7 @@
                     </x-ui.table.cell>
                 </x-ui.table.row>
             @endforelse
+            <x-slot:footer><x-ui.table.pagination :paginator="$materials" compact /></x-slot:footer>
         </x-ui.table>
-
-        <x-ui.table.pagination :paginator="$materials" />
-        @endif
-    </div>
+    @endif
 @endsection

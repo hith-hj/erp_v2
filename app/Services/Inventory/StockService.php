@@ -8,6 +8,7 @@ use App\Actions\Inventory\PostStockMovement;
 use App\Models\Operational\Inventory;
 use App\Models\Operational\Material;
 use App\Models\Operational\MaterialUnit;
+use App\Models\Operational\StockBalance;
 use App\Models\Operational\StockMovement;
 use App\Models\Operational\Unit;
 use App\Models\Primary\User;
@@ -45,11 +46,16 @@ final class StockService
             $materials->push($selected);
         }
         $unitIds = $selected === null ? [] : MaterialUnit::query()->where('material_id', $selected->id)->pluck('unit_id');
+        $inventories = Inventory::query()->where('is_active', true)->orderBy('name')->get();
+        $available = $selected === null ? [] : StockBalance::query()->where('material_id', $selected->id)
+            ->whereIn('inventory_id', $contextInventory ? [$contextInventory->id] : $inventories->modelKeys())
+            ->pluck('quantity', 'inventory_id')->map(fn ($quantity) => display_decimal($quantity))->all();
+        $defaultUnit = $selected?->defaultUnitMapping?->defaultUnit?->code;
 
         return [
             'kind' => $kind, 'materials' => $materials, 'selectedMaterial' => $selected,
             'contextInventory' => $contextInventory,
-            'inventories' => Inventory::query()->where('is_active', true)->orderBy('name')->get(),
+            'inventories' => $inventories, 'available' => $available, 'defaultUnit' => $defaultUnit,
             'units' => Unit::query()->whereKey($unitIds)->orderBy('name')->get(),
         ];
     }

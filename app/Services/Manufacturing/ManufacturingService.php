@@ -13,9 +13,11 @@ use App\Models\Operational\ManufacturingRecipe;
 use App\Models\Operational\Material;
 use App\Models\Operational\MaterialUnit;
 use App\Models\Operational\ProductionRun;
+use App\Models\Operational\StockBalance;
 use App\Models\Operational\Unit;
 use App\Models\Primary\User;
 use App\Services\Tenancy\OperationalAccess;
+use Brick\Math\BigDecimal;
 use Illuminate\Database\Eloquent\Builder;
 
 final class ManufacturingService
@@ -62,7 +64,26 @@ final class ManufacturingService
         app(OperationalAccess::class)->authorize($actor, 'manufacturing.view');
         $run = ProductionRun::query()->with('recipe')->findOrFail($id);
 
-        return ['run' => $run, 'lines' => $run->lines()->with(['material', 'inventory', 'unit'])->get()];
+        $lines = $run->lines()->with(['material', 'inventory', 'unit'])->get();
+        $shortages = [];
+        if ($run->status === 'draft') {
+            $consumption = $lines->where('kind', 'consumption');
+            $available = StockBalance::query()->whereIn('material_id', $consumption->pluck('material_id'))
+                ->whereIn('inventory_id', $consumption->pluck('inventory_id'))->get()
+                ->keyBy(fn ($balance) => $balance->inventory_id.'|'.$balance->material_id);
+            $units = Unit::withTrashed()->whereKey($consumption->pluck('default_unit_id')->unique()->all())->pluck('code', 'id');
+            foreach ($consumption->groupBy(fn ($line) => $line->inventory_id.'|'.$line->material_id) as $key => $group) {
+                $required = $group->reduce(fn (BigDecimal $total, $line) => $total->plus($line->normalized_quantity), BigDecimal::zero());
+                $balance = BigDecimal::of($available[$key]->quantity ?? '0');
+                if ($balance->isLessThan($required)) {
+                    $line = $group->first();
+                    $shortages[] = ['material' => $line->material->name, 'inventory' => $line->inventory->name,
+                        'unit' => $units[$line->default_unit_id] ?? '', 'required' => (string) $required, 'available' => (string) $balance];
+                }
+            }
+        }
+
+        return compact('run', 'lines', 'shortages');
     }
 
     public function recipe(User $actor, string $id): array

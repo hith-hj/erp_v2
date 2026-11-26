@@ -8,8 +8,9 @@
 @endsection
 @section('content')
     <div class="space-y-3">
-        <x-ui.table.toolbar />
+
         <x-ui.table>
+            <x-slot:toolbar><x-ui.table.toolbar embedded :page-size="true" /></x-slot:toolbar>
             <x-slot:head><tr>
                 <x-ui.table.heading sort="name">{{ __('Name') }}</x-ui.table.heading>
                 <x-ui.table.heading>{{ __('Users') }}</x-ui.table.heading>
@@ -36,7 +37,7 @@
         @empty
             <x-ui.table.row><x-ui.table.cell colspan="4">{{ __('No results match these filters.') }}</x-ui.table.cell></x-ui.table.row>
         @endforelse
+            <x-slot:footer><x-ui.table.pagination :paginator="$roles" compact /></x-slot:footer>
         </x-ui.table>
-        <x-ui.table.pagination :paginator="$roles" />
     </div>
 @endsection

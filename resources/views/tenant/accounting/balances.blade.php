@@ -1,13 +1,21 @@
 @extends('layouts.tenant')
 @section('heading', __('Balance reports'))
+@section('print-filters')
+    <p>{{ __(['customer' => 'Customers', 'vendor' => 'Vendors', 'capital' => 'Capital'][$kind]) }}
+        · {{ __('Cutoff date') }} <bdi>{{ $cutoff }}</bdi>
+        · {{ __('Currency') }} <bdi>{{ $currencies[request('currency_id')] ?? __('All') }}</bdi>
+        @if (request()->filled('search')) · {{ __('Search') }} <bdi>{{ request('search') }}</bdi>@endif
+    </p>
+@endsection
 @section('actions')
     @if (($kind === 'capital' && tenant_can('accounting.export')) || ($kind !== 'capital' && tenant_can('partners.export')))
         <x-ui.button :href="route('tenant.balance-reports.export', request()->query())" variant="secondary">{{ __('Export current page CSV') }}</x-ui.button>
+        <x-ui.button variant="secondary" onclick="window.print()">{{ __('Print current page') }}</x-ui.button>
     @endif
 @endsection
 @section('content')
 <div class="space-y-4">
-    <form method="GET" class="grid items-end gap-3 sm:grid-cols-3">
+    <form method="GET" class="ui-report-filters">
         @php
             $reportKinds = [];
             if (tenant_can('partners.view') && tenant_can('partner-finance.view')) { $reportKinds['customer'] = __('Customers'); $reportKinds['vendor'] = __('Vendors'); }

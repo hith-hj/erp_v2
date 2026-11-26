@@ -7,7 +7,7 @@
         <p class="mt-6 max-w-2xl text-lg leading-relaxed text-slate-600 dark:text-slate-300">{{ __($description) }}</p>
         <div class="mt-8 flex flex-wrap gap-3">
             @if ($kind === 'platform')
-                <x-ui.button href="#workspaces" size="lg">{{ __('Find your workspace') }}</x-ui.button>
+                <x-ui.button href="#workspaces" size="lg">{{ __('How do I access my workspace?') }}</x-ui.button>
                 <x-ui.button :href="$loginUrl" variant="secondary" size="lg">{{ __($callToAction) }}</x-ui.button>
             @else
                 <x-ui.button :href="$loginUrl" size="lg">{{ __($callToAction) }}</x-ui.button>

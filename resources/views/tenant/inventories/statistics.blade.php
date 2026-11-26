@@ -11,11 +11,13 @@
         @endforelse
         <p class="mt-2 text-sm text-slate-500">{{ __('Automatic totals cover all matching materials, not only this page.') }}</p>
     </x-ui.card>
-    <x-ui.table.toolbar :search-label="__('Find materials')" :reset-url="route('tenant.inventories.show', ['inventory' => $inventory->id, 'tab' => 'statistics', 'section' => 'statistics'])">
-        <input type="hidden" name="tab" value="statistics">
-        <input type="hidden" name="section" value="statistics">
-    </x-ui.table.toolbar>
     <x-ui.table>
+        <x-slot:toolbar>
+            <x-ui.table.toolbar embedded :page-size="true" :search-label="__('Find materials')" :reset-url="route('tenant.inventories.show', ['inventory' => $inventory->id, 'tab' => 'statistics', 'section' => 'statistics'])">
+                <input type="hidden" name="tab" value="statistics">
+                <input type="hidden" name="section" value="statistics">
+            </x-ui.table.toolbar>
+        </x-slot:toolbar>
         <x-slot:head><tr>
             <x-ui.table.heading>{{ __('Material') }}</x-ui.table.heading>
             <x-ui.table.heading>{{ __('Available quantity') }}</x-ui.table.heading>

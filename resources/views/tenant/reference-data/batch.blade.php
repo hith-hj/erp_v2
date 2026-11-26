@@ -1,14 +1,17 @@
 @extends('layouts.tenant')
 
 @section('heading', $resource->label())
+@section('heading-meta')@include('tenant.reference-data.intro')@endsection
 @section('content')
     <div class="mx-auto max-w-5xl space-y-5">
-        @include('tenant.reference-data.intro', ['title' => __('Create several')])
-        <form method="GET" class="flex flex-wrap items-end gap-3 rounded-xl bg-white p-5 ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
-            <x-ui.input name="count" type="number" :label="__('Number of records')" :value="$count" min="1" max="25" required />
+        <form method="GET" class="ui-toolbar rounded-xl bg-white ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
+            <div class="ui-toolbar-filter">
+                <label for="count" class="text-xs text-slate-600 dark:text-slate-400">{{ __('Number of records') }}</label>
+                <x-ui.input name="count" type="number" :value="$count" min="1" max="25" class="w-20" required />
+            </div>
             <x-ui.button type="submit">{{ __('Prepare rows') }}</x-ui.button>
+            <x-ui.help :text="__('Choose the number of records before entering data. All rows are saved together.')" />
         </form>
-        <x-ui.help :text="__('Choose the number of records before entering data. All rows are saved together.')" />
         <form method="POST" action="{{ route('tenant.'.$resource->value.'.batch-store') }}" class="space-y-4">
             @csrf
             @for ($index = 0; $index < $count; $index++)

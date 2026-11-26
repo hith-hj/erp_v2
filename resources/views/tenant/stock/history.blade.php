@@ -1,4 +1,5 @@
 <x-ui.table>
+            <x-slot:toolbar>@include('tenant.inventories.history-filter', ['searchLabel' => __('Search movement reasons')])</x-slot:toolbar>
             <x-slot:head><tr>
                 <x-ui.table.heading>{{ __('Movement') }}</x-ui.table.heading>
                 <x-ui.table.heading>{{ __('Material') }}</x-ui.table.heading>
@@ -22,18 +23,20 @@
                     <x-ui.table.cell>
                         @if (tenant_can('stock.reverse') && $movement->kind !== 'reversal' && ! $movement->reversal)
                             <details><summary class="cursor-pointer text-sm font-medium text-accent">{{ __('Reverse movement') }}</summary>
-                                <form method="POST" action="{{ route('tenant.stock.reverse', $movement->id) }}" class="mt-3 min-w-48 space-y-3" data-confirm="{{ __('Reverse this stock movement?') }}">
+                                <form method="POST" action="{{ route('tenant.stock.reverse', $movement->id) }}" class="mt-1 flex min-w-56 items-center gap-1.5" data-confirm="{{ __('Reverse this stock movement?') }}">
                                     @csrf
                                     <input type="hidden" name="request_key" value="{{ (string) \Illuminate\Support\Str::ulid() }}">
-                                    <x-ui.input name="reason" :id="'reason-'.$movement->id" :label="__('Reversal reason')" required maxlength="500" />
-                                    <x-ui.button type="submit" variant="outline-danger" size="sm">{{ __('Reverse movement') }}</x-ui.button>
+                                    <div class="min-w-0 flex-1">
+                                        <x-ui.input name="reason" :id="'reason-'.$movement->id" :aria-label="__('Reversal reason')" :placeholder="__('Reversal reason')" required maxlength="500" />
+                                    </div>
+                                    <x-ui.button type="submit" variant="outline-danger" size="sm">{{ __('Reverse') }}</x-ui.button>
                                 </form>
                             </details>
                         @endif
                     </x-ui.table.cell>
                 </x-ui.table.row>
             @empty
-                <x-ui.table.row><x-ui.table.cell colspan="6"><x-ui.empty-state icon="arrow-left-right" :title="__('No stock movements yet.')" /></x-ui.table.cell></x-ui.table.row>
+                <x-ui.table.row><x-ui.table.cell colspan="6"><x-ui.empty-state icon="arrow-left-right" :title="__('No stock movements yet.')" compact /></x-ui.table.cell></x-ui.table.row>
             @endforelse
         </x-ui.table>
         <x-ui.table.pagination :paginator="$movements" />

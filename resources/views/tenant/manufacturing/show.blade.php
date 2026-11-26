@@ -23,6 +23,18 @@
         @if($run->note)<p class="mt-4 whitespace-pre-line text-sm">{{ $run->note }}</p>@endif
         @if($run->reversal_reason)<p class="mt-4 text-sm text-red-600">{{ __('Reversal reason') }}: {{ $run->reversal_reason }}</p>@endif
     </section>
+    @if ($shortages)
+        <x-ui.alert type="warning" :title="__('Stock shortages before posting')">
+            <ul class="space-y-1">
+                @foreach ($shortages as $shortage)
+                    <li>{{ $shortage['material'] }} · {{ $shortage['inventory'] }} · {{ __('Required') }}
+                        <bdi>{{ display_decimal($shortage['required']) }} {{ $shortage['unit'] }}</bdi> · {{ __('Available quantity') }}
+                        <bdi>{{ display_decimal($shortage['available']) }} {{ $shortage['unit'] }}</bdi>
+                    </li>
+                @endforeach
+            </ul>
+        </x-ui.alert>
+    @endif
     <div class="flex flex-wrap gap-3">
         @if($run->status === 'draft' && tenant_can('manufacturing.post'))<form method="POST" action="{{ route('tenant.manufacturing.post', $run->id) }}">@csrf<input type="hidden" name="version" value="{{ $run->version }}"><x-ui.button type="submit">{{ __('Post production') }}</x-ui.button></form>@endif
 

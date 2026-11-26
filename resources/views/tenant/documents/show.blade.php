@@ -1,5 +1,10 @@
 @extends('layouts.tenant')
-@php($postingMessage = __('Posting this invoice updates inventory and creates a payable or receivable for the partner.'))
+@php
+    $postingMessage = __('Posting this invoice updates inventory and creates a payable or receivable for the partner.');
+    $oldReturnLines = collect(old('lines', []))->keyBy('line_id');
+    $returnPreviewLines = $lines->map(fn ($line) => $line->only(['id', 'quantity', 'unit_price', 'total', 'returned_quantity', 'returned_amount'])
+        + ['input' => $oldReturnLines->get($line->id)['quantity'] ?? '']);
+@endphp
 @section('heading', $document->reference ?: __('Trade document'))
 @section('subtitle', ($document->kind === 'purchase' ? __('Purchase') : __('Sale')).' · '.($document->status === 'saved' ? __('Posted') : __(ucfirst($document->status))))
 @section('actions')
@@ -67,14 +72,15 @@
 <x-ui.document-section :open="true" :title="__('Record payment')" :description="__('Choose a cashier and enter the amount received or paid.')" class="print:hidden">
 <p class="mb-3 text-sm">{{ __('Outstanding') }} <strong dir="ltr">{{ display_money($bill->outstanding) }} {{ $document->currency_code }}</strong></p>
 <form method="POST" action="{{ route('tenant.documents.pay', $document->id) }}" class="grid items-end gap-4 md:grid-cols-2 xl:grid-cols-3"
-    x-data="tradePayment(@js($bill->outstanding), @js($cashierRates), @js(old('cashier_id', $cashiers->keys()->first())), @js(old('rate', '')), @js(\App\Support\MoneyDisplay::precision()))">
+    x-data="tradePayment(@js($bill->outstanding), @js($cashierRates), @js(old('cashier_id', $cashiers->keys()->first())), @js(old('rate', '')), @js(\App\Support\MoneyDisplay::precision()), @js($document->currency_code), @js(old('amount', '')))">
 @csrf
 <input type="hidden" name="request_key" value="{{ old('request_key', (string) Illuminate\Support\Str::ulid()) }}">
 <x-ui.select id="document-action-2-cashier_id" name="cashier_id" :label="__('Cashier')" :options="$cashiers" x-model="cashierId"/>
 <x-ui.input id="payment-cashier-outstanding" :label="__('Outstanding in cashier currency')" value="—" x-bind:value="cashierOutstanding" readonly dir="ltr"/>
-<x-ui.input id="document-action-2-amount" name="amount" :label="__('Amount in cashier currency')" :value="old('amount')" inputmode="decimal" required/>
+<x-ui.input id="document-action-2-amount" name="amount" :label="__('Amount in cashier currency')" :value="old('amount')" x-model="amount" inputmode="decimal" required/>
 <x-ui.input id="document-action-2-rate" name="rate" :label="__('Optional exchange rate override')" :value="old('rate')" x-model="rateOverride" inputmode="decimal" :hint="__('Bill currency units per one cashier currency unit. Leave blank to use the current configured rate.')"/>
 <x-ui.input id="document-action-2-reason" name="reason" :label="__('Reason')" :value="old('reason')" required/>
+<x-ui.settlement-preview class="col-span-full" remaining-label="Outstanding after payment" />
 <x-ui.button type="submit">{{ __('Pay bill') }}</x-ui.button></form>
 </x-ui.document-section>
 @endif
@@ -98,18 +104,63 @@
 <x-ui.record-panel name="returns">
 @if($bill && tenant_can('documents.'.$document->kind.'.return'))
 <x-ui.document-section :open="true" :title="__('Return materials')" :description="__('Returns first reduce the outstanding bill. Only amounts already paid can become partner credit or a cash refund.')" class="print:hidden">
-<form method="POST" action="{{ route('tenant.documents.return', $document->id) }}" x-data="{ mode: @js(old('mode', 'credit')) }" class="space-y-4">
-@csrf<input type="hidden" name="request_key" value="{{ old('request_key', (string) Illuminate\Support\Str::ulid()) }}">
-@error('lines')<p role="alert" class="text-sm text-red-600">{{ $message }}</p>@enderror
-@foreach($lines as $line)<div class="grid items-center gap-3 border-b border-slate-100 py-2 text-sm dark:border-slate-800 sm:grid-cols-2"><span>{{ $line->name }}</span><input type="hidden" name="lines[{{ $loop->index }}][line_id]" value="{{ $line->id }}"><x-ui.input :name="'lines['.$loop->index.'][quantity]'" :id="'return-quantity-'.$line->id" :label="__('Return quantity')" :hint="__('Remaining quantity').': '.display_decimal($line->remaining_quantity).' '.$line->unit_code" :value="collect(old('lines', []))->firstWhere('line_id', $line->id)['quantity'] ?? ''" :error="$errors->first('lines.'.$loop->index.'.quantity')" inputmode="decimal" /></div>
-@endforeach
-<x-ui.select x-model="mode" id="document-action-3-mode" name="mode" :label="__('Return handling')" :options="['credit' => __('Partner credit'), 'refund' => __('Cash refund')]"/><x-ui.input id="document-action-3-reason" name="reason" :value="old('reason')" :label="__('Reason')" required/><div x-show="mode === 'refund'" x-cloak class="grid gap-4 rounded-lg bg-slate-50 p-4 dark:bg-slate-800 md:grid-cols-3"><x-ui.select id="document-action-3-refund-cashier_id-" name="refund[cashier_id]" :value="old('refund.cashier_id')" :error="$errors->first('refund.cashier_id')" x-bind:disabled="mode !== 'refund'" x-bind:required="mode === 'refund'" :label="__('Refund cashier')" :options="$cashiers"/><x-ui.input id="document-action-3-refund-amount-" name="refund[amount]" :value="old('refund.amount')" :error="$errors->first('refund.amount')" x-bind:disabled="mode !== 'refund'" x-bind:required="mode === 'refund'" :label="__('Refund amount in cashier currency')"/><x-ui.input id="document-action-3-refund-rate-" name="refund[rate]" :value="old('refund.rate')" :error="$errors->first('refund.rate')" x-bind:disabled="mode !== 'refund'" :label="__('Optional exchange rate override')"/></div><x-ui.button type="submit">{{ __('Return materials') }}</x-ui.button></form>
+<form method="POST" action="{{ route('tenant.documents.return', $document->id) }}" class="space-y-2"
+    x-data="tradePayment(@js($bill->outstanding), @js($cashierRates), @js(old('refund.cashier_id', $cashiers->keys()->first())), @js(old('refund.rate', '')), @js(\App\Support\MoneyDisplay::precision()), @js($document->currency_code), @js(old('refund.amount', '')), @js($returnPreviewLines), @js(old('mode', 'credit')))">
+    @csrf
+    <input type="hidden" name="request_key" value="{{ old('request_key', (string) Illuminate\Support\Str::ulid()) }}">
+    @error('lines')<p role="alert" class="text-sm text-red-600">{{ $message }}</p>@enderror
+    <table class="w-full text-start text-sm">
+        <thead class="border-b border-slate-200 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
+            <tr>
+                <th scope="col" class="pb-1 text-start font-medium">{{ __('Material') }}</th>
+                <th scope="col" class="pb-1 pe-2 text-start font-medium">{{ __('Remaining quantity') }}</th>
+                <th scope="col" class="w-24 pb-1 text-start font-medium sm:w-32">{{ __('Return quantity') }}</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            @foreach($lines as $line)
+                <tr>
+                    <th scope="row" class="py-1 pe-2 text-start font-medium wrap-anywhere">{{ $line->name }}</th>
+                    <td class="py-1 pe-2 tabular-nums"><bdi>{{ display_decimal($line->remaining_quantity) }} {{ $line->unit_code }}</bdi></td>
+                    <td class="py-1">
+                        <input type="hidden" name="lines[{{ $loop->index }}][line_id]" value="{{ $line->id }}">
+                        <x-ui.input :name="'lines['.$loop->index.'][quantity]'" :id="'return-quantity-'.$line->id"
+                            :aria-label="__('Return quantity').' · '.$line->name" :data-line-id="$line->id" x-model="quantities[$el.dataset.lineId]"
+                            :value="$oldReturnLines->get($line->id)['quantity'] ?? ''" :error="$errors->first('lines.'.$loop->index.'.quantity')" inputmode="decimal" />
+                    </td>
+                </tr>
+            @endforeach
+        </tbody>
+    </table>
+    <dl x-cloak x-show="returned" aria-live="polite" class="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-2 text-sm dark:bg-slate-800 sm:grid-cols-3">
+        <div><dt>{{ __('Return total') }}</dt><dd><bdi x-text="returned?.total"></bdi></dd></div>
+        <div><dt>{{ __('Outstanding after return') }}</dt><dd><bdi x-text="returned?.remaining"></bdi></dd></div>
+        <div><dt>{{ __('Available credit') }}</dt><dd><bdi x-text="returned?.available"></bdi></dd></div>
+    </dl>
+    <div class="flex flex-wrap items-start gap-2">
+        <div class="ui-toolbar-filter">
+            <label for="document-action-3-mode" class="text-xs text-slate-600 dark:text-slate-400">{{ __('Return handling') }}</label>
+            <x-ui.select x-model="mode" id="document-action-3-mode" name="mode" :options="['credit' => __('Partner credit'), 'refund' => __('Cash refund')]" />
+        </div>
+        <div class="min-w-0 flex-[1_1_12rem]">
+            <x-ui.input id="document-action-3-reason" name="reason" :value="old('reason')" :aria-label="__('Reason')" :placeholder="__('Reason')" required />
+        </div>
+        <div x-show="mode === 'refund'" x-cloak class="grid w-full basis-full gap-2 rounded-lg bg-slate-50 p-2 dark:bg-slate-800 md:grid-cols-3">
+            <x-ui.select id="document-action-3-refund-cashier_id-" name="refund[cashier_id]" x-model="cashierId" :value="old('refund.cashier_id')" :error="$errors->first('refund.cashier_id')" x-bind:disabled="mode !== 'refund'" x-bind:required="mode === 'refund'" :label="__('Refund cashier')" :options="$cashiers" />
+            <x-ui.input id="document-action-3-refund-amount-" name="refund[amount]" x-model="amount" inputmode="decimal" :value="old('refund.amount')" :error="$errors->first('refund.amount')" x-bind:disabled="mode !== 'refund'" x-bind:required="mode === 'refund'" :label="__('Refund amount in cashier currency')" />
+            <x-ui.input id="document-action-3-refund-rate-" name="refund[rate]" x-model="rateOverride" inputmode="decimal" :value="old('refund.rate')" :error="$errors->first('refund.rate')" x-bind:disabled="mode !== 'refund'" :label="__('Optional exchange rate override')" />
+            <x-ui.settlement-preview class="col-span-full" />
+        </div>
+        <x-ui.button type="submit">{{ __('Return materials') }}</x-ui.button>
+    </div>
+</form>
 </x-ui.document-section>
 @endif
 <x-ui.document-section :open="true" :title="__('Returns and partner credits')">
 @foreach($returns as $return)<div class="rounded-lg border p-3"><p>{{ $return->reason }} · {{ __('Return total') }} {{ display_money($return->amount) }} · {{ __('Available credit') }} {{ display_money($credits[$return->id]) }} · {{ __('Credit reference') }} {{ $return->id }}</p>
-@if(tenant_can('documents.'.$document->kind.'.refund') && (string) $credits[$return->id] !== '0.00000000')<form method="POST" action="{{ route('tenant.documents.refund', $document->id) }}" class="grid gap-3 md:grid-cols-3">
-@csrf<input type="hidden" name="return_id" value="{{ $return->id }}"><input type="hidden" name="request_key" value="{{ (string) Illuminate\Support\Str::ulid() }}"><x-ui.select :id="'refund-cashier-'.$return->id" name="cashier_id" :label="__('Cashier')" :options="$cashiers"/><x-ui.input :id="'refund-amount-'.$return->id" name="amount" :label="__('Refund amount in cashier currency')"/><x-ui.input :id="'refund-rate-'.$return->id" name="rate" :label="__('Optional exchange rate override')"/><x-ui.input :id="'refund-reason-'.$return->id" name="reason" :label="__('Reason')"/><x-ui.button type="submit">{{ __('Refund credit') }}</x-ui.button></form>
+@if(tenant_can('documents.'.$document->kind.'.refund') && (string) $credits[$return->id] !== '0.00000000')<form method="POST" action="{{ route('tenant.documents.refund', $document->id) }}" class="grid gap-3 md:grid-cols-3"
+    x-data="tradePayment(@js($credits[$return->id]), @js($cashierRates), @js($cashiers->keys()->first()), '', @js(\App\Support\MoneyDisplay::precision()), @js($document->currency_code))">
+@csrf<input type="hidden" name="return_id" value="{{ $return->id }}"><input type="hidden" name="request_key" value="{{ (string) Illuminate\Support\Str::ulid() }}"><x-ui.select :id="'refund-cashier-'.$return->id" name="cashier_id" x-model="cashierId" :label="__('Cashier')" :options="$cashiers"/><x-ui.input :id="'refund-amount-'.$return->id" name="amount" x-model="amount" inputmode="decimal" :label="__('Refund amount in cashier currency')"/><x-ui.input :id="'refund-rate-'.$return->id" name="rate" x-model="rateOverride" inputmode="decimal" :label="__('Optional exchange rate override')"/><x-ui.input :id="'refund-reason-'.$return->id" name="reason" :label="__('Reason')"/><x-ui.settlement-preview class="col-span-full" remaining-label="Credit after refund" /><x-ui.button type="submit">{{ __('Refund credit') }}</x-ui.button></form>
 @endif</div>
 @endforeach
 @if($returns->isEmpty())<p class="text-sm text-slate-500">{{ __('No returns yet.') }}</p>@endif

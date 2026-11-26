@@ -1,6 +1,11 @@
 @extends('layouts.tenant')
 @section('heading', $material->name)
 @section('subtitle', __('Material profile'))
+@section('heading-meta')
+    <x-ui.badge :tone="$material->is_active ? 'success' : 'neutral'">{{ $material->is_active ? __('Active') : __('Inactive') }}</x-ui.badge>
+    <x-ui.badge tone="info">{{ $material->type === 'manufactured' ? __('Manufactured material') : __('Base material') }}</x-ui.badge>
+    <x-ui.help :text="__('Quantities are normalized to the default unit for this material. Each conversion rate is the number of default units in one selected unit.')" />
+@endsection
 @section('actions')
     <x-ui.button :href="route('tenant.materials.index')" variant="secondary" icon="arrow-return-left">{{ __('Materials') }}</x-ui.button>
 @endsection
@@ -9,12 +14,7 @@
 @endsection
 @section('content')
     <div class="space-y-4">
-        <x-ui.resource-header :title="$material->name">
-            <x-ui.badge :tone="$material->is_active ? 'success' : 'neutral'">{{ $material->is_active ? __('Active') : __('Inactive') }}</x-ui.badge>
-            <x-ui.badge tone="info">{{ $material->type === 'manufactured' ? __('Manufactured material') : __('Base material') }}</x-ui.badge>
-        </x-ui.resource-header>
         @include('tenant.materials.tabs', ['activeMaterialTab' => 'units'])
-        <x-ui.help :text="__('Quantities are normalized to the default unit for this material. Each conversion rate is the number of default units in one selected unit.')" />
         <x-ui.card :title="__('Unit conversions')" :subtitle="__('Existing conversions are preserved to protect stored quantities. Additional units may be added.')">
             <form method="POST" action="{{ route('tenant.materials.units.store', $material->id) }}" class="space-y-5">
                 @csrf

@@ -1,10 +1,5 @@
 @extends('layouts.central')
 
-{{--
-    One tone map for the whole screen: the status badge appears in the subtitle
-    and again beside the lifecycle switch, and two hand-written maps would
-    eventually disagree about what `failed` looks like.
---}}
 @php
     $statusTone = match ($tenant->status->value) {
         'active' => 'success',
@@ -16,16 +11,6 @@
 
 @section('title', $tenant->name)
 @section('heading', $tenant->name)
-
-@section('subtitle')
-    <x-ui.badge :tone="$statusTone">{{ __($tenant->status->value) }}</x-ui.badge>
-
-    <span class="ms-2">{{ $plan?->name ?? __('No plan assigned') }}</span>
-
-    @if ($subscription !== null)
-        <span class="ms-2">· {{ __('Subscription') }} {{ __($subscription->status->value) }}</span>
-    @endif
-@endsection
 
 @section('crumbs')
     <li><a href="{{ route('central.tenants.index') }}">{{ __('Tenants') }}</a></li>
@@ -53,7 +38,7 @@
     --}}
     @if ($tenant->status->canTransitionTo(\App\Enums\TenantStatus::SUSPENDED))
         <form method="POST" action="{{ route('central.tenants.suspend', $tenant) }}"
-              data-confirm="{{ __('Suspend :name? Its subscription and term keep running.', ['name' => $tenant->name]) }}">
+              data-confirm="{{ __('Suspend :name? Workspace sign-in will be blocked. The subscription term will continue.', ['name' => $tenant->name]) }}">
             @csrf
             <x-ui.button type="submit" variant="outline-danger" icon="pause-circle">{{ __('Suspend') }}</x-ui.button>
         </form>
@@ -68,6 +53,14 @@
 @endsection
 
 @section('content')
+    <x-ui.card class="mb-4">
+        <dl class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div><dt class="text-sm text-slate-500">{{ __('Status') }}</dt><dd><x-ui.badge :tone="$statusTone">{{ __($tenant->status->value) }}</x-ui.badge></dd></div>
+            <div><dt class="text-sm text-slate-500">{{ __('Plan') }}</dt><dd>{{ $plan?->name ?? __('No plan assigned') }}</dd></div>
+            <div><dt class="text-sm text-slate-500">{{ __('Subscription') }}</dt><dd>{{ $subscription ? __($subscription->status->value) : '—' }} @if ($subscription?->ends_at) · <bdi>{{ $subscription->ends_at->toDateString() }}</bdi>@endif</dd></div>
+            <div><dt class="text-sm text-slate-500">{{ __('Operational databases') }}</dt><dd><bdi>{{ $usedDatabaseCount }}@if ($maxOperationalDatabases !== null) / {{ $maxOperationalDatabases }}@endif</bdi></dd></div>
+        </dl>
+    </x-ui.card>
     @if ($subscription !== null)
         <x-ui.card class="mb-6" :title="__('App access')">
             <form method="POST" action="{{ route('central.tenants.app-features', $tenant) }}" class="space-y-4">
