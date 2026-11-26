@@ -253,3 +253,8 @@ dialog::backdrop { background: rgb(15 23 42 / .6); }
     .ui-line-editor :is(input, select) { min-width: 0; }
     .ui-line-editor input:not([type="hidden"]), .ui-line-editor select { font-size: 1rem; }
 }
+
+.workspace-popover { position: fixed; inset: 4rem 1rem auto auto; margin: 0; width: min(22rem, calc(100vw - 2rem)); max-height: calc(100dvh - 6rem); overflow-y: auto; border: 1px solid #cbd5e1; border-radius: .75rem; background: white; color: #0f172a; box-shadow: 0 12px 32px #0003; }
+[dir="rtl"] .workspace-popover { inset: 4rem auto auto 1rem; }
+.dark .workspace-popover { background: #0f172a; color: #e2e8f0; border-color: #334155; }
+.workspace-popover.workspace-support { inset-block: auto 4.5rem; }

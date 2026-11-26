@@ -146,16 +146,9 @@
         </button>
 
         <x-ui.language-switcher />
+        @if ($context === 'tenant') @include('partials.workspace-tools') @endif
         @if ($context === 'tenant' && $dbChip && tenant_can('notifications.view'))
-            <a href="{{ route('tenant.notifications.index') }}" aria-label="{{ __('Notifications') }}" title="{{ __('Notifications') }}"
-                x-data="{ unread: @js($unreadCount ?? null) }"
-                x-init="if (unread === null) unread = await loadUnreadNotifications(@js(route('tenant.notifications.unread-count')))"
-                x-bind:aria-label="unread ? @js(__('Notifications, :count unread')).replace(':count', unread) : @js(__('Notifications'))"
-                class="relative grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800">
-                <i class="bi bi-bell text-lg" aria-hidden="true"></i>
-                <span x-cloak x-show="unread > 0" x-text="unread > 99 ? '99+' : unread" aria-hidden="true" dir="ltr"
-                      class="absolute end-0 top-0 min-w-4 rounded-full bg-primary px-1 text-center text-xs text-primary-fg"></span>
-            </a>
+            @include('partials.notification-menu')
         @endif
 
         {{-- Account drop-down (reusable partial: partials.user-menu). --}}

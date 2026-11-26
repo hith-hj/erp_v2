@@ -66,10 +66,18 @@
                 };
 
                 window.addEventListener('resize', this._onResize);
+                this._onThemeStorage = (event) => {
+                    if (event.key === 'erp.theme' || event.key === null) {
+                        this.dark = event.newValue === 'dark' || (event.newValue === null && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                        document.documentElement.classList.toggle('dark', this.dark);
+                    }
+                };
+                window.addEventListener('storage', this._onThemeStorage);
             },
 
             destroy() {
                 window.removeEventListener('resize', this._onResize);
+                window.removeEventListener('storage', this._onThemeStorage);
                 this.endSidebarPreview();
                 document.body.style.overflow = '';
             },
@@ -92,7 +100,12 @@
             },
 
             toggleTheme() {
-                this.dark = ! this.dark;
+                this.setTheme(this.dark ? 'light' : 'dark');
+            },
+
+            setTheme(theme) {
+                if (!['light', 'dark'].includes(theme)) return;
+                this.dark = theme === 'dark';
                 document.documentElement.classList.toggle('dark', this.dark);
                 this.pref('erp.theme', this.dark ? 'dark' : 'light');
             },

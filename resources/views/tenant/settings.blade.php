@@ -11,6 +11,20 @@
     @endphp
 
     <div class="mx-auto max-w-5xl space-y-5">
+        <x-ui.card :title="__('Theme')">
+            <fieldset class="flex flex-wrap items-center gap-2">
+                <legend class="sr-only">{{ __('Theme') }}</legend>
+                <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700">
+                    <input type="radio" name="appearance_theme" value="light" x-bind:checked="!dark" x-on:change="setTheme('light')" class="accent-primary">
+                    <x-ui.icon name="sun" />{{ __('Light theme') }}
+                </label>
+                <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700">
+                    <input type="radio" name="appearance_theme" value="dark" x-bind:checked="dark" x-on:change="setTheme('dark')" class="accent-primary">
+                    <x-ui.icon name="moon-stars" />{{ __('Dark theme') }}
+                </label>
+                <p class="text-xs text-slate-500 dark:text-slate-400">{{ __('Theme changes are saved automatically in this browser.') }}</p>
+            </fieldset>
+        </x-ui.card>
         <x-ui.card :title="__('Regional settings')">
             <p class="mb-4 text-sm text-slate-600 dark:text-slate-400">{{ __('Set the default language for new sessions and the timezone used for timestamps and report dates.') }}</p>
             @if ($canUpdate)

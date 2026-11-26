@@ -187,6 +187,7 @@
                     @yield('content')
                 </main>
 
+                @if ($context === 'tenant' && $user) @include('partials.support-menu') @endif
                 @include('partials.footer')
             </div>
 

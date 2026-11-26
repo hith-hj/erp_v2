@@ -1467,5 +1467,20 @@
     "Money decimal places": "Money decimal places",
     "Choose how many decimal places the workspace displays for money amounts.": "Choose how many decimal places the workspace displays for money amounts.",
     "Save money display": "Save money display",
-    "Money display settings saved.": "Money display settings saved."
+    "Money display settings saved.": "Money display settings saved.",
+    "Latest notifications": "Latest notifications",
+    "Could not load notifications.": "Could not load notifications.",
+    "Tools": "Tools",
+    "Conversations": "Conversations",
+    "Correspondence": "Correspondence",
+    "Coming soon": "Coming soon",
+    "Help and support": "Help and support",
+    "Contact support": "Contact support",
+    "Email support": "Email support",
+    "Support contact details have not been configured.": "Support contact details have not been configured.",
+    "View all": "View all",
+    "Theme": "Theme",
+    "Light theme": "Light theme",
+    "Dark theme": "Dark theme",
+    "Theme changes are saved automatically in this browser.": "Theme changes are saved automatically in this browser."
 }

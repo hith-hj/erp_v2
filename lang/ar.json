@@ -1467,5 +1467,20 @@
     "View customer request": "اعرض طلب الزبون",
     "You have no unread notifications.": "لا توجد إشعارات غير مقروءة.",
     "All notifications marked as read.": "تم تحديد كل الإشعارات كمقروءة.",
-    "Notification marked as read.": "تم تحديد الإشعار كمقروء."
+    "Notification marked as read.": "تم تحديد الإشعار كمقروء.",
+    "Latest notifications": "أحدث الإشعارات",
+    "Could not load notifications.": "تعذّر تحميل الإشعارات.",
+    "Tools": "الأدوات",
+    "Conversations": "المحادثات",
+    "Correspondence": "المراسلات",
+    "Coming soon": "قريباً",
+    "Help and support": "المساعدة والدعم",
+    "Contact support": "التواصل مع الدعم",
+    "Email support": "مراسلة الدعم بالبريد",
+    "Support contact details have not been configured.": "لم يتم إعداد بيانات التواصل مع الدعم بعد.",
+    "View all": "عرض الكل",
+    "Theme": "السمة",
+    "Light theme": "المظهر الفاتح",
+    "Dark theme": "المظهر الغامق",
+    "Theme changes are saved automatically in this browser.": "يُحفظ اختيار المظهر تلقائياً في هذا المتصفح."
 }
