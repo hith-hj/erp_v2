@@ -10,7 +10,7 @@ final class LandingController
 {
     public function platform(): View
     {
-        return view('landing', [
+        return view('platform', [
             'kind' => 'platform',
             'name' => config('app.name'),
             'loginUrl' => route('central.login'),
