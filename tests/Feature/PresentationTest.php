@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 it('serves separate platform central and tenant landing pages without listing private tenant data', function () {
     $tenant = create_tenant_with_domain('acme.localhost');
-    $this->get('http://'.config('tenancy.platform_host').'/')->assertOk()->assertSee('Your operations. One organized workspace.')
-        ->assertDontSee($tenant->name)->assertSee('Find your workspace');
+    $this->get('http://'.config('tenancy.platform_host').'/')->assertOk()->assertSee('Less busywork.')
+        ->assertDontSee($tenant->name)->assertSee('href="#workspaces"', false);
     $this->get('http://'.central_host().'/')->assertOk()->assertSee('A clear view across your organizations.');
     $this->get('http://acme.localhost/')->assertOk()->assertSee($tenant->name)->assertSee('Welcome to your team’s workspace.');
     $this->get('http://unknown.localhost/')->assertNotFound();
