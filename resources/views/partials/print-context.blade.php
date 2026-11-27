@@ -1,4 +1,5 @@
 <div class="print-context hidden" aria-hidden="true">
+    <x-company-logo class="size-10" />
     <p class="font-semibold">{{ $brand['name'] }}@if ($dbChip) · {{ $dbChip->name }}@endif</p>
     <p>{{ __('printing.generated') }} · {{ now(\App\Support\WorkspaceTime::zone())->format('Y-m-d H:i T') }}</p>
     <p>{{ __('printing.scope') }}</p>

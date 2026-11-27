@@ -37,7 +37,7 @@
             <ol class="flex items-center gap-1.5 text-sm">
                 <li>
                     <a href="{{ $brand['url'] }}" class="flex items-center gap-1.5">
-                        <i class="bi bi-house-door" aria-hidden="true"></i>
+                        <x-company-logo class="size-7" />
                         <span class="hidden md:inline">{{ __('Home') }}</span>
                     </a>
                 </li>

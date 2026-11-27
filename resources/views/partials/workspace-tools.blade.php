@@ -14,6 +14,3 @@
     @endforeach
     <a href="{{ route('tenant.user-manual') }}" class="flex items-center gap-2 p-3 text-sm text-accent"><i class="bi bi-book" aria-hidden="true"></i>{{ __('User manual') }}</a>
 </nav>
-@if(($dbChip ?? null) && tenant_can('notes.view'))
-    @include('partials.personal-notes-modal')
-@endif

@@ -204,9 +204,7 @@
         <div class="flex min-h-screen flex-col">
             <header class="border-b border-slate-200 bg-white/95 backdrop-blur dark:bg-slate-900/95">
                 <div class="mx-auto flex h-14 max-w-5xl items-center gap-2.5 px-4">
-                    <span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-fg">
-                        <i class="bi {{ $brand['icon'] }}" aria-hidden="true"></i>
-                    </span>
+                    <x-company-logo class="size-9" />
                     <span class="text-sm font-semibold">{{ $brand['name'] }}</span>
 
                     <div class="flex-1"></div>
@@ -224,6 +222,7 @@
 
             <main class="flex flex-1 items-center justify-center px-4 py-10">
                 <div class="w-full max-w-sm">
+                    <div class="mb-5 flex justify-center"><x-company-logo full class="size-32" /></div>
                     @hasSection('heading')
                         <h1 class="mb-4 text-center text-lg font-semibold">@yield('heading')</h1>
                     @endif
@@ -242,6 +241,9 @@
         </div>
     @endif
     @include('partials.scripts')
+    @if ($user !== null && $context === 'tenant' && ($dbChip ?? null) && tenant_can('notes.view'))
+        @include('partials.personal-notes-modal')
+    @endif
     <x-ui.confirmation />
 </body>
 </html>

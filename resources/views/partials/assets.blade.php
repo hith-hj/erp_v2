@@ -5,6 +5,8 @@
     manifest is missing, so the directive is only emitted once a build (or a
     running dev server) is present. Tests therefore render fine without a build.
 --}}
+<link rel="icon" type="image/png" href="{{ asset('images/logo/colord-sm.png') }}">
+<link rel="apple-touch-icon" href="{{ asset('images/logo/colord-sm.png') }}">
 @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 @endif

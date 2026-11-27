@@ -49,8 +49,8 @@
         <a href="{{ $brand['url'] }}"
            title="{{ $brand['name'] }}"
            aria-label="{{ $brand['name'] }}"
-           class="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-primary text-primary-fg [html[data-sidebar=icons]_&]:mx-auto">
-            <i class="bi {{ $brand['icon'] }}" aria-hidden="true"></i>
+           class="grid h-10 w-10 shrink-0 place-items-center [html[data-sidebar=icons]_&]:mx-auto">
+            <x-company-logo class="size-9" />
         </a>
         <a href="{{ $brand['url'] }}" class="truncate text-sm font-semibold [html[data-sidebar=icons]_&]:hidden">
             {{ $brand['name'] }}
