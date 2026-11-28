@@ -30,6 +30,9 @@
         </x-ui.card>
         <x-ui.card :title="__('Actions')">
             <div class="flex flex-wrap gap-3">
+                @can('databases.manage-access')
+                    <x-ui.button :href="route('tenant.database-management.index')" variant="secondary">{{ __('Database access control') }}</x-ui.button>
+                @endcan
                 @if ($database->status === \App\Enums\DatabaseStatus::ACTIVE)
                     @can('databases.select')
                         @if ($database->is_default)
@@ -59,22 +62,12 @@
                         </form>
                     @endcan
                 @endif
-                @can('databases.download')
-                    @if ($database->driver === \App\Enums\DatabaseDriver::SQLITE)
-                    <x-ui.button :href="route('tenant.operational-databases.download', $database)" variant="secondary">{{ __('database-details.download') }}</x-ui.button>
-                    @endif
-                @endcan
-                @can('databases.manage-access')
-                    <x-ui.button :href="route('tenant.database-management.index')" variant="secondary">{{ __('Database access control') }}</x-ui.button>
-                @endcan
+
             </div>
             @can('databases.archive')
                 @if ($database->is_default)
                     <p class="mt-4 text-sm text-slate-600 dark:text-slate-400">{{ __('database-details.archive_default_blocked') }}</p>
                 @endif
-            @endcan
-            @can('databases.download')
-                <p class="mt-4 text-sm text-slate-600 dark:text-slate-400">{{ __($database->driver === \App\Enums\DatabaseDriver::SQLITE ? 'database-details.download_help' : 'database-details.sqlite_only') }}</p>
             @endcan
         </x-ui.card>
     </div>

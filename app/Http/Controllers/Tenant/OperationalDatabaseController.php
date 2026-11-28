@@ -16,7 +16,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Throwable;
 
 /**
@@ -62,16 +61,6 @@ final class OperationalDatabaseController extends Controller
         $request->session()->forget(RequireOperationalDatabase::SESSION_KEY);
 
         return redirect()->route('tenant.operational-databases.show', $database)->with('status', __('database-details.updated'));
-    }
-
-    public function download(Request $request, string $database, OperationalDatabaseDetails $details): BinaryFileResponse
-    {
-        $model = tenant()->operationalDatabases()->findOrFail($database);
-        $path = $details->snapshot($request->user('tenant'), $model);
-
-        return response()->download($path, 'database-'.$model->id.'.sqlite', [
-            'Content-Type' => 'application/vnd.sqlite3', 'Cache-Control' => 'private, no-store',
-        ])->deleteFileAfterSend(true);
     }
 
     /**

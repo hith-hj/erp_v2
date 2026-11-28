@@ -22,7 +22,7 @@ beforeEach(function () {
 it('shows live counts and size without changing the selected connection', function () {
     $path = config('database.connections.operational.database');
     $response = $this->get($this->uri)->assertOk()->assertSee('Main')->assertSee('Deactivate')
-        ->assertSee('Archive database')->assertSee('Download SQLite database')->assertDontSee('Table row counts');
+        ->assertSee('Archive database')->assertDontSee('Download SQLite database')->assertDontSee('Table row counts');
     expect($response->viewData('tables'))->toHaveKey('materials', 0);
     expect($this->database->fresh()->size_bytes)->toBeGreaterThan(0);
     expect(config('database.connections.operational.database'))->toBe($path);
@@ -65,7 +65,7 @@ it('rejects archiving the active default without modifying its state or recordin
 it('requires an explicit grant even for administrators', function () {
     $this->admin->databases()->delete();
     $this->get($this->uri)->assertForbidden();
-    $this->get($this->uri.'/download')->assertForbidden();
+    $this->get($this->uri.'/download')->assertNotFound();
     $this->post($this->uri.'/archive')->assertForbidden();
 });
 
@@ -79,7 +79,7 @@ it('limits whole database inspection and management for delegated database users
     foreach (['archive', 'restore'] as $operation) {
         $this->post($this->uri.'/'.$operation)->assertForbidden();
     }
-    $this->get($this->uri.'/download')->assertForbidden();
+    $this->get($this->uri.'/download')->assertNotFound();
     $this->database->update(['status' => DatabaseStatus::ARCHIVED, 'is_default' => false]);
     $this->get($this->uri)->assertForbidden();
     $this->get('http://acme.localhost/databases')->assertOk()->assertDontSee('Main');
@@ -97,35 +97,7 @@ it('rejects primary and foreign database ids on all endpoints', function () {
     }
 });
 
-it('downloads a standalone SQLite database including committed WAL writes and archived records', function () {
-    DB::connection('operational')->statement('PRAGMA journal_mode = WAL');
-    DB::connection('operational')->statement('PRAGMA wal_autocheckpoint = 0');
-    DB::connection('operational')->table('units')->insert([
-        'id' => (string) Illuminate\Support\Str::ulid(), 'name' => 'Archived unit', 'code' => 'OLD',
-        'deleted_at' => now(), 'created_at' => now(), 'updated_at' => now(),
-    ]);
-    $units = [];
-    for ($index = 0; $index < 505; $index++) {
-        $units[] = ['id' => (string) Illuminate\Support\Str::ulid(), 'name' => 'Unit '.$index, 'code' => 'U'.$index];
-    }
-    DB::connection('operational')->table('units')->insert($units);
-    clearstatcache();
-    expect(filesize($this->database->path.'-wal'))->toBeGreaterThan(0);
-    $response = $this->get($this->uri.'/download')->assertOk()->assertDownload('database-'.$this->database->id.'.sqlite');
-    $path = $response->baseResponse->getFile()->getPathname();
-    try {
-        expect(file_get_contents($path, false, null, 0, 16))->toBe("SQLite format 3\0");
-        $copy = new PDO('sqlite:'.$path);
-        expect($copy->query('PRAGMA integrity_check')->fetchColumn())->toBe('ok');
-        expect((int) $copy->query('SELECT COUNT(*) FROM units')->fetchColumn())->toBe(506);
-        expect($copy->query("SELECT deleted_at FROM units WHERE code = 'OLD'")->fetchColumn())->not->toBeNull();
-        $tables = $copy->query("SELECT name FROM sqlite_master WHERE type = 'table'")->fetchAll(PDO::FETCH_COLUMN);
-        expect($tables)->toContain('materials', 'units', 'migrations')->not->toContain('users', 'tenant_databases', 'activity_log');
-        expect($copy->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'index'")->fetchColumn())->toBeGreaterThan(0);
-        $copy = null;
-        expect(DB::connection('operational')->table('units')->count())->toBe(506);
-        expect($response->headers->get('Cache-Control'))->toContain('no-store');
-    } finally {
-        unlink($path);
-    }
+it('has no tenant database download functionality', function () {
+    $this->get($this->uri)->assertOk()->assertDontSee($this->uri.'/download', false);
+    $this->get($this->uri.'/download')->assertNotFound();
 });

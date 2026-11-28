@@ -199,7 +199,7 @@ final class TenancyServiceProvider extends ServiceProvider
         Gate::define('access-archived-data', fn ($user): bool => $user instanceof PrimaryUser
             && $user->is_active && ! $user->trashed() && $user->hasRole('admin'));
 
-        foreach (['databases.archive', 'databases.restore', 'databases.download'] as $ability) {
+        foreach (['databases.archive', 'databases.restore'] as $ability) {
             Gate::define($ability, fn ($user): bool => Gate::forUser($user)->allows('access-archived-data'));
         }
 
