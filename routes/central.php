@@ -7,6 +7,7 @@ use App\Http\Controllers\Central\DashboardController;
 use App\Http\Controllers\Central\FeatureController;
 use App\Http\Controllers\Central\PlanController;
 use App\Http\Controllers\Central\SubscriptionController;
+use App\Http\Controllers\Central\SystemMonitoringController;
 use App\Http\Controllers\Central\TenantAdminController;
 use App\Http\Controllers\Central\TenantController;
 use App\Http\Controllers\Central\TenantDatabaseController;
@@ -53,6 +54,7 @@ Route::middleware(CentralRouteServiceProvider::MIDDLEWARE)
         });
 
         Route::middleware('auth:central')->group(function (): void {
+            Route::get('/system-monitoring', SystemMonitoringController::class)->name('monitoring.index');
             Route::get('/feedback', [App\Http\Controllers\Central\FeedbackController::class, 'index'])->name('feedback.index');
             Route::patch('/feedback/{feedback}', [App\Http\Controllers\Central\FeedbackController::class, 'update'])->name('feedback.update');
             Route::post('/logout', [AuthController::class, 'logout'])->name('logout');

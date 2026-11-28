@@ -19,6 +19,12 @@ return [
                 'routes' => ['central.dashboard'],
             ],
             [
+                'label' => __('monitoring.title'),
+                'url' => route('central.monitoring.index'),
+                'icon' => 'bi-activity',
+                'routes' => ['central.monitoring.index'],
+            ],
+            [
                 'label' => 'Tenants',
                 'url' => route('central.tenants.index'),
                 'icon' => 'bi-buildings',

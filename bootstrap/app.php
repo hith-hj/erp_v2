@@ -10,6 +10,7 @@ use App\Http\Middleware\EnsureCentralHost;
 use App\Http\Middleware\EnsureTenantHost;
 use App\Http\Middleware\IdentifyTenant;
 use App\Http\Middleware\InitializePrimaryDatabase;
+use App\Http\Middleware\RecordRequestMetrics;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -29,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // framework's StartSession, so the central-vs-tenant decision has to be
         // made ahead of it.
         $middleware->prepend(ConfigureSessionContext::class);
+        $middleware->prepend(RecordRequestMetrics::class);
         $middleware->web(append: [App\Http\Middleware\SetLocale::class]);
 
         /*
