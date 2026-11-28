@@ -7,6 +7,7 @@ namespace App\Services\Tenancy;
 use App\Enums\DatabaseStatus;
 use App\Enums\DatabaseType;
 use App\Enums\TenantStatus;
+use App\Models\Central\Tenant;
 use App\Models\Central\TenantDatabase;
 use App\Models\Primary\User;
 use App\Services\Auth\PlanLimitHttpGuard;
@@ -18,6 +19,30 @@ use Illuminate\Support\Facades\Gate;
 final class OperationalAccess
 {
     public function authorize(User $actor, string $ability): void
+    {
+        [$tenant, $database, $currentActor] = $this->currentWorkspace($actor);
+        Gate::forUser($currentActor)->authorize($ability);
+        $this->assertWorkspaceAccess($tenant, $database, $currentActor);
+
+        if (! str_ends_with($ability, '.view')) {
+            abort_unless(app(\App\Services\Plans\PlanResolver::class)->requireSubscription($tenant)->allowsWrite(), 403);
+        }
+    }
+
+    /** @return list<string> The permitted view abilities for this operation. */
+    public function authorizeAnyView(User $actor, string ...$abilities): array
+    {
+        [$tenant, $database, $currentActor] = $this->currentWorkspace($actor);
+        $gate = Gate::forUser($currentActor);
+        $allowed = array_values(array_filter($abilities, fn (string $ability): bool => str_ends_with($ability, '.view') && $gate->allows($ability)));
+        abort_if($allowed === [], 403);
+        $this->assertWorkspaceAccess($tenant, $database, $currentActor);
+
+        return $allowed;
+    }
+
+    /** @return array{Tenant, TenantDatabase, User} */
+    private function currentWorkspace(User $actor): array
     {
         $database = app(OperationalDatabaseGuard::class)->require()->fresh();
         $tenant = tenant()?->fresh();
@@ -31,12 +56,14 @@ final class OperationalAccess
             && $this->connectionMatches($primary, 'primary'), 403);
         $currentActor = User::query()->whereKey($actor->id)->where('is_active', true)->first();
         abort_unless($actor->is_active && ! $actor->trashed() && $currentActor !== null, 403);
-        Gate::forUser($currentActor)->authorize($ability);
-        abort_unless($currentActor->canAccessDatabase($database), 403);
+
+        return [$tenant, $database, $currentActor];
+    }
+
+    private function assertWorkspaceAccess(Tenant $tenant, TenantDatabase $database, User $actor): void
+    {
+        abort_unless($actor->canAccessDatabase($database), 403);
         app(PlanLimitHttpGuard::class)->assertWithinPlanLimits($tenant);
-        if (! str_ends_with($ability, '.view')) {
-            abort_unless(app(\App\Services\Plans\PlanResolver::class)->requireSubscription($tenant)->allowsWrite(), 403);
-        }
     }
 
     private function connectionMatches(TenantDatabase $database, string $name): bool

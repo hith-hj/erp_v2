@@ -10,17 +10,26 @@ declare(strict_types=1);
 
 use App\Enums\TenantStatus;
 use App\Models\Central\TenantDomain;
+use Illuminate\Support\Facades\DB;
 
 it('resolves the tenant from the request host', function () {
     $acme = create_tenant_with_domain('acme.localhost', ['name' => 'ACME GmbH']);
     $Pdb = create_tenant_primary_database($acme);
     $uri = tenancy_probe_route(['tenant-host', 'tenant-identify']);
 
+    $domainLookups = 0;
+    DB::listen(function ($query) use (&$domainLookups): void {
+        if ($query->connectionName === 'central' && str_contains($query->sql, 'from "tenant_domains"')) {
+            $domainLookups++;
+        }
+    });
+
     $this->get('http://acme.localhost'.$uri)
         ->assertOk()
         ->assertJsonPath('tenant', $acme->id);
 
-    expect(tenant()?->id)->toBe($acme->id);
+    expect(tenant()?->id)->toBe($acme->id)
+        ->and($domainLookups)->toBe(1);
 });
 
 it('resolves tenant hosts without regard to case, port or trailing dot', function () {

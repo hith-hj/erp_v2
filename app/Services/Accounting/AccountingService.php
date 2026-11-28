@@ -129,8 +129,7 @@ final class AccountingService
         $query = $ledger->query($cashierId)->whereBetween('cash_postings.created_at', [$start, $end]);
         $entries = $query->with(['cashier', 'destination', 'partnerEntry.partner'])->orderByDesc('cash_postings.id')->paginate(25)->withQueryString();
         $entries->getCollection()->each(fn ($entry) => $entry->setAttribute('ledger_delta', (string) $ledger->delta($entry, $cashierId)));
-        $opening = $ledger->balances($end, $cashierId, $start);
-        $closing = $ledger->balances($end, $cashierId);
+        ['opening' => $opening, 'closing' => $closing] = $ledger->periodBalances($start, $end, $cashierId);
         $from .= ' 00:00:00';
         $to .= ' 23:59:59';
 

@@ -3,6 +3,12 @@
 @section('title', __('monitoring.title'))
 @section('heading', __('monitoring.title'))
 
+@section('actions')
+    @if (\Illuminate\Support\Facades\Route::has('telescope'))
+        <x-ui.button :href="route('telescope')" variant="secondary">{{ __('Laravel Telescope') }}</x-ui.button>
+    @endif
+@endsection
+
 @section('content')
     @php
         $tones = ['healthy' => 'success', 'degraded' => 'warning', 'down' => 'danger', 'unknown' => 'neutral'];

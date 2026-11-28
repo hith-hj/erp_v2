@@ -92,6 +92,15 @@ it('applies invoice partner date and status filters to the list and export', fun
     App\Models\Operational\TradeDocument::query()->whereKey([$first->id, $second->id])
         ->update(['created_at' => '2026-11-25 22:00:00']);
 
+    $primary = Illuminate\Support\Facades\DB::connection('primary');
+    $primary->flushQueryLog();
+    $primary->enableQueryLog();
+    $service->index($this->user, ['partner' => 'Local']);
+    $primary->disableQueryLog();
+    expect(collect($primary->getQueryLog())->filter(
+        fn (array $query): bool => str_contains($query['query'], 'inner join "permission_role"')
+    )->count())->toBeLessThanOrEqual(2);
+
     $query = '?partner=Local&status=draft&from=2026-11-26&to=2026-11-26';
     $this->get($this->base.'/documents'.$query)->assertOk()->assertSee('DATE-MATCH')->assertDontSee('OTHER-PARTNER')
         ->assertSee('Export matching CSV')->assertSee('ui-table-stacked', false);

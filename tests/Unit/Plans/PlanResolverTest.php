@@ -21,6 +21,7 @@ use App\Models\Central\Tenant;
 use App\Models\Central\TenantSubscription;
 use App\Services\Plans\PlanResolver;
 use App\Services\Plans\SubscriptionManager;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 uses(TestCase::class);
@@ -178,8 +179,16 @@ it('adds a live limit extension on top of the resolved limit', function () {
 
     give_limit($subscription, 3);
 
+    $extensionReads = 0;
+    DB::listen(function ($query) use (&$extensionReads): void {
+        if ($query->connectionName === 'central' && str_contains($query->sql, 'from "subscription_extensions"')) {
+            $extensionReads++;
+        }
+    });
+
     // Additive, unlike an override: 2 + 3, not 3.
-    expect(effective_for($tenant)->limit(PlanLimit::MAX_OPERATIONAL_DATABASES))->toBe(5);
+    expect(effective_for($tenant)->limit(PlanLimit::MAX_OPERATIONAL_DATABASES))->toBe(5)
+        ->and($extensionReads)->toBe(2);
 });
 
 it('adds an extension on top of an override', function () {

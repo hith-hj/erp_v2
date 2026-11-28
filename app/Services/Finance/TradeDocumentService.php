@@ -75,11 +75,12 @@ final class TradeDocumentService
     {
         app(\App\Services\Tenancy\OperationalAccess::class)->authorize($actor, 'documents.view');
         $filters = array_intersect_key($filters, array_flip(['kind', 'source', 'status', 'search', 'partner', 'from', 'to']));
-        $records = $this->filteredDocuments($actor, $filters, 'view')->with('partner:id,name')
+        $documentKinds = app(TradeDocumentAccess::class)->kinds($actor);
+        $records = $this->filteredDocuments($filters, $documentKinds)->with('partner:id,name')
             ->leftJoin('trade_bills', 'trade_bills.trade_document_id', '=', 'trade_documents.id')
             ->select('trade_documents.*', 'trade_bills.outstanding')->orderByDesc('trade_documents.id')->paginate(25)->appends($filters);
 
-        return compact('records', 'filters') + ['documentKinds' => app(TradeDocumentAccess::class)->kinds($actor)];
+        return compact('records', 'filters', 'documentKinds');
     }
 
     public function form(User $actor, ?string $id, array $filters): array
@@ -203,7 +204,7 @@ final class TradeDocumentService
     public function export(User $actor, array $filters): \Symfony\Component\HttpFoundation\StreamedResponse
     {
         app(\App\Services\Tenancy\OperationalAccess::class)->authorize($actor, 'documents.export');
-        $query = $this->filteredDocuments($actor, $filters, 'export');
+        $query = $this->filteredDocuments($filters, app(TradeDocumentAccess::class)->kinds($actor, 'export'));
 
         return response()->streamDownload(function () use ($query): void {
             $stream = fopen('php://output', 'wb');
@@ -219,9 +220,10 @@ final class TradeDocumentService
         }, 'trade-documents.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    private function filteredDocuments(User $actor, array $filters, string $ability): Builder
+    /** @param list<string> $documentKinds */
+    private function filteredDocuments(array $filters, array $documentKinds): Builder
     {
-        return app(TradeDocumentAccess::class)->scope(TradeDocument::query(), $actor, $ability)
+        return TradeDocument::query()->whereIn('trade_documents.kind', $documentKinds)
             ->when($filters['kind'] ?? null, fn ($query, $kind) => $query->where('trade_documents.kind', $kind))
             ->when($filters['source'] ?? null, fn ($query, $source) => $query->where('trade_documents.source', $source))
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('trade_documents.status', $status))

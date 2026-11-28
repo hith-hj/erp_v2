@@ -49,14 +49,11 @@ final class IdentifyTenant
     {
         $host = normalize_host($request->getHost());
 
-        $domain = TenantDomain::query()->where('domain', $host)->first();
-
-        if ($domain === null) {
-            abort(404);
-        }
-
-        /** @var Tenant $tenant */
-        $tenant = $domain->tenant;
+        // Reuse session attribution only when both middleware resolved the same host.
+        $tenantId = $request->attributes->get(ConfigureSessionContext::TENANT_HOST_ATTRIBUTE) === $host
+            ? $request->attributes->get(ConfigureSessionContext::TENANT_ID_ATTRIBUTE)
+            : TenantDomain::query()->where('domain', $host)->value('tenant_id');
+        $tenant = $tenantId === null ? null : Tenant::query()->find($tenantId);
 
         if ($tenant === null) {
             abort(404);

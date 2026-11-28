@@ -193,24 +193,17 @@ final class TenantSubscription extends Model
     {
         $now ??= \Illuminate\Support\Carbon::now()->toImmutable();
 
-        // The same window the dated branch below applies, so a perpetual
-        // extension that has not started yet cannot make the subscription
-        // perpetual early.
-        $liveExtension = fn (): HasMany => $this->extensions()
-            ->where('kind', ExtensionKind::TIME->value)
-            ->where('starts_at', '<=', $now)
-            ->where(function (Builder $query) use ($now): void {
-                $query->whereNull('ends_at')->orWhere('ends_at', '>', $now);
-            });
+        $extension = $this->extensions()->ofKind(ExtensionKind::TIME)->activeAt($now)
+            ->orderByRaw('case when ends_at is null then 0 else 1 end')
+            ->orderByDesc('ends_at')->first(['ends_at']);
 
-        if ($liveExtension()->whereNull('ends_at')->exists()) {
-            return null;
+        if ($extension === null) {
+            return $this->ends_at;
         }
 
-        $extensionEnd = $liveExtension()->whereNotNull('ends_at')->max('ends_at');
-
+        $extensionEnd = $extension->getRawOriginal('ends_at');
         if ($extensionEnd === null) {
-            return $this->ends_at;
+            return null;
         }
 
         $extensionEnd = \Illuminate\Support\Carbon::parse($extensionEnd);

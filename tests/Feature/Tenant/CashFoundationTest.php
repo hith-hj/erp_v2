@@ -243,8 +243,13 @@ it('rejects overflowing balances and keeps posting query counts stable', functio
 it('scopes cashier history to the opened cashier including incoming transfers', function () {
     app(PostCash::class)->handle($this->user, ($this->posting)(['reason' => 'Source deposit only']));
     app(PostCash::class)->handle($this->user, ($this->posting)(['kind' => 'transfer', 'destination_id' => $this->destination->id, 'amount' => '1', 'reason' => 'Incoming safe transfer']));
+    $queries = [];
+    Illuminate\Support\Facades\DB::listen(function ($query) use (&$queries): void {
+        $queries[] = $query->sql;
+    });
     $this->get($this->base.'/cashiers/'.$this->destination->id.'?cashier_id='.$this->source->id)
         ->assertOk()->assertSee('Incoming safe transfer')->assertDontSee('Source deposit only');
+    expect(collect($queries)->filter(fn (string $sql) => str_contains($sql, 'inner join "permission_role"'))->count())->toBeLessThanOrEqual(2);
     $this->get($this->base.'/cash-postings')->assertRedirect($this->base.'/cashiers');
 });
 

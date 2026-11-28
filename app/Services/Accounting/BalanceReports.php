@@ -28,14 +28,21 @@ final class BalanceReports
     public function build(User $actor, array $input, bool $export = false): array
     {
         $filters = Validator::make($input, self::rules())->validate();
-        $filters['kind'] ??= \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('partners.view')
-            && \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('partner-finance.view') ? 'customer' : 'capital';
-        $kind = $filters['kind'] ?? 'customer';
-        foreach ($kind === 'capital' ? ['accounting.view'] : ['partners.view', 'partner-finance.view'] as $ability) {
-            app(OperationalAccess::class)->authorize($actor, $ability);
-        }
+        $access = app(OperationalAccess::class);
+        $partnerAbilities = ['partners.view', 'partner-finance.view'];
+        $requested = match ($filters['kind'] ?? null) {
+            'capital' => ['accounting.view'],
+            'customer', 'vendor' => $partnerAbilities,
+            default => [...$partnerAbilities, 'accounting.view'],
+        };
+        $allowed = $access->authorizeAnyView($actor, ...$requested);
+        $canViewPartners = array_diff($partnerAbilities, $allowed) === [];
+        $kind = $filters['kind'] ??= $canViewPartners ? 'customer' : 'capital';
+
+        abort_unless($kind === 'capital' ? in_array('accounting.view', $allowed, true) : $canViewPartners, 403);
+
         if ($export) {
-            app(OperationalAccess::class)->authorize($actor, $kind === 'capital' ? 'accounting.export' : 'partners.export');
+            $access->authorize($actor, $kind === 'capital' ? 'accounting.export' : 'partners.export');
         }
 
         return DB::connection('operational')->transaction(fn () => $this->calculate($actor, $filters));

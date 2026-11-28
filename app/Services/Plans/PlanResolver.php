@@ -14,6 +14,7 @@ use App\Models\Central\Tenant;
 use App\Models\Central\TenantSubscription;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * Turns a tenant into the {@see EffectivePlan} it is currently entitled to.
@@ -129,27 +130,32 @@ final class PlanResolver
             return EffectivePlan::none();
         }
 
+        $extensions = $subscription->extensions()->activeAt($now)
+            ->whereIn('kind', [ExtensionKind::LIMIT->value, ExtensionKind::FEATURE->value])->get();
+        $expiresAt = $subscription->effectiveEnd($now);
+
         return new EffectivePlan(
             plan: $plan,
             subscription: $subscription,
-            limits: $this->resolveLimits($plan, $subscription, $now),
-            features: $this->resolveFeatures($plan, $subscription, $now),
-            expiresAt: $subscription->effectiveEnd($now),
+            limits: $this->resolveLimits($plan, $subscription, $extensions),
+            features: $this->resolveFeatures($plan, $subscription, $extensions),
+            expiresAt: $expiresAt,
             graceEndsAt: $subscription->grace_ends_at,
             // Both must hold: the status says the row still binds, and the
             // dates say the term has not lapsed. Either alone is insufficient,
             // because either can be stale relative to the other.
-            allowsWrite: $subscription->allowsWrite() && ! $this->hasLapsed($subscription, $now),
+            allowsWrite: $subscription->allowsWrite() && ! $this->hasLapsed($subscription, $now, $expiresAt),
         );
     }
 
     /**
+     * @param  Collection<int, SubscriptionExtension>  $extensions
      * @return array<string, int|float>
      */
     private function resolveLimits(
         Plan $plan,
         TenantSubscription $subscription,
-        CarbonInterface $now,
+        Collection $extensions,
     ): array {
         $limits = $this->templateLimits($plan);
 
@@ -161,7 +167,7 @@ final class PlanResolver
 
         // 3. Live limit extensions, which are additive by definition — "three
         // more this month" is a delta, not a replacement.
-        foreach ($this->activeExtensions($subscription, ExtensionKind::LIMIT, $now) as $extension) {
+        foreach ($extensions->whereStrict('kind', ExtensionKind::LIMIT)->whereNotNull('limit_key') as $extension) {
             $key = (string) $extension->limit_key;
 
             $limits[$key] = ($limits[$key] ?? 0) + (int) $extension->limit_delta;
@@ -171,12 +177,13 @@ final class PlanResolver
     }
 
     /**
+     * @param  Collection<int, SubscriptionExtension>  $extensions
      * @return array<string, bool>
      */
     private function resolveFeatures(
         Plan $plan,
         TenantSubscription $subscription,
-        CarbonInterface $now,
+        Collection $extensions,
     ): array {
         $features = [];
 
@@ -191,7 +198,7 @@ final class PlanResolver
         }
 
         // 3. Live grants, except where an operator explicitly revoked an app.
-        foreach ($this->activeExtensions($subscription, ExtensionKind::FEATURE, $now) as $extension) {
+        foreach ($extensions->whereStrict('kind', ExtensionKind::FEATURE)->whereNotNull('feature_key') as $extension) {
             $key = (string) $extension->feature_key;
             if (in_array($key, \App\Enums\AppChannel::featureKeys(), true)
                 && array_key_exists($key, $subscription->feature_overrides_json ?? [])
@@ -205,39 +212,18 @@ final class PlanResolver
     }
 
     /**
-     * Extensions of one kind that are in force at the given moment.
-     *
-     * @return \Illuminate\Support\Collection<int, SubscriptionExtension>
-     */
-    private function activeExtensions(
-        TenantSubscription $subscription,
-        ExtensionKind $kind,
-        CarbonInterface $now,
-    ) {
-        return $subscription->extensions()
-            ->ofKind($kind)
-            ->activeAt($now)
-            ->whereNotNull(
-                $kind === ExtensionKind::LIMIT ? 'limit_key' : 'feature_key'
-            )
-            ->get();
-    }
-
-    /**
      * Whether the term has run out, treating grace as still-live.
      *
      * Grace deliberately keeps a lapsed tenant writable until the window itself
      * closes; {@see EffectivePlan::isInGrace()} separately reports that this is
      * what is happening.
      */
-    private function hasLapsed(TenantSubscription $subscription, CarbonInterface $now): bool
+    private function hasLapsed(TenantSubscription $subscription, CarbonInterface $now, ?CarbonInterface $expiresAt): bool
     {
         if ($subscription->grace_ends_at !== null && $subscription->grace_ends_at->isFuture($now)) {
             return false;
         }
 
-        $end = $subscription->effectiveEnd($now);
-
-        return $end !== null && $end->isPast($now);
+        return $expiresAt !== null && $expiresAt->isPast($now);
     }
 }

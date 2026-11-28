@@ -11,6 +11,7 @@
     "require": {
         "php": "^8.4",
         "laravel/framework": "^13.42",
+        "laravel/telescope": "~5.29.0",
         "laravel/tinker": "^3.1"
     },
     "require-dev": {
@@ -45,6 +46,7 @@
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
             "@php artisan key:generate",
             "@php artisan migrate --force",
+            "@php artisan telescope:setup",
             "npm install",
             "npm run build"
         ],

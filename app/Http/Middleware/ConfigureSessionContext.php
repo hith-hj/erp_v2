@@ -32,6 +32,8 @@ final class ConfigureSessionContext
 
     public const TENANT_ID_ATTRIBUTE = 'tenancy.session_tenant_id';
 
+    public const TENANT_HOST_ATTRIBUTE = 'tenancy.session_tenant_host';
+
     /**
      * The session context for the given host.
      */
@@ -42,13 +44,15 @@ final class ConfigureSessionContext
 
     public function handle(Request $request, Closure $next): Response
     {
-        $context = self::contextFor($request->getHost());
+        $host = normalize_host($request->getHost());
+        $context = self::contextFor($host);
 
         // Session reads happen before tenant route middleware. Resolve ownership
         // from the host now and keep it on the request through session saving.
-        $request->attributes->set(self::TENANT_ID_ATTRIBUTE, $context === self::CONTEXT_TENANT
-            ? TenantDomain::query()->where('domain', normalize_host($request->getHost()))->value('tenant_id')
-            : null);
+        $tenantHost = $context === self::CONTEXT_TENANT ? $host : null;
+        $tenantId = $tenantHost === null ? null : TenantDomain::query()->where('domain', $tenantHost)->value('tenant_id');
+        $request->attributes->set(self::TENANT_HOST_ATTRIBUTE, $tenantHost);
+        $request->attributes->set(self::TENANT_ID_ATTRIBUTE, $tenantId);
 
         config([
             'session.table' => config('session.tables.'.$context),

@@ -18,8 +18,7 @@ final class FinanceService
     public function index(User $actor, string $resource, array $filters): array
     {
         $class = $this->model($resource);
-        $ability = $resource === 'cashiers' && ! \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('cashiers.view') ? 'cash-postings.view' : $resource.'.view';
-        app(OperationalAccess::class)->authorize($actor, $ability);
+        app(OperationalAccess::class)->authorizeAnyView($actor, 'cashiers.view', 'cash-postings.view');
         $query = $class::query()->with('currency');
         $perPage = TableQuery::apply($query, new Request($filters), ['name'], ['name', 'created_at']);
 
@@ -28,14 +27,7 @@ final class FinanceService
 
     public function cashier(User $actor, string $id, array $filters): array
     {
-        $canViewBalance = \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('cashiers.view');
-        app(OperationalAccess::class)->authorize($actor, $canViewBalance ? 'cashiers.view' : 'cash-postings.view');
-        $cashier = Cashier::query()->with('currency')->findOrFail($id);
-        $history = \Illuminate\Support\Facades\Gate::forUser($actor->fresh())->allows('cash-postings.view')
-            ? app(CashService::class)->index($actor, array_replace($filters, ['cashier_id' => $id]))
-            : ['postings' => null];
-
-        return compact('cashier', 'canViewBalance') + $history;
+        return app(CashService::class)->cashier($actor, $id, $filters);
     }
 
     public function form(User $actor, string $resource, ?string $id, array $filters): array

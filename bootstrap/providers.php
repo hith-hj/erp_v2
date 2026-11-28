@@ -7,4 +7,5 @@ return [
     App\Providers\TenancyServiceProvider::class,
     App\Providers\CentralRouteServiceProvider::class,
     App\Providers\TenantRouteServiceProvider::class,
+    App\Providers\TelescopeServiceProvider::class,
 ];

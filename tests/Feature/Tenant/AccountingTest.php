@@ -481,6 +481,16 @@ it('reconstructs vendor debt at the cutoff rather than reading current bills', f
     $after = $reports->build($this->user, ['kind' => 'vendor']);
     expect(array_values($before['rows'])[0]['we_owe'])->toBe('20.00000000')
         ->and(array_values($after['rows'])[0]['we_owe'])->toBe('13.00000000');
+
+    $primary = DB::connection('primary');
+    $primary->flushQueryLog();
+    $primary->enableQueryLog();
+    expect($reports->build($this->user, [])['kind'])->toBe('customer');
+    $primary->disableQueryLog();
+    expect(collect($primary->getQueryLog())->filter(
+        fn (array $query): bool => str_contains($query['query'], 'inner join "permission_role"')
+    )->count())->toBeLessThanOrEqual(2);
+
     $this->user->roles()->detach();
     $this->get($this->base.'/balance-reports?kind=vendor')->assertForbidden();
 });
@@ -719,7 +729,14 @@ it('reconstructs cashier opening closing and transfer reversals at each cutoff',
     $this->travelTo($day->addDay());
     $transfer = app(PostCash::class)->handle($this->user, ['kind' => 'transfer', 'cashier_id' => $this->cashier->id,
         'destination_id' => $destination->id, 'amount' => '30', 'reason' => 'Branch funding', 'request_key' => (string) Str::ulid()]);
+    $balanceQueries = 0;
+    Illuminate\Support\Facades\DB::listen(function ($query) use (&$balanceQueries): void {
+        if (str_contains($query->sql, '"cash_postings"."created_at" <= ')) {
+            $balanceQueries++;
+        }
+    });
     $result = app(AccountingService::class)->ledger($this->user, ['from' => now()->toDateString(), 'to' => now()->toDateString(), 'cashier_id' => $this->cashier->id]);
+    expect($balanceQueries)->toBe(1);
     expect($result['opening'][$this->currency->id])->toBe('100.00000000')->and($result['closing'][$this->currency->id])->toBe('70.00000000');
     expect(app(CashLedger::class)->balances(now()->endOfDay()->toDateTimeString())[$this->currency->id])->toBe('100.00000000');
     app(PostCash::class)->handle($this->user, ['reason' => 'Wrong branch', 'request_key' => (string) Str::ulid()], $transfer->id);

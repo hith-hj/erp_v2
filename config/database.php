@@ -34,6 +34,15 @@ return [
 
     'connections' => [
 
+        'telescope' => [
+            'driver' => 'sqlite',
+            'database' => storage_path('app/private/telescope.sqlite'),
+            'prefix' => '',
+            'foreign_key_constraints' => true,
+            'busy_timeout' => 5000,
+            'journal_mode' => 'WAL',
+        ],
+
         'sqlite' => [
             'driver' => 'sqlite',
             'url' => env('DB_URL'),
