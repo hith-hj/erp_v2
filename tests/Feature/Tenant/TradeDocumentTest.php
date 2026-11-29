@@ -186,7 +186,18 @@ it('uses matching sale price cards and preserves stored invoice prices after car
     $catalogue->savePrice($this->user, $this->material->id, array_replace($cardInput, ['version' => 2, 'is_active' => false]), $card->id);
     expect(fn () => $trade->create($this->user, array_replace($input, ['request_key' => (string) Str::ulid()])))
         ->toThrow(Illuminate\Validation\ValidationException::class);
-    $this->get($this->base.'/materials/'.$this->material->id.'/price-cards')->assertOk()->assertSee('Retail');
+    $prices = $this->base.'/materials/'.$this->material->id.'/price-cards';
+    $this->get($prices)->assertOk()
+        ->assertSee('aria-label="Price cards"', false)
+        ->assertSeeInOrder(['Retail', 'USD', 'Inactive', 'Add price card'])
+        ->assertSee('?edit='.$card->id.'#price-card-form', false);
+    $this->get($prices.'?edit='.$card->id)->assertOk()
+        ->assertSee('Edit price card')
+        ->assertSee('name="_method" value="PUT"', false)
+        ->assertSee($prices.'#price-cards-heading');
+    $this->withSession(['locale' => 'ar'])->get($prices)->assertOk()
+        ->assertSee('dir="rtl"', false)
+        ->assertSee('aria-label="بطاقات الأسعار"', false);
 });
 
 it('lets seeded trade roles post documents with the required stock capabilities', function (string $roleName, string $kind) {

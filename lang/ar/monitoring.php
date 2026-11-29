@@ -41,6 +41,8 @@ return [
     'requests' => 'الطلبات',
     'server_error_rate' => 'معدل أخطاء الخادم (5xx)',
     'p95_response_time' => 'زمن الاستجابة عند المئين 95',
+    'p95_session_update' => 'زمن تحديث الجلسة عند المئين 95',
+    'session_update_samples' => 'عدد التحديثات :count',
     'milliseconds' => ':value مللي ثانية',
     'request_groups' => [
         'dashboard' => 'لوحة المستأجر',

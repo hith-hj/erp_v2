@@ -48,6 +48,7 @@
                             <x-ui.table.heading align="end">{{ __('monitoring.requests') }}</x-ui.table.heading>
                             <x-ui.table.heading align="end">{{ __('monitoring.server_error_rate') }}</x-ui.table.heading>
                             <x-ui.table.heading align="end">{{ __('monitoring.p95_response_time') }}</x-ui.table.heading>
+                            <x-ui.table.heading align="end">{{ __('monitoring.p95_session_update') }}</x-ui.table.heading>
                         </tr>
                     </x-slot:head>
                     @foreach ($requestMetrics as $group => $metrics)
@@ -60,6 +61,14 @@
                                     —
                                 @else
                                     {{ $metrics['p95_overflow'] ? '>' : '≈' }} {{ __('monitoring.milliseconds', ['value' => number_format($metrics['p95_ms'])]) }}
+                                @endif
+                            </x-ui.table.cell>
+                            <x-ui.table.cell numeric>
+                                @if (isset($metrics['session_p95_ms']))
+                                    {{ $metrics['session_p95_overflow'] ? '>' : '≈' }} {{ __('monitoring.milliseconds', ['value' => number_format($metrics['session_p95_ms'])]) }}
+                                    <span class="block text-xs text-slate-500 dark:text-slate-400">{{ __('monitoring.session_update_samples', ['count' => number_format($metrics['session_updates'])]) }}</span>
+                                @else
+                                    —
                                 @endif
                             </x-ui.table.cell>
                         </x-ui.table.row>

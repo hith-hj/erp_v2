@@ -65,10 +65,16 @@ final class CashLedger
         foreach ($query->toBase()->cursor() as $row) {
             $currency = $row->currency_id;
             $delta = $this->delta($row, $cashierId);
-            $closing[$currency] = ($closing[$currency] ?? $zero)->plus($delta);
+            $closing[$currency] ??= $zero;
             if ($row->before_opening ?? false) {
                 $opening[$currency] = ($opening[$currency] ?? $zero)->plus($delta);
+            } else {
+                $closing[$currency] = $closing[$currency]->plus($delta);
             }
+        }
+
+        foreach ($opening as $currency => $total) {
+            $closing[$currency] = $closing[$currency]->plus($total);
         }
 
         $format = fn (BigDecimal $total): string => (string) $total->toScale(8);

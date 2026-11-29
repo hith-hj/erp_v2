@@ -24,7 +24,7 @@
                 @csrf
                 <input type="hidden" name="_material_tab" value="costs">
                 <input type="hidden" name="request_key" value="{{ old('request_key', (string) \Illuminate\Support\Str::ulid()) }}">
-                <div class="grid gap-4 sm:grid-cols-2">
+                <div class="grid gap-4 sm:grid-cols-3">
                     <x-ui.select name="expense_id" :label="__('Expense category')" :options="$allocationExpenses" :placeholder="__('Select')" required />
                     <x-ui.select name="currency_id" :label="__('Currency')" :options="$allocationCurrencies->pluck('code', 'id')" :value="$allocationCurrencies->firstWhere('default_slot', 1)?->id" required />
                     <x-ui.input name="amount" :label="__('Amount')" :value="old('amount')" inputmode="decimal" required />

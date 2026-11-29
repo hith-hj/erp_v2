@@ -29,6 +29,21 @@ it('shows completed-minute request aggregates and records rendered server errors
 
     Route::get('/request-metrics-fixture', fn () => abort(503))->name('tenant.documents.metrics-fixture');
     $this->get('/request-metrics-fixture')->assertServiceUnavailable();
+
+    $tenant = create_tenant_with_domain('metrics.localhost');
+    $sessionId = Str::random(40);
+    config(['session.driver' => 'database', 'session.connections.tenant' => 'central']);
+    DB::connection('central')->table(config('session.tables.tenant'))->insert([
+        'id' => $sessionId,
+        'tenant_id' => $tenant->id,
+        'payload' => base64_encode(serialize(['fixture' => true])),
+        'last_activity' => now()->timestamp,
+    ]);
+    Route::get('/session-metrics-fixture', fn () => response('session fixture'))
+        ->middleware('web')->name('tenant.ledgers.metrics-fixture');
+    $this->withCookie(config('session.cookie'), $sessionId)->get('http://metrics.localhost/session-metrics-fixture')->assertOk();
+    config(['session.driver' => 'array']);
+
     $this->travel(1)->minutes();
 
     $metrics = app(RequestMetrics::class);
@@ -36,7 +51,7 @@ it('shows completed-minute request aggregates and records rendered server errors
     for ($request = 0; $request < 19; $request++) {
         $metrics->record('tenant.inventories.show', false, 180, $now - 60);
     }
-    $metrics->record('tenant.stock.store', true, 1000, $now - 120);
+    $metrics->record('tenant.stock.store', true, 1000, $now - 120, 173);
     $metrics->record('tenant.stock.store', true, 1000, $now);
     $metrics->record('tenant.stock.store', true, 1000, $now - 3660);
     $metrics->record('central.monitoring.index', true, 1000, $now - 60);
@@ -49,8 +64,12 @@ it('shows completed-minute request aggregates and records rendered server errors
             && (float) $summary['inventory']['error_rate'] === 5.0
             && $summary['documents']['requests'] === 1
             && (float) $summary['documents']['error_rate'] === 100.0
-            && $summary['ledgers']['p95_ms'] === null)
+            && $summary['inventory']['session_updates'] === 1
+            && $summary['inventory']['session_p95_ms'] === 200
+            && $summary['documents']['session_p95_ms'] === null
+            && $summary['ledgers']['session_updates'] === 1)
         ->assertSee('Request performance')
+        ->assertSee('p95 session update')
         ->assertSee('5.00%')
         ->assertSee('200 ms');
 });

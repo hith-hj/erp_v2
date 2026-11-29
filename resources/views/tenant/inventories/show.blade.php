@@ -6,16 +6,16 @@
 @endsection
 @section('crumbs')<li><a href="{{ route('tenant.inventories.index') }}">{{ __('Inventories') }}</a></li>@endsection
 @section('actions')
-    @if(tenant_can('inventories.export') && tenant_can('inventories.view'))
-        <x-ui.button variant="secondary" :href="route('tenant.inventories.export-balances', ['inventory' => $inventory->id, ...request()->only('search')])">{{ __('Export stock balances') }}</x-ui.button>
-        <x-ui.button variant="secondary" onclick="window.print()">{{ __('Print current page') }}</x-ui.button>
-    @endif
     <x-ui.button :href="route('tenant.inventories.index')" variant="secondary" icon="arrow-return-left">{{ __('Inventories') }}</x-ui.button>
     @if (tenant_can('inventories.update'))<x-ui.button :href="route('tenant.inventories.edit', $inventory->id)" variant="secondary" icon="pencil">{{ __('Edit inventory') }}</x-ui.button>@endif
     @if ($inventory->is_active)
         @foreach (['receipt' => ['Receive stock', 'box-arrow-in-down'], 'withdrawal' => ['Withdraw stock', 'box-arrow-up'], 'transfer' => ['Transfer stock', 'arrow-left-right']] as $kind => [$label, $icon])
             @if (tenant_can('stock.'.$kind))<x-ui.button :href="route('tenant.stock.create', ['kind' => $kind, 'inventory_id' => $inventory->id])" :variant="$kind === 'receipt' ? 'primary' : 'secondary'" :icon="$icon">{{ __($label) }}</x-ui.button>@endif
         @endforeach
+    @endif
+    @if(tenant_can('inventories.export') && tenant_can('inventories.view'))
+        <x-ui.button variant="secondary" :href="route('tenant.inventories.export-balances', ['inventory' => $inventory->id, ...request()->only('search')])">{{ __('Export stock balances') }}</x-ui.button>
+        <x-ui.button variant="secondary" onclick="window.print()">{{ __('Print current page') }}</x-ui.button>
     @endif
 @endsection
 @section('content')

@@ -11,6 +11,8 @@ use RuntimeException;
 
 final class RequestMetrics
 {
+    public const SESSION_UPDATE_DURATION = 'monitoring.tenant_session_update_ms';
+
     private const GROUPS = [
         'dashboard' => ['tenant.dashboard', 'tenant.dashboard.*'],
         'documents' => ['tenant.documents.*'],
@@ -22,11 +24,11 @@ final class RequestMetrics
 
     public function __construct(private Filesystem $files) {}
 
-    public function record(string $route, bool $serverError, int $durationMs, int $timestamp): void
+    public function record(string $route, bool $serverError, int $durationMs, int $timestamp, ?int $sessionUpdateMs = null): void
     {
         foreach (self::GROUPS as $group => $patterns) {
             if (Str::is($patterns, $route)) {
-                $this->increment($group, $serverError, $durationMs, intdiv($timestamp, 60));
+                $this->increment($group, $serverError, $durationMs, intdiv($timestamp, 60), $sessionUpdateMs);
 
                 return;
             }
@@ -36,7 +38,7 @@ final class RequestMetrics
     public function summarize(int $timestamp): array
     {
         $minute = intdiv($timestamp, 60);
-        $totals = array_fill_keys(array_keys(self::GROUPS), ['errors' => 0, 'buckets' => []]);
+        $totals = array_fill_keys(array_keys(self::GROUPS), ['errors' => 0, 'buckets' => [], 'session_updates' => []]);
 
         for ($previous = $minute - 60; $previous < $minute; $previous++) {
             $path = $this->path($previous);
@@ -50,6 +52,9 @@ final class RequestMetrics
                 foreach ($values['buckets'] as $bucket => $count) {
                     $totals[$group]['buckets'][$bucket] = ($totals[$group]['buckets'][$bucket] ?? 0) + $count;
                 }
+                foreach ($values['session_updates'] ?? [] as $bucket => $count) {
+                    $totals[$group]['session_updates'][$bucket] = ($totals[$group]['session_updates'][$bucket] ?? 0) + $count;
+                }
             }
         }
 
@@ -58,23 +63,31 @@ final class RequestMetrics
         return array_map(fn (array $values) => $this->statistics($values), $totals);
     }
 
-    private function increment(string $group, bool $serverError, int $durationMs, int $minute): void
+    private function bucket(int $durationMs): int
     {
-        $bucket = count(self::BUCKETS_MS);
         foreach (self::BUCKETS_MS as $index => $upperBound) {
             if ($durationMs <= $upperBound) {
-                $bucket = $index;
-                break;
+                return $index;
             }
         }
 
+        return count(self::BUCKETS_MS);
+    }
+
+    private function increment(string $group, bool $serverError, int $durationMs, int $minute, ?int $sessionUpdateMs): void
+    {
+        $bucket = $this->bucket($durationMs);
+        $sessionBucket = $sessionUpdateMs === null ? null : $this->bucket($sessionUpdateMs);
         $path = $this->path($minute);
         $this->files->ensureDirectoryExists(dirname($path), 0700);
-        $this->locked($path, LOCK_EX, function () use ($path, $group, $bucket, $serverError): void {
+        $this->locked($path, LOCK_EX, function () use ($path, $group, $bucket, $serverError, $sessionBucket): void {
             $counts = $this->files->exists($path) ? $this->files->json($path, flags: JSON_THROW_ON_ERROR) : [];
             $values = $counts[$group] ?? ['errors' => 0, 'buckets' => []];
             $values['errors'] += (int) $serverError;
             $values['buckets'][$bucket] = ($values['buckets'][$bucket] ?? 0) + 1;
+            if ($sessionBucket !== null) {
+                $values['session_updates'][$sessionBucket] = ($values['session_updates'][$sessionBucket] ?? 0) + 1;
+            }
             $counts[$group] = $values;
             $this->files->replace($path, json_encode($counts, JSON_THROW_ON_ERROR), 0600);
         });
@@ -83,26 +96,34 @@ final class RequestMetrics
     private function statistics(array $values): array
     {
         $requests = array_sum($values['buckets']);
-        $p95Ms = null;
-        $overflow = false;
-        $rank = (int) ceil($requests * 0.95);
-        ksort($values['buckets'], SORT_NUMERIC);
-
-        foreach ($values['buckets'] as $bucket => $count) {
-            $rank -= $count;
-            if ($rank <= 0) {
-                $p95Ms = self::BUCKETS_MS[$bucket] ?? max(self::BUCKETS_MS);
-                $overflow = ! isset(self::BUCKETS_MS[$bucket]);
-                break;
-            }
-        }
+        [$p95Ms, $overflow] = $this->percentile($values['buckets'], $requests);
+        $sessionWrites = array_sum($values['session_updates']);
+        [$sessionP95Ms, $sessionOverflow] = $this->percentile($values['session_updates'], $sessionWrites);
 
         return [
             'requests' => $requests,
             'error_rate' => $requests > 0 ? 100 * $values['errors'] / $requests : null,
             'p95_ms' => $p95Ms,
             'p95_overflow' => $overflow,
+            'session_updates' => $sessionWrites,
+            'session_p95_ms' => $sessionP95Ms,
+            'session_p95_overflow' => $sessionOverflow,
         ];
+    }
+
+    /** @return array{?int, bool} The p95 bucket boundary and whether it overflowed. */
+    private function percentile(array $buckets, int $samples): array
+    {
+        $rank = (int) ceil($samples * 0.95);
+        ksort($buckets, SORT_NUMERIC);
+        foreach ($buckets as $bucket => $count) {
+            $rank -= $count;
+            if ($rank <= 0) {
+                return [self::BUCKETS_MS[$bucket] ?? max(self::BUCKETS_MS), ! isset(self::BUCKETS_MS[$bucket])];
+            }
+        }
+
+        return [null, false];
     }
 
     private function path(int $minute): string

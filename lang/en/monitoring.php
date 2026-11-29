@@ -41,6 +41,8 @@ return [
     'requests' => 'Requests',
     'server_error_rate' => '5xx error rate',
     'p95_response_time' => 'p95 response time',
+    'p95_session_update' => 'p95 session update',
+    'session_update_samples' => ':count updates',
     'milliseconds' => ':value ms',
     'request_groups' => [
         'dashboard' => 'Tenant dashboard',

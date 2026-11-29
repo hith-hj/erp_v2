@@ -1,15 +1,15 @@
 @extends('layouts.tenant')
 @section('heading', __('Manufacturing'))
 @section('actions')
-    @if(tenant_can('manufacturing.export'))
-        @if($tab === 'runs')<x-ui.button size="sm" variant="secondary" icon="download" :href="route('tenant.manufacturing.export', $filters)">{{ __('Export matching CSV') }}</x-ui.button>@endif
-        <x-ui.button size="sm" variant="secondary" icon="printer" onclick="window.print()">{{ __('Print current page') }}</x-ui.button>
-    @endif
     @if(tenant_can('manufacturing.create-recipe'))
-        <x-ui.button size="sm" :variant="$tab === 'recipes' ? 'primary' : 'secondary'" icon="plus-lg" :href="route('tenant.manufacturing.recipes.create')">{{ __('New recipe') }}</x-ui.button>
+        <x-ui.button size="sm" :variant="$tab === 'recipes' ? 'primary' : 'secondary'" icon="plus-lg" :href="route('tenant.manufacturing.recipes.create')">{{ __('New template') }}</x-ui.button>
     @endif
     @if(tenant_can('manufacturing.create'))
         <x-ui.button size="sm" :variant="$tab === 'runs' ? 'primary' : 'secondary'" :href="route('tenant.manufacturing.create')">{{ __('New production') }}</x-ui.button>
+    @endif
+    @if(tenant_can('manufacturing.export'))
+        @if($tab === 'runs')<x-ui.button size="sm" variant="secondary" icon="download" :href="route('tenant.manufacturing.export', $filters)">{{ __('Export matching CSV') }}</x-ui.button>@endif
+        <x-ui.button size="sm" variant="secondary" icon="printer" onclick="window.print()">{{ __('Print current page') }}</x-ui.button>
     @endif
 @endsection
 

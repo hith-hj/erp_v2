@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Tenancy;
 
 use App\Http\Middleware\ConfigureSessionContext;
+use App\Services\Monitoring\RequestMetrics;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Session\DatabaseSessionHandler;
@@ -62,6 +63,22 @@ final class TenantSessionHandler extends DatabaseSessionHandler
         $tenantId = $this->tenantId();
 
         return $tenantId === null ? $query->whereRaw('1 = 0') : $query->where('tenant_id', $tenantId);
+    }
+
+    protected function performUpdate($sessionId, $payload): int
+    {
+        if (! $this->isTenantStore() || ! config('monitoring.request_metrics')) {
+            return parent::performUpdate($sessionId, $payload);
+        }
+
+        $startedAt = hrtime(true);
+        try {
+            return parent::performUpdate($sessionId, $payload);
+        } finally {
+            $duration = (int) ceil((hrtime(true) - $startedAt) / 1_000_000);
+            $request = $this->container->make('request');
+            $request->attributes->set(RequestMetrics::SESSION_UPDATE_DURATION, $duration);
+        }
     }
 
     private function isTenantStore(): bool

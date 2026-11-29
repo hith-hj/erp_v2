@@ -39,7 +39,13 @@ final class RecordRequestMetrics
         }
 
         try {
-            app(RequestMetrics::class)->record($route, $response->isServerError(), $duration, now()->timestamp);
+            app(RequestMetrics::class)->record(
+                $route,
+                $response->isServerError(),
+                $duration,
+                now()->timestamp,
+                $request->attributes->get(RequestMetrics::SESSION_UPDATE_DURATION),
+            );
         } catch (Throwable $exception) {
             report($exception);
         }
