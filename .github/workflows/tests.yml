@@ -43,7 +43,7 @@ jobs:
 
       - name: Prepare environment
         run: |
-          cp -n .env.example .env || true
+          cp --update=none .env.example .env || true
           php artisan key:generate
 
       # `pint --test` (check-only, do NOT just run `pint`): a bare `pint`
